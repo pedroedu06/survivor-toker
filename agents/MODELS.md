@@ -70,6 +70,32 @@ Known limitation: from the top-down game camera the arms are mostly hidden under
 - Origin at the grip (where the hand holds it), barrel/blade pointing forward (-Y in Blender). An empty named `muzzle` at the barrel tip (where shots/flash spawn).
 - ~300–1500 tris. Rarity variants = color/material swaps of the same mesh.
 
+### Weapon models (first set) [provisional until the user approves]
+
+Files: `art/weapons/weapons.blend` (one collection per weapon; build scripts in the text blocks `gun_lib` / `gun_builds`), one `.glb` per weapon in `art/weapons/`, previews in `art/weapons/previews/` (`weapons_sheet.png`).
+
+Style: more realistic than the characters (real proportions, beveled hard-surface parts, metal / polymer / wood materials), modeled at real size and scaled by **0.55** to game size (the characters are ~1 m tall).
+
+| Weapon | File | Game length | Tris | Moving parts (children) |
+|---|---|---|---|---|
+| Assault rifle (M16-style, carry handle, quad rail) | `assault_rifle.glb` | ~0.61 m | ~5.6k | `assault_rifle_mag` |
+| SMG (MP5-style, retractable stock) | `smg.glb` | ~0.41 m | ~2.8k | `smg_mag`, `smg_charging_handle` |
+| Pump shotgun (870-style, wood) | `shotgun.glb` | ~0.67 m | ~2.6k | `shotgun_pump` (slides along -Y/+Y) |
+| Bolt-action sniper (tactical stock, scope) | `sniper.glb` | ~0.78 m | ~3.4k | `sniper_bolt` (rotates up + slides back), `sniper_mag` |
+
+Every weapon: origin at the **grip** (where the right hand holds), barrel along **-Y** in Blender, empties `<id>_muzzle` (shot origin) and `<id>_grip_l` (left-hand support point for animations); the shotgun also has `shotgun_loading_port` (where shells go in). Each moving part has its own origin at its pivot, so fire/reload animations (code or Blender) only move that child.
+
+**Fire animations** (24 fps, action/clip `<id>_fire`, played once per shot; it moves the weapon root around the grip, so it adds on top of whatever the character is doing):
+
+| Weapon | Clip | Frames | Motion |
+|---|---|---|---|
+| Assault rifle | `assault_rifle_fire` | 0–6 (0.25 s) | kicks back ~3 cm + 3° muzzle climb, returns |
+| SMG | `smg_fire` | 0–4 (0.17 s) | small kick back + 2°, fast (full auto) |
+| Sniper | `sniper_fire` | 0–14 (0.58 s) | strong kick back + 6°, slower return |
+| Shotgun | `shotgun_fire` | 0–14 (0.58 s) | small kick back, then the muzzle rises ~11°, gentle return |
+
+For a fire rate faster than the clip, restart it each shot or raise `timeScale`. Muzzle flash, shell ejection and projectile are code. **Pumping the shotgun, working the sniper bolt and reloads are not weapon-only animations:** they are made together with the character (the left hand moves the pump/bolt/mag), with the weapon's moving child keyed in sync with the character action.
+
 ## Exporting (glTF)
 
 Select the rig and the mesh, then `File → Export → glTF 2.0 (.glb)`:
