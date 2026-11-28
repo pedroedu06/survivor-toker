@@ -55,12 +55,18 @@ src/
 
 ## Gameplay
 
-- [decided] Virtual joystick on the left (WASD/arrows on PC). Auto-shoot with no fire button (important in later rounds).
+- [decided] Virtual joystick on the left (WASD/arrows on PC).
+- [decided] **Auto-shoot with an on/off switch:** the **AUTO** button above the ammo counter, or **V** on PC. On = the gun fires by itself toward the aim (as before). Off = manual fire:
+  - **mobile (Brawl Stars style):** dragging the right (aim) joystick aims and fires, releasing stops; a **quick tap** on it aims by itself at the nearest zombie and fires a **short burst** (~0.3 s on the rifle/SMG, 1 shot on the pistol, shotgun and sniper);
+  - **PC:** aim with the mouse, **hold the left button** (or **space**) to fire. Clicks on buttons and panels never fire.
+- [provisional] AUTO starts on. The choice lasts for the session ("play again" keeps it).
+- [open] Default auto-shoot setting in the game settings (when they exist).
+- [decided] **The mobile layout needs a redesign** (the user finds the current one bad: HUD, buttons and joysticks). On its own branch, after the shooting gameplay.
 - [decided] **Landscape on phones.** The Android app is locked to landscape (`sensorLandscape`); in a mobile browser the game asks to rotate and pauses while upright.
-- [decided] PC shortcuts (`ui/hotkeys.ts`): **H** shop, **F** skip intermission, **R** reload, **1/2/3** potions (health, speed, damage), **Esc/P** pause. Key hints show on the buttons only on devices with a mouse.
-- [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Fire stays automatic (no button) toward the aim; releasing the right stick keeps the last aim. Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)
+- [decided] PC shortcuts (`ui/hotkeys.ts`): **H** shop, **F** skip intermission, **R** reload, **V** auto-shoot on/off, **left mouse / space** fire (with AUTO off), **1/2/3** potions (health, speed, damage), **Esc/P** pause. Key hints show on the buttons only on devices with a mouse.
+- [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Releasing the right stick keeps the last aim (fire: see the AUTO switch above). Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)
 - [decided] Each weapon has a `targeting`; cards can improve/change it.
-- [idea] Settings option to choose the aim mode: manual (twin-stick/mouse) or aim lock (`nearest`: auto-aim at the closest zombie). Also possibly automatic vs manual fire (fire button). Details open.
+- [idea] Settings option to choose the aim mode: manual (twin-stick/mouse) or aim lock (`nearest`: auto-aim at the closest zombie). Details open.
 - [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed**, back to the lobby (until the lobby exists: a "mission failed" screen with "play again").
 - [decided] Intermission between rounds with a **skip button**; when it ends, the next round starts. Round 1 starts right away. No zombies during the intermission.
 - [decided] Zombies get stronger the further you go, so the player needs upgrades (weapon, cards).

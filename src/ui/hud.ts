@@ -18,6 +18,7 @@ export type HudCallbacks = {
   onOpenShop(): void
   onUseItem(id: string): void
   onReload(): void
+  onToggleAutoFire(): void
 }
 
 export type Hud = {
@@ -78,6 +79,10 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
   // Ammo (bottom right): weapon, rounds / magazine, reload button with a progress ring.
   const ammo = el('div', 'hud-ammo', root)
+  const autoButton = button('hud-auto', ammo, 'AUTO', () => callbacks.onToggleAutoFire())
+  autoButton.dataset.key = HOTKEY_LABELS.autoFire
+  autoButton.setAttribute('aria-label', strings.autoFire)
+  autoButton.setAttribute('aria-pressed', 'true')
   const ammoInfo = el('div', 'hud-ammo-info', ammo)
   const weaponLabel = el('div', 'hud-ammo-weapon', ammoInfo)
   const ammoCount = el('div', 'hud-ammo-count', ammoInfo)
@@ -107,6 +112,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownCoins = -1
   let shownAmmo = ''
   let shownReload = -1
+  let shownAuto: boolean | null = null
   let bannerUntil = 0
   let failShowAt = 0
 
@@ -198,6 +204,11 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         ammo.classList.toggle('low', !empty && p.ammo <= Math.ceil(w.magSize * 0.2))
         setText(reloadHint, reloading ? strings.reloading : empty ? strings.emptyMag : '')
         reloadButton.disabled = reloading || p.ammo >= w.magSize
+      }
+      if (p.autoFire !== shownAuto) {
+        shownAuto = p.autoFire
+        autoButton.classList.toggle('on', p.autoFire)
+        autoButton.setAttribute('aria-pressed', String(p.autoFire))
       }
       const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0
       if (progress !== shownReload) {

@@ -45,7 +45,7 @@ describe('recorder + playback', () => {
       seen.push(JSON.stringify(input))
     }
     const log = rec.export(100, 'abc', 'test')
-    expect(log.n.length).toBe(3 * 5) // t=0, t=30, t=50
+    expect(log.n.length).toBe(3 * 6) // t=0, t=30, t=50
     expect(log.c.length).toBe(3)
 
     const play = createInputPlayback(log)
@@ -54,6 +54,50 @@ describe('recorder + playback', () => {
       play.read(t, out)
       expect(JSON.stringify(out)).toBe(seen[t] as string)
     }
+  })
+
+  test('v3 runs (before the trigger) play back with fire off', () => {
+    const play = createInputPlayback({
+      v: 3,
+      seed: 1,
+      build: 'old',
+      ticks: 5,
+      checksum: '0',
+      n: [0, 1000, 0, 0, -1000, 3, 0, 0, 1000, 0],
+      c: [],
+    })
+    const out = createInputState()
+    play.read(0, out)
+    expect([out.moveX, out.aimZ, out.fire]).toEqual([1, -1, false])
+    play.read(3, out)
+    expect([out.moveX, out.aimX, out.fire]).toEqual([0, 1, false])
+  })
+
+  test('a manual-fire run (auto off, trigger pulses) replays to the same state', () => {
+    const run = (playback?: ReturnType<typeof createInputPlayback>) => {
+      const world = createWorld({ seed: 8 })
+      world.debugGod = true
+      const rec = createInputRecorder(8)
+      const input = createInputState()
+      for (let t = 0; t < 60 * 30; t++) {
+        if (playback) playback.read(t, input)
+        else {
+          botInput(world, input)
+          input.toggleAutoFire = t === 0
+          input.fire = Math.floor(t / 45) % 2 === 0
+        }
+        quantizeInput(input)
+        rec.record(t, input)
+        stepWorld(world, input, FIXED_DT)
+      }
+      return { world, log: rec.export(world.tick, worldChecksum(world), 'test') }
+    }
+    const first = run()
+    expect(first.world.player.autoFire).toBe(false)
+    expect(first.world.player.shots).toBeGreaterThan(0)
+    const again = run(createInputPlayback(first.log))
+    expect(again.world.player.autoFire).toBe(false)
+    expect(worldChecksum(again.world)).toBe(first.log.checksum)
   })
 
   test('v2 runs (before ammo) play back without reload commands', () => {
@@ -103,7 +147,7 @@ describe('recorder + playback', () => {
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
     const text = formatRunText(log, ['rodada 1', 'invariantes: ok'])
-    expect(text.startsWith('SURVIVOR-RUN v3')).toBe(true)
+    expect(text.startsWith('SURVIVOR-RUN v4')).toBe(true)
     expect(parseRunText(text)).toEqual(log)
   })
 

@@ -7,6 +7,8 @@ export type Joystick = {
   readonly active: boolean
   /** Writes the analog direction into `out` (length 0..1, dead zone applied). */
   read(out: { x: number; z: number }): void
+  /** True once after a quick tap (short touch that barely moved). */
+  consumeTap(): boolean
   dispose(): void
 }
 
@@ -14,6 +16,9 @@ export type Joystick = {
 const RADIUS = 60
 /** Fraction of RADIUS ignored near the center. */
 const DEAD_ZONE = 0.15
+/** A touch shorter than this (ms) that moved less than TAP_SLOP (px) is a tap. */
+const TAP_MS = 250
+const TAP_SLOP = 12
 
 export type JoystickSide = 'left' | 'right'
 
@@ -33,6 +38,9 @@ export function createJoystick(parent: HTMLElement, side: JoystickSide): Joystic
   let originY = 0
   let dx = 0
   let dy = 0
+  let downAt = 0
+  let travel = 0
+  let tapped = false
 
   const show = (x: number, y: number) => {
     base.style.transform = `translate(${x - RADIUS}px, ${y - RADIUS}px)`
@@ -51,6 +59,8 @@ export function createJoystick(parent: HTMLElement, side: JoystickSide): Joystic
     originY = e.clientY
     dx = 0
     dy = 0
+    downAt = performance.now()
+    travel = 0
     show(originX, originY)
     moveKnob()
     e.preventDefault()
@@ -67,6 +77,7 @@ export function createJoystick(parent: HTMLElement, side: JoystickSide): Joystic
     dx = e.clientX - originX
     dy = e.clientY - originY
     const len = Math.hypot(dx, dy)
+    travel = Math.max(travel, len)
     if (len > RADIUS) {
       dx = (dx / len) * RADIUS
       dy = (dy / len) * RADIUS
@@ -77,6 +88,9 @@ export function createJoystick(parent: HTMLElement, side: JoystickSide): Joystic
   const onUp = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return
     pointerId = -1
+    if (e.type === 'pointerup' && travel < TAP_SLOP && performance.now() - downAt < TAP_MS) {
+      tapped = true
+    }
     dx = 0
     dy = 0
     base.classList.remove('visible')
@@ -102,6 +116,11 @@ export function createJoystick(parent: HTMLElement, side: JoystickSide): Joystic
       const scale = (len - DEAD_ZONE) / (1 - DEAD_ZONE) / len
       out.x = (dx / RADIUS) * scale
       out.z = (dy / RADIUS) * scale
+    },
+    consumeTap() {
+      const t = tapped
+      tapped = false
+      return t
     },
     dispose() {
       zone.remove()

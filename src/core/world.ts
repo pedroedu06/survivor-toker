@@ -28,6 +28,8 @@ export type Player = {
   facingZ: number
   /** Seconds until the next shot. */
   fireCooldown: number
+  /** The gun fires by itself (AUTO). Off = only while the trigger (`input.fire`) is held. */
+  autoFire: boolean
   /** Rounds left in the magazine (reserve is infinite). */
   ammo: number
   /** Seconds left of the reload in progress (0 = not reloading). */
@@ -259,6 +261,7 @@ function initialPlayer(def: PlayerDef, map: MapDef, weapon: WeaponDef): Player {
     facingX: 0,
     facingZ: -1,
     fireCooldown: 0,
+    autoFire: true,
     ammo: weapon.magSize,
     reloadTimer: 0,
     shots: 0,

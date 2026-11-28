@@ -21,6 +21,8 @@ export function botInput(world: World, out: InputState): void {
   out.base = ''
   out.skipIntermission = false
   out.reload = p.ammo === 0 && p.reloadTimer === 0
+  out.fire = true // works the same with auto-fire on or off
+  out.toggleAutoFire = false
 
   // Aim: nearest active zombie.
   let best = Number.POSITIVE_INFINITY

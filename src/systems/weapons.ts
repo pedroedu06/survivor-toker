@@ -10,15 +10,23 @@ import {
 const DEG = Math.PI / 180
 
 /**
- * Auto-fire with a magazine: shoots in the facing direction whenever the cooldown is ready,
- * while a round is active and there are rounds in the magazine. Reloading is manual (the
+ * Fire with a magazine: shoots in the facing direction whenever the cooldown is ready, while a
+ * round is active and there are rounds in the magazine, and either auto-fire is on or the
+ * trigger is held (`fire`). `toggleAuto` switches auto-fire. Reloading is manual (the
  * `reload` command: R on PC, a button on mobile) and always fills the magazine (infinite reserve).
  * Quiet while the player is hidden (shooting would give them away) and between rounds.
  */
-export function updateWeapons(world: World, dt: number, reload = false): void {
+export function updateWeapons(
+  world: World,
+  dt: number,
+  reload = false,
+  fire = false,
+  toggleAuto = false,
+): void {
   const p = world.player
   const w = world.weapon
 
+  if (toggleAuto) p.autoFire = !p.autoFire
   if (reload) startReload(world)
   if (p.reloadTimer > 0) {
     p.reloadTimer -= dt
@@ -30,6 +38,7 @@ export function updateWeapons(world: World, dt: number, reload = false): void {
 
   if (p.fireCooldown > 0) p.fireCooldown -= dt
   const canFire =
+    (p.autoFire || fire) &&
     world.round.phase === 'active' &&
     world.round.number > 0 &&
     !p.hidden &&

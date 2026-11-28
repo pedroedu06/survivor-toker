@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { FIXED_DT } from '../core/loop'
-import { createWorld, type World, type WorldOptions } from '../core/world'
+import { createWorld, resetWorld, type World, type WorldOptions } from '../core/world'
 import { assaultRifle, pistol, shotgun, sniper } from '../data/weapons'
 import { applyDevCommands } from './dev'
 import { updateWeapons } from './weapons'
@@ -102,6 +102,27 @@ describe('updateWeapons', () => {
     }
     expect(run(7)).toEqual(run(7))
     expect(run(7)).not.toEqual(run(8))
+  })
+
+  test('auto-fire off: fires only while the trigger is held', () => {
+    const world = armed()
+    expect(world.player.autoFire).toBe(true)
+    updateWeapons(world, FIXED_DT, false, false, true) // toggle off (and no trigger)
+    expect(world.player.autoFire).toBe(false)
+    const before = world.player.shots
+    for (let i = 0; i < 60; i++) updateWeapons(world, FIXED_DT)
+    expect(world.player.shots).toBe(before)
+    for (let i = 0; i < 60; i++) updateWeapons(world, FIXED_DT, false, true)
+    expect(world.player.shots - before).toBe(assaultRifle.fireRate)
+    updateWeapons(world, FIXED_DT, false, false, true)
+    expect(world.player.autoFire).toBe(true)
+  })
+
+  test('a new run starts with auto-fire on', () => {
+    const world = armed()
+    updateWeapons(world, FIXED_DT, false, false, true)
+    resetWorld(world)
+    expect(world.player.autoFire).toBe(true)
   })
 
   test('a run starts with the pistol (12 rounds)', () => {

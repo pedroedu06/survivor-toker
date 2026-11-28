@@ -13,6 +13,13 @@ export type InputState = {
    */
   aimX: number
   aimZ: number
+  /**
+   * Trigger held this step (manual fire: aim stick dragged, mouse button or space).
+   * Ignored while auto-fire is on (the gun fires by itself).
+   */
+  fire: boolean
+  /** One-step command: switch auto-fire on/off (AUTO button, V on PC). */
+  toggleAutoFire: boolean
   /** One-step command: skip the current intermission. */
   skipIntermission: boolean
   /** One-step command: buy this shop item id ('' = nothing). */
@@ -38,6 +45,8 @@ export function createInputState(): InputState {
     moveZ: 0,
     aimX: 0,
     aimZ: 0,
+    fire: false,
+    toggleAutoFire: false,
     skipIntermission: false,
     buyItem: '',
     useItem: '',

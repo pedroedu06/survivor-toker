@@ -43,6 +43,7 @@ export const strings = {
     sniper: 'Sniper',
   } as Record<string, string>,
   reload: 'Recarregar',
+  autoFire: 'Tiro automático (liga/desliga)',
   reloading: 'Recarregando…',
   emptyMag: 'Sem munição',
   items: {

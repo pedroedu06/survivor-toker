@@ -439,6 +439,37 @@ body {
   display: none;
 }
 
+.hud-auto {
+  pointer-events: auto;
+  position: relative;
+  grid-column: 1 / span 2;
+  justify-self: end;
+  margin-bottom: 8px;
+  padding: 5px 12px;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  color: rgb(255 255 255 / 55%);
+  font:
+    900 13px / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-decoration: line-through;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-auto.on {
+  border-color: #ffd24f;
+  background: #ffd24f;
+  color: #1b1f2a;
+  text-decoration: none;
+}
+
+.hud-auto:active {
+  transform: scale(0.95);
+}
+
 .hud-ammo-info {
   text-align: right;
 }
@@ -1190,6 +1221,7 @@ body {
     vertical-align: 1px;
   }
 
+  .hud-auto[data-key]::before,
   .hud-reload[data-key]::before,
   .hud-potion[data-key]::before {
     content: attr(data-key);

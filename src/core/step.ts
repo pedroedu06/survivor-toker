@@ -43,7 +43,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   updateProjectiles(world, dt)
   updateCollision(world)
   updateTurrets(world, dt)
-  updateWeapons(world, dt, input.reload)
+  updateWeapons(world, dt, input.reload, input.fire, input.toggleAutoFire)
   updateSpawn(world, dt)
   updateRounds(world, input, dt)
 

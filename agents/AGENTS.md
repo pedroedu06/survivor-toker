@@ -6,7 +6,7 @@ The full memory of ideas and decisions is in `DESIGN.md`. The 3D model standard 
 
 ## Current phase
 
-**Milestone 1** (see "Planned phases" in `DESIGN.md`), with **phase 2 (rounds)**, a first **shop** and the **start map** (`start_base` = Forest: destructible base, doors, turrets, hiding in trees) brought forward at the user's request, plus the character models (trooper, walker and knight zombies) and the **5 weapons (pistol, rifle, SMG, shotgun, sniper) with ammo and manual reload**. Next: gameplay changes from the user, then unlocking weapons (lobby / box every 10 rounds). Milestone 1 tools are in (dev panel, copy run/replay, soak, perf test, pause). Still pending to close Milestone 1: the performance result on a real mid-range phone (60 fps with ~100 zombies). Update this line when the phase changes.
+**Milestone 1** (see "Planned phases" in `DESIGN.md`), with **phase 2 (rounds)**, a first **shop** and the **start map** (`start_base` = Forest: destructible base, doors, turrets, hiding in trees) brought forward at the user's request, plus the character models (trooper, walker and knight zombies) and the **5 weapons (pistol, rifle, SMG, shotgun, sniper) with ammo and manual reload**. plus the **AUTO on/off switch with manual fire** (Brawl Stars style on mobile). Next: more gameplay changes from the user, the mobile layout redesign (own branch), then unlocking weapons (lobby / box every 10 rounds). Milestone 1 tools are in (dev panel, copy run/replay, soak, perf test, pause). Still pending to close Milestone 1: the performance result on a real mid-range phone (60 fps with ~100 zombies). Update this line when the phase changes.
 
 ## Stack and commands
 

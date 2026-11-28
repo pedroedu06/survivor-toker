@@ -21,6 +21,7 @@ import { loadCharacterAssets } from './render/characters'
 import { loadMapAssets } from './render/mapAssets'
 import { createGameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
+import { effectiveFireRate } from './systems/weaponStats'
 import { createHideOverlay } from './ui/hideOverlay'
 import { installHotkeys } from './ui/hotkeys'
 import { createHud, POTIONS } from './ui/hud'
@@ -67,7 +68,28 @@ const renderer = createGameRenderer(canvas, world, {
   assets,
   characters,
 })
-const input = createInputSource(ui, renderer.screenToGround)
+const nearest = { x: 0, z: 0 }
+const input = createInputSource(ui, renderer.screenToGround, {
+  nearestZombie(out) {
+    const p = world.player
+    let best = Number.POSITIVE_INFINITY
+    for (const e of world.enemies) {
+      if (!e.active) continue
+      const d = (e.x - p.x) ** 2 + (e.z - p.z) ** 2
+      if (d < best) {
+        best = d
+        nearest.x = e.x
+        nearest.z = e.z
+      }
+    }
+    if (best === Number.POSITIVE_INFINITY) return false
+    out.x = nearest.x
+    out.z = nearest.z
+    return true
+  },
+  shots: () => world.player.shots,
+  fireRate: () => effectiveFireRate(world),
+})
 const recorder = createInputRecorder(world.seed, MAP.id)
 const clock = createFixedClock()
 
@@ -78,8 +100,12 @@ let speed = 1
 let botOn = false
 let replay: { playback: InputPlayback; expected: string } | null = null
 
-function restartRun(seed = newSeed()) {
+function restartRun(seed = newSeed(), keepAutoFire = true) {
+  // Auto-fire choice lasts for the session (settings will store it later): a new run starts
+  // with AUTO on, so switch it off again on the first step if the player had it off.
+  const manual = keepAutoFire && !world.player.autoFire
   resetWorld(world, seed)
+  if (manual) input.requestToggleAutoFire()
   recorder.reset(seed)
   steps = 0
   replay = null
@@ -93,6 +119,7 @@ const hud = createHud(ui, {
   onOpenShop: () => shop.open(),
   onUseItem: (id) => input.requestUse(id),
   onReload: () => input.requestReload(),
+  onToggleAutoFire: () => input.requestToggleAutoFire(),
 })
 const shop = createShopPanel(ui, {
   onBuy: (id) => input.requestBuy(id),
@@ -129,6 +156,7 @@ installHotkeys({
   },
   skip: () => input.requestSkip(),
   reload: () => input.requestReload(),
+  toggleAutoFire: () => input.requestToggleAutoFire(),
   usePotion: (i) => {
     const id = POTIONS[i]
     if (id) input.requestUse(id)
@@ -162,7 +190,7 @@ function startReplay(text: string) {
     const log = parseRunText(text)
     const runMap = log.map ?? 'testArena'
     if (runMap !== MAP.id) throw new Error(`a run é do mapa ${runMap}, o jogo está no ${MAP.id}`)
-    restartRun(log.seed)
+    restartRun(log.seed, false)
     replay = { playback: createInputPlayback(log), expected: log.checksum }
     modal.close()
   } catch (e) {

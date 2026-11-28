@@ -36,6 +36,7 @@ export function worldChecksum(world: World): string {
   mix(p.ammo)
   mix(p.reloadTimer)
   mix(p.shots)
+  mix(p.autoFire ? 1 : 0)
   for (const s of world.structures) mix(s.hp)
   for (const tier of world.sideTier) mix(tier)
   for (const t of world.turrets) {

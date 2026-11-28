@@ -5,13 +5,15 @@ import type { InputState } from './input'
  *
  * Inputs are quantized BEFORE the simulation sees them (see `quantizeInput`), so the
  * recorded values are exactly what was simulated. Only changes are stored:
- *  - `n`: flat numbers, 5 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000]
- *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1)]
+ *  - `n`: flat numbers, 6 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000,
+ *    fire(0/1)] (v1-v3: 5 per change, no fire)
+ *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1),
+ *    toggleAutoFire(0/1)]
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
  * v1/v2 runs (before ammo) have no `reload` command.
  */
 export type RunLog = {
-  v: 1 | 2 | 3
+  v: 1 | 2 | 3 | 4
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -22,7 +24,7 @@ export type RunLog = {
   /** worldChecksum at `ticks`, to verify a replay. */
   checksum: string
   n: number[]
-  c: Array<[number, number, string, string, string, string, string?, number?]>
+  c: Array<[number, number, string, string, string, string, string?, number?, number?]>
 }
 
 const MOVE_STEP = 0.05
@@ -62,6 +64,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
   let lastMz = Number.NaN
   let lastAx = Number.NaN
   let lastAz = Number.NaN
+  let lastFire = Number.NaN
 
   return {
     map,
@@ -70,12 +73,14 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
       const mz = toInt(input.moveZ)
       const ax = toInt(input.aimX)
       const az = toInt(input.aimZ)
-      if (mx !== lastMx || mz !== lastMz || ax !== lastAx || az !== lastAz) {
-        n.push(tick, mx, mz, ax, az)
+      const fire = input.fire ? 1 : 0
+      if (mx !== lastMx || mz !== lastMz || ax !== lastAx || az !== lastAz || fire !== lastFire) {
+        n.push(tick, mx, mz, ax, az, fire)
         lastMx = mx
         lastMz = mz
         lastAx = ax
         lastAz = az
+        lastFire = fire
       }
       if (
         input.skipIntermission ||
@@ -84,7 +89,8 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.upgradeWeapon ||
         input.base ||
         input.dev ||
-        input.reload
+        input.reload ||
+        input.toggleAutoFire
       ) {
         c.push([
           tick,
@@ -95,6 +101,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.dev,
           input.base,
           input.reload ? 1 : 0,
+          input.toggleAutoFire ? 1 : 0,
         ])
       }
     },
@@ -102,11 +109,11 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
       runSeed = newSeed
       n = []
       c = []
-      lastMx = lastMz = lastAx = lastAz = Number.NaN
+      lastMx = lastMz = lastAx = lastAz = lastFire = Number.NaN
     },
     export(ticks, checksum, build) {
       return {
-        v: 3,
+        v: 4,
         seed: runSeed,
         map,
         build,
@@ -129,15 +136,18 @@ export type InputPlayback = {
 export function createInputPlayback(log: RunLog): InputPlayback {
   let ni = 0
   let ci = 0
+  // v4 added the trigger to each change.
+  const stride = log.v >= 4 ? 6 : 5
   return {
     ticks: log.ticks,
     read(tick, out) {
-      while (ni + 5 <= log.n.length && (log.n[ni] ?? 0) <= tick) {
+      while (ni + stride <= log.n.length && (log.n[ni] ?? 0) <= tick) {
         out.moveX = (log.n[ni + 1] ?? 0) / AIM_SCALE
         out.moveZ = (log.n[ni + 2] ?? 0) / AIM_SCALE
         out.aimX = (log.n[ni + 3] ?? 0) / AIM_SCALE
         out.aimZ = (log.n[ni + 4] ?? 0) / AIM_SCALE
-        ni += 5
+        out.fire = stride === 6 && log.n[ni + 5] === 1
+        ni += stride
       }
       out.skipIntermission = false
       out.buyItem = ''
@@ -146,6 +156,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.dev = ''
       out.base = ''
       out.reload = false
+      out.toggleAutoFire = false
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -156,12 +167,13 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.dev = cmd[5]
         out.base = cmd[6] ?? ''
         out.reload = cmd[7] === 1
+        out.toggleAutoFire = cmd[8] === 1
       }
     },
   }
 }
 
-const HEADER = 'SURVIVOR-RUN v3'
+const HEADER = 'SURVIVOR-RUN v4'
 
 /** Text to paste in a chat: a short human summary + the JSON log on the last line. */
 export function formatRunText(log: RunLog, summaryLines: string[]): string {
@@ -177,12 +189,12 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    (log.v !== 1 && log.v !== 2 && log.v !== 3) ||
+    ![1, 2, 3, 4].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1/v2/v3)')
+    throw new Error('Not a valid run (v1-v4)')
   }
   return log
 }
