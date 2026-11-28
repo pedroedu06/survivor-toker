@@ -7,6 +7,7 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
   InstancedMesh,
+  type KeyframeTrack,
   LoopOnce,
   type Material,
   MeshLambertMaterial,
@@ -23,6 +24,9 @@ import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
 import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
+import { type WeaponId, weaponIds } from '../data/weapons'
+import { effectiveFireRate } from '../systems/weaponStats'
+import { createWeaponView, loadWeaponAssets, type WeaponTemplate } from './weapons'
 
 /** A character ready to clone: one skinned mesh, one material, animation clips by short name. */
 export type CharacterTemplate = {
@@ -34,6 +38,8 @@ export type CharacterAssets = {
   player: CharacterTemplate
   /** Indexed like `enemyKinds` (walker, knight). */
   zombies: CharacterTemplate[]
+  /** Weapon models for the player's hand (empty if they failed to load). */
+  weapons: Map<WeaponId, WeaponTemplate>
 }
 
 /** [provisional] Same "vibrant" color push as the map. */
@@ -42,10 +48,14 @@ const SATURATION = 1.15
 /** Loads the game (decimated) versions of the player and zombie models. */
 export async function loadCharacterAssets(): Promise<CharacterAssets> {
   const loader = new GLTFLoader()
-  const [trooper, walker, knight] = await Promise.all([
+  const [trooper, walker, knight, weapons] = await Promise.all([
     loader.loadAsync(trooperUrl),
     loader.loadAsync(walkerUrl),
     loader.loadAsync(knightUrl),
+    loadWeaponAssets().catch((e: unknown) => {
+      console.error('Weapon models failed to load', e)
+      return new Map<WeaponId, WeaponTemplate>()
+    }),
   ])
   const byKind: Record<string, GLTF> = { walker, knight }
   return {
@@ -55,6 +65,7 @@ export async function loadCharacterAssets(): Promise<CharacterAssets> {
       if (!gltf) throw new Error(`no model for zombie kind ${k.id}`)
       return prepare(gltf)
     }),
+    weapons,
   }
 }
 
@@ -304,11 +315,59 @@ export type PlayerView = {
 /** Move speed (m/s) at which the run animation is fully on. */
 const RUN_FULL_SPEED = 3
 const BLEND_SPEED = 8
+/** Upper-body cross-fade speed (1/s): ~0.1 s between hold, fire, pump/bolt and reload. */
+const UPPER_FADE_SPEED = 14
+/** Face "bones" (scaled to 0/1 to swap eyes and mouth). Driven by code, not by the clips. */
+const FACE = /^head_/
+/** Seconds between blinks (random in this range) and how long the eyes stay closed. */
+const BLINK_MIN = 2
+const BLINK_MAX = 5
+const BLINK_TIME = 0.2
+/** Bones the small `hit` knock back may move while holding a weapon (arms keep the grip). */
+const HIT_BONES = /^(spine|head)$/
+
+/** Cycle after each shot (pump / bolt): character clip + weapon clip, played together. */
+const CYCLE: Partial<Record<WeaponId, { character: string; weapon: string }>> = {
+  shotgun: { character: 'pump_shotgun', weapon: 'pump_action' },
+  sniper: { character: 'bolt_sniper', weapon: 'bolt_cycle' },
+}
+
+const boneOf = (t: KeyframeTrack) => t.name.split('.')[0] ?? ''
+
+/**
+ * Upper-body version of a weapon clip, without face tracks. Upper bones the clip does not move
+ * (reload and bolt leave the spine/head alone) get the hold pose, so cross-fades never snap.
+ */
+function weaponClip(clip: AnimationClip, hold: AnimationClip): AnimationClip {
+  const c = split(clip, true)
+  c.tracks = c.tracks.filter((t) => !FACE.test(boneOf(t)))
+  const have = new Set(c.tracks.map((t) => t.name))
+  for (const t of hold.tracks) {
+    const bone = boneOf(t)
+    if (have.has(t.name) || FACE.test(bone) || !UPPER.test(bone)) continue
+    const size = t.getValueSize()
+    const Track = t.constructor as new (
+      name: string,
+      times: number[],
+      values: number[],
+    ) => KeyframeTrack
+    c.tracks.push(new Track(t.name, [0], Array.from(t.values.slice(0, size))))
+  }
+  return c
+}
+
+type WeaponActions = {
+  hold: AnimationAction
+  fire: AnimationAction
+  reload: AnimationAction
+  cycle: AnimationAction | null
+}
 
 export function createPlayerView(
   scene: Scene,
   t: CharacterTemplate,
   smoke?: DeathSmoke,
+  weaponTemplates?: Map<WeaponId, WeaponTemplate>,
 ): PlayerView {
   const { root, mesh } = cloneCharacter(t)
   const material = (mesh.material as MeshLambertMaterial).clone()
@@ -320,32 +379,116 @@ export function createPlayerView(
     if (!c) throw new Error(`player has no "${name}" animation`)
     return c
   }
-  const play = (c: AnimationClip, weight: number) => {
+  const once = (c: AnimationClip) => {
     const a = mixer.clipAction(c)
-    a.setEffectiveWeight(weight)
-    a.play()
+    a.setLoop(LoopOnce, 1)
+    // Hold the last frame while fading out (a finished LoopOnce action would snap to rest).
+    a.clampWhenFinished = true
     return a
   }
-  const idleLower = play(split(clip('idle'), false), 1)
-  const idleUpper = play(split(clip('idle'), true), 1)
-  const runLower = play(split(clip('run'), false), 0)
-  const runUpper = play(split(clip('run'), true), 0)
-  const shootUpper = play(split(clip('shoot'), true), 0)
-  const hit = mixer.clipAction(split(clip('hit'), true))
-  hit.setLoop(LoopOnce, 1)
-  const death = mixer.clipAction(clip('death'))
-  death.setLoop(LoopOnce, 1)
-  death.clampWhenFinished = true
-  const loops: AnimationAction[] = [idleLower, idleUpper, runLower, runUpper, shootUpper]
+
+  // Lower body: idle <-> run by speed.
+  const idleLower = mixer.clipAction(split(clip('idle'), false))
+  const runLower = mixer.clipAction(split(clip('run'), false))
+
+  // Upper body: one set of actions per weapon; exactly one action is the target at a time.
+  const byWeapon = new Map<WeaponId, WeaponActions>()
+  const upperAll: AnimationAction[] = []
+  for (const id of weaponIds) {
+    const holdClip = t.clips.get(`hold_${id}`)
+    const fireClip = t.clips.get(`fire_${id}`)
+    const reloadClip = t.clips.get(`reload_${id}`)
+    if (!holdClip || !fireClip || !reloadClip) continue
+    const cycleName = CYCLE[id]?.character
+    const cycleClip = cycleName ? t.clips.get(cycleName) : undefined
+    const set: WeaponActions = {
+      hold: mixer.clipAction(weaponClip(holdClip, holdClip)),
+      fire: once(weaponClip(fireClip, holdClip)),
+      reload: once(weaponClip(reloadClip, holdClip)),
+      cycle: cycleClip ? once(weaponClip(cycleClip, holdClip)) : null,
+    }
+    byWeapon.set(id, set)
+    upperAll.push(set.hold, set.fire, set.reload)
+    if (set.cycle) upperAll.push(set.cycle)
+  }
+  // No weapon clips (old model): plain idle arms.
+  const fallbackUpper = mixer.clipAction(weaponClip(clip('idle'), clip('idle')))
+  upperAll.push(fallbackUpper)
+  const upperWeight = new Map<AnimationAction, number>(upperAll.map((a) => [a, 0]))
+
+  const hitClip = split(clip('hit'), true)
+  hitClip.tracks = hitClip.tracks.filter((tr) => HIT_BONES.test(boneOf(tr)))
+  const hit = once(hitClip)
+  hit.clampWhenFinished = false
+  // Death keeps its face tracks: the dead face appears with the fall.
+  const death = once(clip('death'))
+
+  const socket = root.getObjectByName('weaponR') ?? root.getObjectByName('weapon.R')
+  const weaponView = socket && weaponTemplates ? createWeaponView(socket, weaponTemplates) : null
+  const face = {
+    open: root.getObjectByName('head_eyes_open'),
+    blink: root.getObjectByName('head_eyes_blink'),
+    mouth: root.getObjectByName('head_mouth_alive'),
+    dead: root.getObjectByName('head_face_dead'),
+  }
+  const setFace = (eyesOpen: boolean) => {
+    face.open?.scale.setScalar(eyesOpen ? 1 : 0)
+    face.blink?.scale.setScalar(eyesOpen ? 0 : 1)
+    face.mouth?.scale.setScalar(1)
+    face.dead?.scale.setScalar(0)
+  }
 
   let move = 0
-  let shoot = 0
   let lastX = Number.NaN
   let lastZ = 0
   let lastHurt = 0
   let dead = false
   let corpseTimer = 0
   let poofed = false
+  let weaponId: WeaponId | null = null
+  let set: WeaponActions | null = null
+  let target: AnimationAction = fallbackUpper
+  let lastShots = 0
+  let reloading = false
+  let pendingCycle = false
+  let cycleScale = 1
+  let blinkIn = BLINK_MIN
+  let blinkLeft = 0
+  let needsReset = true
+
+  const startUpper = (a: AnimationAction, timeScale = 1) => {
+    a.reset()
+    a.timeScale = timeScale
+    a.setEffectiveWeight(upperWeight.get(a) ?? 0)
+    a.play()
+    target = a
+  }
+  const finished = (a: AnimationAction) => a.paused || a.time >= a.getClip().duration - 1e-4
+
+  const resetAlive = (world: World) => {
+    death.stop()
+    idleLower.play()
+    runLower.play()
+    for (const a of upperAll) {
+      a.stop()
+      upperWeight.set(a, 0)
+    }
+    weaponId = null
+    set = null
+    target = fallbackUpper
+    upperWeight.set(fallbackUpper, 1)
+    fallbackUpper.setEffectiveWeight(1).play()
+    lastShots = world.player.shots
+    reloading = false
+    pendingCycle = false
+    move = 0
+    lastX = Number.NaN
+    lastHurt = 0
+    corpseTimer = 0
+    poofed = false
+    root.visible = true
+    setFace(true)
+  }
 
   return {
     update(world, x, z, yaw, dt) {
@@ -354,11 +497,15 @@ export function createPlayerView(
       root.rotation.y = yaw
 
       const died = world.round.phase === 'failed' && world.round.failReason === 'died'
+      if (needsReset) {
+        needsReset = false
+        dead = died
+        resetAlive(world)
+      }
       if (died !== dead) {
         dead = died
         if (dead) {
-          for (const a of loops) a.stop()
-          hit.stop()
+          mixer.stopAllAction()
           death.reset()
           death.setEffectiveWeight(1)
           death.play()
@@ -367,15 +514,7 @@ export function createPlayerView(
           poofed = false
           root.visible = true
         } else {
-          death.stop()
-          for (const a of loops) a.play()
-          corpseTimer = 0
-          poofed = false
-          root.visible = true
-          move = 0
-          shoot = 0
-          lastX = Number.NaN
-          lastHurt = 0
+          resetAlive(world)
         }
       }
 
@@ -394,25 +533,103 @@ export function createPlayerView(
         return root.visible
       }
 
+      // Lower body.
       const speed = Number.isNaN(lastX) || dt <= 0 ? 0 : Math.hypot(x - lastX, z - lastZ) / dt
       const k = Math.min(1, dt * BLEND_SPEED)
       move += (Math.min(1, speed / RUN_FULL_SPEED) - move) * k
-      const firing = world.round.phase === 'active' && !p.hidden
-      shoot += ((firing ? 1 : 0) - shoot) * k
       idleLower.setEffectiveWeight(1 - move)
       runLower.setEffectiveWeight(move)
-      idleUpper.setEffectiveWeight((1 - move) * (1 - shoot))
-      runUpper.setEffectiveWeight(move * (1 - shoot))
-      shootUpper.setEffectiveWeight(shoot)
-      if (p.hurtTimer > lastHurt) hit.reset().play()
-      lastHurt = p.hurtTimer
       lastX = x
       lastZ = z
+
+      // Weapon swap: new model in the hand, back to its hold pose.
+      const w = world.weapon
+      if (w.id !== weaponId) {
+        weaponId = w.id
+        set = byWeapon.get(w.id) ?? null
+        weaponView?.equip(w.id)
+        reloading = false
+        pendingCycle = false
+        lastShots = p.shots
+        startUpper(set?.hold ?? fallbackUpper)
+      }
+
+      if (set) {
+        // Reload: character and weapon clips together, stretched to the reload time.
+        if (p.reloadTimer > 0 && !reloading) {
+          reloading = true
+          pendingCycle = false
+          const scale = set.reload.getClip().duration / w.reloadTime
+          startUpper(set.reload, scale)
+          weaponView?.play('reload', scale)
+        } else if (p.reloadTimer === 0 && reloading) {
+          reloading = false
+          if (target === set.reload) startUpper(set.hold)
+        }
+
+        // Shot: recoil (+ pump/bolt after it), sped up to fit the fire interval.
+        if (p.shots < lastShots) lastShots = p.shots // run restarted
+        if (p.shots !== lastShots) {
+          lastShots = p.shots
+          if (!reloading) {
+            const cycle = CYCLE[w.id]
+            const fireLen = set.fire.getClip().duration
+            const cycleLen = set.cycle?.getClip().duration ?? 0
+            const scale = Math.max(1, (fireLen + cycleLen) * effectiveFireRate(world))
+            startUpper(set.fire, scale)
+            weaponView?.play('fire', scale)
+            weaponView?.flash()
+            pendingCycle = !!(cycle && set.cycle)
+            cycleScale = scale
+          }
+        }
+        if (target === set.fire && finished(set.fire)) {
+          if (pendingCycle && set.cycle) {
+            pendingCycle = false
+            startUpper(set.cycle, cycleScale)
+            const name = CYCLE[w.id]?.weapon
+            if (name) weaponView?.play(name, cycleScale)
+          } else {
+            startUpper(set.hold)
+          }
+        } else if (set.cycle && target === set.cycle && finished(set.cycle)) {
+          startUpper(set.hold)
+        }
+      }
+
+      // Upper-body cross-fade: the target goes to 1, everything else to 0 (then stops).
+      const fk = Math.min(1, dt * UPPER_FADE_SPEED)
+      for (const a of upperAll) {
+        const cur = upperWeight.get(a) ?? 0
+        const goal = a === target ? 1 : 0
+        const next = cur + (goal - cur) * fk
+        const wgt = goal === 0 && next < 0.01 ? 0 : next
+        upperWeight.set(a, wgt)
+        if (wgt === 0) {
+          if (a.isRunning() || a.paused) a.stop()
+        } else {
+          if (!a.isRunning() && !a.paused) a.play()
+          a.setEffectiveWeight(wgt)
+        }
+      }
+
+      if (p.hurtTimer > lastHurt) hit.reset().setEffectiveWeight(0.6).play()
+      lastHurt = p.hurtTimer
 
       // Invulnerability blink after a hit: white flash.
       const flash = p.hurtTimer > 0 && Math.floor(p.hurtTimer * 16) % 2 === 0
       material.emissive.setScalar(flash ? 0.6 : 0)
       mixer.update(dt)
+      weaponView?.update(dt)
+
+      // Blink now and then (after the mixer, which no longer touches the face bones).
+      blinkIn -= dt
+      if (blinkIn <= 0) {
+        blinkLeft = BLINK_TIME
+        blinkIn = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)
+      }
+      blinkLeft = Math.max(0, blinkLeft - dt)
+      setFace(blinkLeft === 0)
       return true
     },
   }

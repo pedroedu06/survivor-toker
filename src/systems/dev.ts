@@ -1,9 +1,11 @@
 import type { World } from '../core/world'
 import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
+import { getWeapon } from '../data/weapons'
 import { damageStructure, placeTurret, restoreSide } from './base'
 import { startRound } from './rounds'
 import { spawnEnemy } from './spawn'
+import { equipWeapon } from './weapons'
 
 /**
  * Dev/cheat commands. They go through the input (like buy/skip), so a recorded run
@@ -17,6 +19,7 @@ import { spawnEnemy } from './spawn'
  *   wallhp:<slot>:<pct>  set a base piece's life to pct% (slot id like wall_n1 or "all")
  *   breakall  destroy every wall/door      repairall  rebuild every side at full life
  *   turret:<side>        place a free turret (n/e/s/w)
+ *   weapon:<id>          equip a weapon with a full magazine (assault_rifle, smg, shotgun, sniper)
  * Unknown commands are ignored.
  */
 export function applyDevCommands(world: World, commands: string): void {
@@ -83,6 +86,11 @@ export function applyDevCommands(world: World, commands: string): void {
       case 'turret':
         if ((SIDES as readonly string[]).includes(arg)) placeTurret(world, arg as Side)
         break
+      case 'weapon': {
+        const def = getWeapon(arg)
+        if (def) equipWeapon(world, def)
+        break
+      }
       case 'potions':
         for (const item of shopItems) {
           if (item.kind !== 'potion' || item.maxStack === undefined) continue

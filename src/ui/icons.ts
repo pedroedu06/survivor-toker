@@ -19,4 +19,6 @@ export const baseIcons = {
 export const upgradeIcons: Record<string, string> = {
   damage: '💪',
   fireRate: '⏩',
+  pierce: '🎯',
+  armorPierce: '🛡️',
 }

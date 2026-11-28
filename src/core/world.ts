@@ -7,13 +7,15 @@ import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
-import { pistol, type WeaponDef } from '../data/weapons'
+import { startingWeapon, type WeaponDef } from '../data/weapons'
 import { createNavGrid, type NavGrid } from './navGrid'
 import { createRng, type Rng } from './rng'
 import { createSpatialHash, type SpatialHash } from './spatialHash'
 
 /** Broad-phase cell size in world units (~2x the biggest common radius). */
 const HASH_CELL_SIZE = 2
+/** Explosions remembered for the render effect. */
+const BLAST_RING = 16
 
 export type Player = {
   x: number
@@ -26,6 +28,12 @@ export type Player = {
   facingZ: number
   /** Seconds until the next shot. */
   fireCooldown: number
+  /** Rounds left in the magazine (reserve is infinite). */
+  ammo: number
+  /** Seconds left of the reload in progress (0 = not reloading). */
+  reloadTimer: number
+  /** Shots fired so far (monotonic; render plays the fire/recoil animation when it changes). */
+  shots: number
   hp: number
   /** Absorbs damage before HP. Never regenerates. */
   shield: number
@@ -57,11 +65,36 @@ export type Projectile = {
   life: number
   /** Damage dealt on hit (set when fired: player weapon or turret). */
   damage: number
+  /** Collision radius. */
+  radius: number
+  /** Zombies it can still go through. */
+  pierceLeft: number
+  /** Goes through armored zombies too. */
+  pierceArmor: boolean
+  /** Explodes on hit (area damage) when > 0. */
+  blastRadius: number
+  blastDamage: number
+  /** Index in `weaponList`, -1 = turret (render: look of the shot). */
+  weapon: number
+  /** spawnIds of the zombies it already went through (0 = empty), so it never hits one twice. */
+  hit0: number
+  hit1: number
+  hit2: number
+  hit3: number
+}
+
+/** Where a shot exploded (render only: the effect). Not gameplay state. */
+export type Blast = {
+  x: number
+  z: number
+  radius: number
+  /** Tick of the explosion (-1 = empty). */
+  tick: number
 }
 
 export type Enemy = {
   active: boolean
-  /** Monotonic id set on spawn (render: detects same-frame slot reuse). Not gameplay state. */
+  /** Monotonic id set on spawn (>= 1). Render: detects slot reuse; collision: pierced zombies. */
   spawnId: number
   x: number
   z: number
@@ -132,7 +165,10 @@ export type World = {
   arena: ArenaDef
   map: MapDef
   playerDef: PlayerDef
+  /** Equipped weapon (dev command `weapon:<id>` swaps it). */
   weapon: WeaponDef
+  /** Weapon a run starts with (restored by `resetWorld`). */
+  initialWeapon: WeaponDef
   enemyDef: EnemyDef
   spawnDef: SpawnDef
   roundsDef: RoundsDef
@@ -143,7 +179,7 @@ export type World = {
   enemies: Enemy[]
   activeProjectiles: number
   activeEnemies: number
-  /** Monotonic counter for `Enemy.spawnId` (render only). */
+  /** Monotonic counter for `Enemy.spawnId`. */
   nextEnemyId: number
   kills: number
   /** Seconds until the next spawn. */
@@ -152,6 +188,11 @@ export type World = {
   enemyHash: SpatialHash
   /** Scratch buffer for hash queries (no allocation in the loop). */
   queryBuffer: Int32Array
+  /** Second scratch buffer, for queries made while `queryBuffer` is being read (explosions). */
+  blastBuffer: Int32Array
+  /** Recent explosions (fixed ring, render only) and the next slot to write. */
+  blasts: Blast[]
+  blastCursor: number
   /** Debug only (god mode): the player takes no damage. */
   debugGod: boolean
   economyDef: EconomyDef
@@ -207,7 +248,7 @@ function initialRound(): RoundState {
   }
 }
 
-function initialPlayer(def: PlayerDef, map: MapDef): Player {
+function initialPlayer(def: PlayerDef, map: MapDef, weapon: WeaponDef): Player {
   const x = map.playerStart?.x ?? 0
   const z = map.playerStart?.z ?? 0
   return {
@@ -218,6 +259,9 @@ function initialPlayer(def: PlayerDef, map: MapDef): Player {
     facingX: 0,
     facingZ: -1,
     fireCooldown: 0,
+    ammo: weapon.magSize,
+    reloadTimer: 0,
+    shots: 0,
     hp: def.maxHp,
     shield: def.maxShield,
     hurtTimer: 0,
@@ -229,6 +273,18 @@ function initialPlayer(def: PlayerDef, map: MapDef): Player {
     hidden: false,
     exposed: false,
   }
+}
+
+/** Empties a projectile slot (all fields, so a reused slot never keeps old values). */
+export function clearProjectile(p: Projectile): void {
+  p.active = false
+  p.x = p.z = p.prevX = p.prevZ = p.vx = p.vz = p.life = p.damage = 0
+  p.radius = 0
+  p.pierceLeft = 0
+  p.pierceArmor = false
+  p.blastRadius = p.blastDamage = 0
+  p.weapon = -1
+  p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
 }
 
 /** Puts every base piece back at tier 1, full life; removes turrets. */
@@ -257,11 +313,11 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.rng = createRng(seed)
   world.tick = 0
   world.round = initialRound()
-  world.player = initialPlayer(world.playerDef, world.map)
-  for (const p of world.projectiles) {
-    p.active = false
-    p.x = p.z = p.prevX = p.prevZ = p.vx = p.vz = p.life = p.damage = 0
-  }
+  world.weapon = world.initialWeapon
+  world.player = initialPlayer(world.playerDef, world.map, world.weapon)
+  for (const p of world.projectiles) clearProjectile(p)
+  for (const b of world.blasts) b.tick = -1
+  world.blastCursor = 0
   for (const e of world.enemies) {
     e.active = false
     e.spawnId = 0
@@ -292,18 +348,11 @@ export function createWorld(options: WorldOptions = {}): World {
 
   const projectiles: Projectile[] = []
   for (let i = 0; i < arena.maxProjectiles; i++) {
-    projectiles.push({
-      active: false,
-      x: 0,
-      z: 0,
-      prevX: 0,
-      prevZ: 0,
-      vx: 0,
-      vz: 0,
-      life: 0,
-      damage: 0,
-    })
+    const p = {} as Projectile
+    clearProjectile(p)
+    projectiles.push(p)
   }
+  const weapon = options.weapon ?? startingWeapon
   const enemies: Enemy[] = []
   for (let i = 0; i < arena.maxEnemies; i++) {
     enemies.push({
@@ -331,12 +380,13 @@ export function createWorld(options: WorldOptions = {}): World {
     arena,
     map,
     playerDef: options.playerDef ?? defaultPlayer,
-    weapon: options.weapon ?? pistol,
+    weapon,
+    initialWeapon: weapon,
     enemyDef,
     spawnDef: options.spawnDef ?? defaultSpawn,
     roundsDef: options.roundsDef ?? defaultRounds,
     round: initialRound(),
-    player: initialPlayer(options.playerDef ?? defaultPlayer, map),
+    player: initialPlayer(options.playerDef ?? defaultPlayer, map, weapon),
     projectiles,
     enemies,
     activeProjectiles: 0,
@@ -346,6 +396,9 @@ export function createWorld(options: WorldOptions = {}): World {
     spawnTimer: 0,
     enemyHash: createSpatialHash(arena.halfSize, HASH_CELL_SIZE, arena.maxEnemies),
     queryBuffer: new Int32Array(arena.maxEnemies),
+    blastBuffer: new Int32Array(arena.maxEnemies),
+    blasts: Array.from({ length: BLAST_RING }, () => ({ x: 0, z: 0, radius: 0, tick: -1 })),
+    blastCursor: 0,
     debugGod: false,
     economyDef: options.economyDef ?? defaultEconomy,
     coins: 0,

@@ -23,3 +23,13 @@ export function effectiveDamage(world: World): number {
 export function effectiveFireRate(world: World): number {
   return world.weapon.fireRate * upgradeMultiplier(world, 'fireRate')
 }
+
+/** Zombies a shot goes through: base + pierce upgrade levels. */
+export function effectivePierce(world: World): number {
+  return world.weapon.pierce + weaponLevel(world, 'pierce')
+}
+
+/** Whether shots go through armored zombies (base or the armorPierce upgrade). */
+export function effectivePierceArmor(world: World): boolean {
+  return world.weapon.pierceArmor || weaponLevel(world, 'armorPierce') > 0
+}

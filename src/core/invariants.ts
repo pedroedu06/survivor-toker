@@ -35,7 +35,11 @@ export function checkInvariants(world: World): string[] {
     bad(`player.shield out of range (${p.shield})`)
   }
   if (p.hp <= 0 && world.round.phase !== 'failed') bad('player has 0 HP but the run is not failed')
-  for (const t of ['hurtTimer', 'speedBoostTimer', 'damageBoostTimer'] as const) {
+  if (!Number.isInteger(p.ammo) || p.ammo < 0 || p.ammo > world.weapon.magSize) {
+    bad(`player.ammo out of range (${p.ammo}/${world.weapon.magSize})`)
+  }
+  if (!Number.isInteger(p.shots) || p.shots < 0) bad(`player.shots invalid (${p.shots})`)
+  for (const t of ['hurtTimer', 'speedBoostTimer', 'damageBoostTimer', 'reloadTimer'] as const) {
     finite(p[t], `player.${t}`)
     if (p[t] < 0) bad(`player.${t} is negative (${p[t]})`)
   }
@@ -64,6 +68,10 @@ export function checkInvariants(world: World): string[] {
     finite(pr.z, `projectile[${i}].z`)
     if (Math.abs(pr.x) > half + 1 || Math.abs(pr.z) > half + 1)
       bad(`projectile[${i}] outside arena`)
+    if (!(pr.radius > 0)) bad(`projectile[${i}] has radius ${pr.radius}`)
+    if (!Number.isInteger(pr.pierceLeft) || pr.pierceLeft < 0)
+      bad(`projectile[${i}] pierceLeft invalid (${pr.pierceLeft})`)
+    if (pr.blastRadius < 0 || pr.blastDamage < 0) bad(`projectile[${i}] blast invalid`)
   })
   if (projectiles !== world.activeProjectiles) {
     bad(`activeProjectiles=${world.activeProjectiles} but ${projectiles} are active`)

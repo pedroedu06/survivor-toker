@@ -37,12 +37,14 @@ export type EnemyKindDef = {
   id: 'walker' | 'knight'
   hpMul: number
   speedMul: number
+  /** Armor stops piercing shots (unless the weapon pierces armor). */
+  armored: boolean
 }
 
 export const enemyKinds: readonly EnemyKindDef[] = [
-  { id: 'walker', hpMul: 1, speedMul: 1 },
-  // Armored: 3x life, 15% slower. Comes from round 10 (see data/rounds.ts "knights").
-  { id: 'knight', hpMul: 3, speedMul: 0.85 },
+  { id: 'walker', hpMul: 1, speedMul: 1, armored: false },
+  // Armored: 3x life, 15% slower, stops piercing shots. Comes from round 10 (see data/rounds.ts "knights").
+  { id: 'knight', hpMul: 3, speedMul: 0.85, armored: true },
 ]
 
 export const KIND_WALKER = 0

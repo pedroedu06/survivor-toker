@@ -19,6 +19,8 @@ export type InputState = {
   buyItem: string
   /** One-step command: use this inventory item id ('' = nothing). */
   useItem: string
+  /** One-step command: reload the weapon (R on PC, a button on mobile). */
+  reload: boolean
   /** One-step command: buy the next level of this weapon upgrade id ('' = nothing). */
   upgradeWeapon: string
   /**
@@ -40,6 +42,7 @@ export function createInputState(): InputState {
     buyItem: '',
     useItem: '',
     upgradeWeapon: '',
+    reload: false,
     base: '',
     dev: '',
   }

@@ -38,7 +38,7 @@ describe('stepWorld', () => {
     const input = createInputState()
     let sawZombies = false
     for (let i = 0; i < 60 * 120; i++) {
-      // Tiny bot: aim at the nearest zombie, stand still.
+      // Tiny bot: aim at the nearest zombie, stand still, reload when empty.
       let best = Number.POSITIVE_INFINITY
       for (const e of world.enemies) {
         if (!e.active) continue
@@ -51,6 +51,7 @@ describe('stepWorld', () => {
         }
       }
       input.skipIntermission = world.round.phase === 'intermission'
+      input.reload = world.player.ammo === 0
       stepWorld(world, input, FIXED_DT)
     }
     expect(sawZombies).toBe(true)

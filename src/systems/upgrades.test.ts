@@ -2,16 +2,21 @@ import { describe, expect, test } from 'bun:test'
 import { createInputState } from '../core/input'
 import { FIXED_DT } from '../core/loop'
 import { createWorld, type World } from '../core/world'
-import { pistol } from '../data/weapons'
+import { assaultRifle as rifle, shotgun, sniper } from '../data/weapons'
 import { updateCollision } from './collision'
 import { rebuildEnemyHash } from './enemies'
 import { startRound } from './rounds'
 import { buyItem, buyWeaponUpgrade, canUpgrade, updateShop, upgradePrice, useItem } from './shop'
-import { effectiveDamage, effectiveFireRate } from './weaponStats'
+import {
+  effectiveDamage,
+  effectiveFireRate,
+  effectivePierce,
+  effectivePierceArmor,
+} from './weaponStats'
 import { updateWeapons } from './weapons'
 
 function inIntermission(coins = 10_000): World {
-  const world = createWorld()
+  const world = createWorld({ weapon: rifle })
   startRound(world, 1)
   world.round.phase = 'intermission'
   world.coins = coins
@@ -49,8 +54,8 @@ describe('weapon upgrades', () => {
     const world = inIntermission()
     buyWeaponUpgrade(world, 'damage')
     buyWeaponUpgrade(world, 'damage')
-    expect(effectiveDamage(world)).toBeCloseTo(pistol.damage * 1.5)
-    expect(world.weaponLevels.pistol?.damage).toBe(2)
+    expect(effectiveDamage(world)).toBeCloseTo(rifle.damage * 1.5)
+    expect(world.weaponLevels.assault_rifle?.damage).toBe(2)
   })
 
   test('fire rate upgrade makes the weapon shoot more', () => {
@@ -66,21 +71,35 @@ describe('weapon upgrades', () => {
       }
       return shots
     }
-    expect(effectiveFireRate(inIntermission())).toBe(pistol.fireRate)
+    expect(effectiveFireRate(inIntermission())).toBe(rifle.fireRate)
     expect(shotsInOneSecond(5)).toBeGreaterThan(shotsInOneSecond(0))
   })
 
   test('upgrades are per weapon: another weapon starts at level 0', () => {
     const world = inIntermission()
     buyWeaponUpgrade(world, 'damage')
-    world.weapon = { ...pistol, id: 'boxShotgun' }
-    expect(effectiveDamage(world)).toBe(pistol.damage)
+    world.weapon = shotgun
+    expect(effectiveDamage(world)).toBe(shotgun.damage)
   })
 
   test('applies upgrade commands from the input', () => {
     const world = inIntermission()
     updateShop(world, { ...createInputState(), upgradeWeapon: 'damage' }, FIXED_DT)
-    expect(world.weaponLevels.pistol?.damage).toBe(1)
+    expect(world.weaponLevels.assault_rifle?.damage).toBe(1)
+  })
+
+  test('pierce upgrades are sniper only', () => {
+    const world = inIntermission()
+    expect(canUpgrade(world, 'pierce')).toBe('unavailable')
+    expect(buyWeaponUpgrade(world, 'armorPierce')).toBe('unavailable')
+    world.weapon = sniper
+    expect(effectivePierce(world)).toBe(sniper.pierce)
+    expect(effectivePierceArmor(world)).toBe(false)
+    buyWeaponUpgrade(world, 'pierce')
+    buyWeaponUpgrade(world, 'armorPierce')
+    expect(effectivePierce(world)).toBe(sniper.pierce + 1)
+    expect(effectivePierceArmor(world)).toBe(true)
+    expect(canUpgrade(world, 'armorPierce')).toBe('full')
   })
 })
 
@@ -90,9 +109,9 @@ describe('damage potion', () => {
     buyItem(world, 'damagePotion')
     world.round.phase = 'active'
     expect(useItem(world, 'damagePotion')).toBe(true)
-    expect(effectiveDamage(world)).toBeCloseTo(pistol.damage * 1.5)
+    expect(effectiveDamage(world)).toBeCloseTo(rifle.damage * 1.5)
     for (let i = 0; i < 60 * 11; i++) updateShop(world, createInputState(), FIXED_DT)
-    expect(effectiveDamage(world)).toBe(pistol.damage)
+    expect(effectiveDamage(world)).toBe(rifle.damage)
   })
 
   test('stacks with the damage upgrade and hits harder', () => {
@@ -116,8 +135,9 @@ describe('damage potion', () => {
     shot.z = 0
     shot.life = 1
     shot.damage = effectiveDamage(world)
+    shot.radius = 0.12
     world.activeProjectiles = 1
     updateCollision(world)
-    expect(e.hp).toBeCloseTo(10 - pistol.damage * 1.25 * 1.5)
+    expect(e.hp).toBeCloseTo(10 - rifle.damage * 1.25 * 1.5)
   })
 })

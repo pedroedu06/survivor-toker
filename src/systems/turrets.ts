@@ -1,5 +1,8 @@
 import type { World } from '../core/world'
 
+/** Collision radius of a cannonball. */
+const TURRET_SHOT_RADIUS = 0.13
+
 /**
  * Base turrets: each active one turns toward the nearest zombie in range and fires when aimed.
  * Shots use the shared projectile pool (they fly over the walls like the player's).
@@ -71,6 +74,12 @@ function fire(world: World, x: number, z: number, yaw: number): void {
     pr.vz = dz * def.projectileSpeed
     pr.life = def.projectileLifetime
     pr.damage = def.damage
+    pr.radius = TURRET_SHOT_RADIUS
+    pr.pierceLeft = 0
+    pr.pierceArmor = false
+    pr.blastRadius = pr.blastDamage = 0
+    pr.weapon = -1
+    pr.hit0 = pr.hit1 = pr.hit2 = pr.hit3 = 0
     world.activeProjectiles++
     return
   }

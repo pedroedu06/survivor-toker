@@ -1,3 +1,4 @@
+import { weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
 /**
@@ -31,6 +32,10 @@ export function worldChecksum(world: World): string {
   mix(world.activeEnemies)
   mix(world.activeProjectiles)
   mix(p.hidden ? 1 : 0)
+  mix(weaponIndex(world.weapon.id))
+  mix(p.ammo)
+  mix(p.reloadTimer)
+  mix(p.shots)
   for (const s of world.structures) mix(s.hp)
   for (const tier of world.sideTier) mix(tier)
   for (const t of world.turrets) {

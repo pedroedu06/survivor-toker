@@ -261,6 +261,7 @@ describe('hiding in bushes', () => {
     const e = addZombie(world, spot.x + 10, spot.z)
     updateHide(world)
     expect(world.player.hidden).toBe(true)
+    world.round.number = 1
     for (let t = 0; t < 60; t++) updateWeapons(world, FIXED_DT)
     expect(world.activeProjectiles).toBe(0)
     simulate(world, 3)

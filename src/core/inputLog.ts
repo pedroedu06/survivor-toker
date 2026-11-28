@@ -6,11 +6,12 @@ import type { InputState } from './input'
  * Inputs are quantized BEFORE the simulation sees them (see `quantizeInput`), so the
  * recorded values are exactly what was simulated. Only changes are stored:
  *  - `n`: flat numbers, 5 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000]
- *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base]
- * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command.
+ *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1)]
+ * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
+ * v1/v2 runs (before ammo) have no `reload` command.
  */
 export type RunLog = {
-  v: 1 | 2
+  v: 1 | 2 | 3
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -21,7 +22,7 @@ export type RunLog = {
   /** worldChecksum at `ticks`, to verify a replay. */
   checksum: string
   n: number[]
-  c: Array<[number, number, string, string, string, string, string?]>
+  c: Array<[number, number, string, string, string, string, string?, number?]>
 }
 
 const MOVE_STEP = 0.05
@@ -82,7 +83,8 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.useItem ||
         input.upgradeWeapon ||
         input.base ||
-        input.dev
+        input.dev ||
+        input.reload
       ) {
         c.push([
           tick,
@@ -92,6 +94,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.upgradeWeapon,
           input.dev,
           input.base,
+          input.reload ? 1 : 0,
         ])
       }
     },
@@ -103,7 +106,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 2,
+        v: 3,
         seed: runSeed,
         map,
         build,
@@ -142,6 +145,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.upgradeWeapon = ''
       out.dev = ''
       out.base = ''
+      out.reload = false
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -151,12 +155,13 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.upgradeWeapon = cmd[4]
         out.dev = cmd[5]
         out.base = cmd[6] ?? ''
+        out.reload = cmd[7] === 1
       }
     },
   }
 }
 
-const HEADER = 'SURVIVOR-RUN v2'
+const HEADER = 'SURVIVOR-RUN v3'
 
 /** Text to paste in a chat: a short human summary + the JSON log on the last line. */
 export function formatRunText(log: RunLog, summaryLines: string[]): string {
@@ -172,12 +177,12 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    (log.v !== 1 && log.v !== 2) ||
+    (log.v !== 1 && log.v !== 2 && log.v !== 3) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1/v2)')
+    throw new Error('Not a valid run (v1/v2/v3)')
   }
   return log
 }

@@ -17,6 +17,7 @@ export type HudCallbacks = {
   onPlayAgain(): void
   onOpenShop(): void
   onUseItem(id: string): void
+  onReload(): void
 }
 
 export type Hud = {
@@ -75,6 +76,17 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
     return { id, button: b, count, shown: -1 }
   })
 
+  // Ammo (bottom right): weapon, rounds / magazine, reload button with a progress ring.
+  const ammo = el('div', 'hud-ammo', root)
+  const ammoInfo = el('div', 'hud-ammo-info', ammo)
+  const weaponLabel = el('div', 'hud-ammo-weapon', ammoInfo)
+  const ammoCount = el('div', 'hud-ammo-count', ammoInfo)
+  const reloadButton = button('hud-reload', ammo, '', () => callbacks.onReload())
+  reloadButton.dataset.key = HOTKEY_LABELS.reload
+  reloadButton.setAttribute('aria-label', strings.reload)
+  el('span', 'hud-reload-icon', reloadButton).textContent = '⟳'
+  const reloadHint = el('div', 'hud-reload-hint', ammo)
+
   const failed = el('div', 'hud-failed', root)
   const failedCard = el('div', 'hud-card', failed)
   el('h1', 'hud-failed-title', failedCard).textContent = strings.missionFailed
@@ -93,6 +105,8 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownTimer = ''
   let shownZombies = -1
   let shownCoins = -1
+  let shownAmmo = ''
+  let shownReload = -1
   let bannerUntil = 0
   let failShowAt = 0
 
@@ -169,6 +183,26 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       if (world.coins !== shownCoins) {
         shownCoins = world.coins
         setText(coinsValue, String(world.coins))
+      }
+
+      const w = world.weapon
+      const reloading = p.reloadTimer > 0
+      const ammoKey = `${w.id}|${p.ammo}|${w.magSize}|${reloading}`
+      if (ammoKey !== shownAmmo) {
+        shownAmmo = ammoKey
+        setText(weaponLabel, strings.weapons[w.id] ?? w.id)
+        setText(ammoCount, `${p.ammo} / ${w.magSize}`)
+        const empty = p.ammo === 0 && !reloading
+        ammo.classList.toggle('empty', empty)
+        ammo.classList.toggle('reloading', reloading)
+        ammo.classList.toggle('low', !empty && p.ammo <= Math.ceil(w.magSize * 0.2))
+        setText(reloadHint, reloading ? strings.reloading : empty ? strings.emptyMag : '')
+        reloadButton.disabled = reloading || p.ammo >= w.magSize
+      }
+      const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0
+      if (progress !== shownReload) {
+        shownReload = progress
+        ammo.style.setProperty('--reload', String(progress))
       }
 
       for (const potion of potionButtons) {

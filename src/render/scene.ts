@@ -9,6 +9,7 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  IcosahedronGeometry,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
@@ -61,6 +62,20 @@ const FOG_FAR = 80
 const SHADOW_HALF = 16
 const SHADOW_MAP_SIZE = 1024
 const SUN_OFFSET = { x: -9, y: 18, z: 7 }
+/** How a shot looks, by weapon (index in `weaponList`, +1; turret = 0). [provisional] */
+type ShotLook = { color: number; width: number; length: number }
+const TURRET_LOOK: ShotLook = { color: 0xffd23a, width: 0.26, length: 0.26 }
+const SHOT_LOOKS: readonly ShotLook[] = [
+  TURRET_LOOK,
+  { color: 0xffe9a0, width: 0.08, length: 0.35 }, // pistol
+  { color: 0xffe066, width: 0.09, length: 0.55 }, // assault rifle
+  { color: 0xfff3a0, width: 0.07, length: 0.4 }, // smg
+  { color: 0xff8a2a, width: 0.22, length: 0.3 }, // shotgun pellet
+  { color: 0xe8f6ff, width: 0.08, length: 1.1 }, // sniper
+]
+const shotColor = new Color()
+/** Seconds an explosion effect lasts. */
+const BLAST_FX_TIME = 0.28
 
 export type GameRenderer = {
   /** Draws the world, interpolating between the last two sim steps with `alpha`. */
@@ -209,7 +224,7 @@ export function createGameRenderer(
     body.visible = false
     nose.visible = false
     deathSmoke = createDeathSmoke(scene)
-    playerView = createPlayerView(scene, characters.player, deathSmoke)
+    playerView = createPlayerView(scene, characters.player, deathSmoke, characters.weapons)
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
   }
 
@@ -232,16 +247,29 @@ export function createGameRenderer(
   }
   zombies.visible = !characters
 
-  // Projectiles: one instanced draw call for the whole pool.
-  const size = world.weapon.projectileSize
+  // Projectiles: one instanced draw call for the whole pool; size and color per weapon
+  // (stretched along the velocity, like a tracer).
   const projectiles = new InstancedMesh(
-    new BoxGeometry(size, size, size),
-    new MeshBasicMaterial({ color: 0xffe066 }),
+    new BoxGeometry(1, 1, 1),
+    new MeshBasicMaterial({ color: 0xffffff }),
     world.projectiles.length,
   )
   projectiles.frustumCulled = false
   projectiles.count = 0
+  projectiles.setColorAt(0, shotColor) // creates the instance color buffer
   scene.add(projectiles)
+
+  // Shotgun pellet explosions: quick orange balls that grow and vanish (one draw call).
+  const blastFx = new InstancedMesh(
+    new IcosahedronGeometry(1, 1),
+    new MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.6, depthWrite: false }),
+    world.blasts.length,
+  )
+  blastFx.frustumCulled = false
+  blastFx.count = 0
+  scene.add(blastFx)
+  const blastSeen = world.blasts.map(() => -1)
+  const blastLife = world.blasts.map(() => 0)
 
   // Reused for instance matrices (no allocation per frame).
   const dummy = new Object3D()
@@ -345,16 +373,44 @@ export function createGameRenderer(
       for (let i = 0; i < pool.length; i++) {
         const pr = pool[i]
         if (!pr?.active) continue
+        const look = SHOT_LOOKS[pr.weapon + 1] ?? TURRET_LOOK
         dummy.position.set(
           pr.prevX + (pr.x - pr.prevX) * alpha,
           PROJECTILE_HEIGHT,
           pr.prevZ + (pr.z - pr.prevZ) * alpha,
         )
+        dummy.rotation.y = Math.atan2(pr.vx, pr.vz)
+        dummy.scale.set(look.width, look.width, look.length)
         dummy.updateMatrix()
+        projectiles.setColorAt(n, shotColor.setHex(look.color))
         projectiles.setMatrixAt(n++, dummy.matrix)
       }
+      dummy.scale.set(1, 1, 1)
       projectiles.count = n
       projectiles.instanceMatrix.needsUpdate = true
+      if (projectiles.instanceColor) projectiles.instanceColor.needsUpdate = true
+
+      // Explosions (new entries in the world's ring start an effect).
+      n = 0
+      for (let i = 0; i < world.blasts.length; i++) {
+        const b = world.blasts[i]
+        if (!b) continue
+        if (b.tick !== blastSeen[i]) {
+          blastSeen[i] = b.tick
+          blastLife[i] = b.tick >= 0 ? BLAST_FX_TIME : 0
+        }
+        const life = blastLife[i] ?? 0
+        if (life <= 0) continue
+        blastLife[i] = life - dt
+        const u = 1 - life / BLAST_FX_TIME
+        dummy.position.set(b.x, PROJECTILE_HEIGHT * 0.7, b.z)
+        dummy.scale.setScalar(b.radius * (0.35 + 0.75 * u) * (1 - u * u * 0.6))
+        dummy.updateMatrix()
+        blastFx.setMatrixAt(n++, dummy.matrix)
+      }
+      dummy.scale.set(1, 1, 1)
+      blastFx.count = n
+      if (n > 0) blastFx.instanceMatrix.needsUpdate = true
 
       renderer.render(scene, camera)
     },

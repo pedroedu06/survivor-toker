@@ -57,7 +57,7 @@ src/
 
 - [decided] Virtual joystick on the left (WASD/arrows on PC). Auto-shoot with no fire button (important in later rounds).
 - [decided] **Landscape on phones.** The Android app is locked to landscape (`sensorLandscape`); in a mobile browser the game asks to rotate and pauses while upright.
-- [decided] PC shortcuts (`ui/hotkeys.ts`): **H** shop, **F** skip intermission, **1/2/3** potions (health, speed, damage), **Esc/P** pause. Key hints show on the buttons only on devices with a mouse.
+- [decided] PC shortcuts (`ui/hotkeys.ts`): **H** shop, **F** skip intermission, **R** reload, **1/2/3** potions (health, speed, damage), **Esc/P** pause. Key hints show on the buttons only on devices with a mouse.
 - [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Fire stays automatic (no button) toward the aim; releasing the right stick keeps the last aim. Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)
 - [decided] Each weapon has a `targeting`; cards can improve/change it.
 - [idea] Settings option to choose the aim mode: manual (twin-stick/mouse) or aim lock (`nearest`: auto-aim at the closest zombie). Also possibly automatic vs manual fire (fire button). Details open.
@@ -67,6 +67,38 @@ src/
 - [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max 120 alive at once, the rest spawn as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
 - [decided] Between rounds: use the box, sell cards, use the shop.
 - [decided] Kills give **points** (spent on the Mystery Box) and **XP** (level up, pick 1 of 3 cards).
+
+### Weapons and ammo
+
+- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Switching weapons: dev panel today; later unlocked in the lobby and from the box every 10 rounds.
+- [idea] **Tutorial** starts with the pistol only.
+- [idea] **Loadout:** outside the tutorial, the player builds a loadout before the run: one **primary**, one **secondary** and one **melee** weapon.
+- [idea] **Box (chest):** has **special and modified weapons**.
+- [idea] **Weapon mods in the inventory:** mods are unlocked by **leveling up the weapon** (weapon XP/level). Details open: how a weapon gains XP, which mods exist, how this fits with "meta-progression is unlocks only".
+- [decided] **Magazines + reload.** Each shot uses one round; an empty magazine stops the gun. Reload is **manual**: **R** on PC, a round button by the ammo counter on mobile. It takes the reload animation's time and always fills the magazine. You cannot shoot while reloading; you can reload while hidden.
+- [decided] **Reserve ammo is infinite** for now.
+- [idea] Having to restock ammo, e.g. ammo drops from zombies. Nothing decided.
+- [decided] The gun only fires during an active round (not in the intermission), so no ammo is wasted between rounds.
+- [decided] Character per weapon:
+  - pistol: starting weapon, steady and weak;
+  - rifle: medium/high fire rate, tight shots;
+  - SMG: high fire rate, faster bullets that spread more;
+  - shotgun: 3 explosive pellets in a fan, short range, clears crowds;
+  - sniper: slow (bolt action), goes through zombies but **armor (knight) stops it** unless the shot pierces armor.
+- [provisional] Numbers (tune by playing):
+
+  | | Pistol | Rifle | SMG | Shotgun | Sniper |
+  |---|---|---|---|---|---|
+  | Magazine | 12 | 31 | 35 | 5 | 5 |
+  | Shots/s | 4 | 8 | 12 | 1.1 | 1 |
+  | Reload | 1.5 s | 1.83 s | 1.75 s | 2.67 s (5 shells + pump) | 2.17 s |
+  | Damage | 1.2 | 1 | 0.7 | 3 pellets x 1.5 + blast 1 (r 1.2 m) | 5 |
+  | Spread | +-3 deg | +-2 deg | +-7 deg | 20 deg fan +-1.5 deg | 0 |
+  | Bullet speed / range | 24 / ~19 m | 28 / ~25 m | 34 / ~20 m | 22 / ~9 m | 45 / ~45 m |
+  | Special | | | | blast hurts every zombie around the hit | pierces 2 zombies (hits up to 3) |
+
+- [provisional] Sniper-only upgrades (Weapon tab): **pierce** +1 zombie per level (max 3), **armor-piercing round** (1 level: goes through knights). The shop only shows the upgrades that fit the equipped weapon.
+- [decided] Animations: the character holds every weapon in a per-weapon aim pose and reacts to each shot (recoil). The shotgun pumps and the sniper works the bolt after each shot; the reload is synced with the weapon's moving parts. All of them are sped up by code to fit the fire rate / reload time (see `agents/MODELS.md`).
 
 ### Player health
 
@@ -89,10 +121,10 @@ src/
   - **Base** tab (maps with a base): wall upgrades/repairs per side and turrets, see "Base" below.
   - **Damage potion**: stored like the others, used during a wave.
 - [provisional] Prices/effects: shield 20 (full refill), health potion 15 (+50 HP), speed potion 15 (+40% speed for 10 s), damage potion 20 (+50% damage for 10 s).
-- [decided] The shop has three tabs: **Items**, **Weapon** and **Base** (only on maps with a base). The Weapon tab sells upgrades for the **equipped weapon** (today the pistol; later also the one picked up from the Mystery Box). Upgrades are tracked **per weapon**: a new weapon starts at level 0.
+- [decided] The shop has three tabs: **Items**, **Weapon** and **Base** (only on maps with a base). The Weapon tab sells upgrades for the **equipped weapon** (later also the one picked up from the Mystery Box). Upgrades are tracked **per weapon**: a new weapon starts at level 0.
 - [provisional] Upgrades (`data/upgrades.ts`): damage +25% per level and fire rate +15% per level, max level 5, price 30 x 1.6^level (30, 48, 77, 123, 197). They stack with the damage potion.
 - [idea] Aimed consumables for the shop: a **missile** you point at a spot to wipe out a horde, a **bomb** you aim and throw, etc. Bought in the intermission, used during the wave (like potions), with an aim/target gesture. Details open (area, damage, price, how to aim on mobile).
-- [idea] Later: **training ("estudo") for the character** (valid for the run, so it does not break "meta-progression is unlocks only"); more weapon upgrades (pierce, range, projectile speed).
+- [idea] Later: **training ("estudo") for the character** (valid for the run, so it does not break "meta-progression is unlocks only"); more weapon upgrades (range, projectile speed, magazine size).
 - [open] Whether in-run coins replace the "points" spent on the Mystery Box; how the shop combines with cards.
 
 ### Mystery Box (in-run)
@@ -250,7 +282,7 @@ const hp = baseHp * enemyGrowth ** round
 ## Testing and debug tools (part of the game from the start)
 
 - [decided] `?debug=1` turns on an overlay: FPS (avg/min), sim and render ms, draw calls, triangles, entities, round, HP/shield/coins.
-- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run. Later: give card X at tier Y, give weapon.
+- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run, **equip a weapon** (pistol, rifle, SMG, shotgun, sniper). Later: give card X at tier Y.
 - [decided] **Everything that changes the game goes through the input** (`InputState`), dev commands included (`systems/dev.ts`). So the input log is the whole run and replays are exact.
 - [decided] **"Copy run"** (pause menu for everyone, dev panel in debug): copies a short summary + seed + input log (only changes, quantized) + build + checksum + invariant problems + recent JS errors. Pasting it in a chat reproduces the run: `bun run replay run.txt` (headless) or "Paste run" in the dev panel (in the browser).
 - [decided] **Bug hunting:** invariants (`core/invariants.ts`) checked every 30 ticks in debug (red toast + included in the run), JS error capture, and a headless soak test (`bun run soak`: bot + random commands, invariants every step, failing runs saved to `runs/`).

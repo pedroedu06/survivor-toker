@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { botInput } from '../dev/bot'
+import { worldChecksum } from './checksum'
 import { createInputState } from './input'
 import {
   createInputPlayback,
@@ -7,6 +9,9 @@ import {
   parseRunText,
   quantizeInput,
 } from './inputLog'
+import { FIXED_DT } from './loop'
+import { stepWorld } from './step'
+import { createWorld } from './world'
 
 describe('quantizeInput', () => {
   test('movement in 0.05 steps, aim as a 3-decimal unit vector', () => {
@@ -35,12 +40,13 @@ describe('recorder + playback', () => {
       input.aimX = t < 30 ? 0 : 1
       input.buyItem = t === 40 ? 'shield' : ''
       input.dev = t === 60 ? 'coins:5' : ''
+      input.reload = t === 70
       rec.record(t, input)
       seen.push(JSON.stringify(input))
     }
     const log = rec.export(100, 'abc', 'test')
     expect(log.n.length).toBe(3 * 5) // t=0, t=30, t=50
-    expect(log.c.length).toBe(2)
+    expect(log.c.length).toBe(3)
 
     const play = createInputPlayback(log)
     const out = createInputState()
@@ -50,12 +56,54 @@ describe('recorder + playback', () => {
     }
   })
 
+  test('v2 runs (before ammo) play back without reload commands', () => {
+    const play = createInputPlayback({
+      v: 2,
+      seed: 1,
+      build: 'old',
+      ticks: 5,
+      checksum: '0',
+      n: [],
+      c: [[2, 0, 'shield', '', '', '', '']],
+    })
+    const out = createInputState()
+    play.read(2, out)
+    expect(out.buyItem).toBe('shield')
+    expect(out.reload).toBe(false)
+  })
+
+  test('a run with weapon swaps and reloads replays to the same state', () => {
+    const run = (playback?: ReturnType<typeof createInputPlayback>) => {
+      const world = createWorld({ seed: 5 })
+      world.debugGod = true
+      const rec = createInputRecorder(5)
+      const input = createInputState()
+      for (let t = 0; t < 60 * 40; t++) {
+        if (playback) playback.read(t, input)
+        else {
+          botInput(world, input)
+          if (t === 600) input.dev = 'weapon:shotgun'
+          if (t === 1500) input.dev = 'weapon:sniper'
+        }
+        quantizeInput(input)
+        rec.record(t, input)
+        stepWorld(world, input, FIXED_DT)
+      }
+      return { world, log: rec.export(world.tick, worldChecksum(world), 'test') }
+    }
+    const first = run()
+    expect(first.world.weapon.id).toBe('sniper')
+    expect(first.log.c.some((c) => c[7] === 1)).toBe(true) // the bot reloaded
+    const again = run(createInputPlayback(first.log))
+    expect(worldChecksum(again.world)).toBe(first.log.checksum)
+  })
+
   test('run text round-trips', () => {
     const rec = createInputRecorder(42)
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
     const text = formatRunText(log, ['rodada 1', 'invariantes: ok'])
-    expect(text.startsWith('SURVIVOR-RUN v2')).toBe(true)
+    expect(text.startsWith('SURVIVOR-RUN v3')).toBe(true)
     expect(parseRunText(text)).toEqual(log)
   })
 

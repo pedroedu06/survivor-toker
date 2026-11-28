@@ -58,6 +58,9 @@ type ItemCard = {
 
 type UpgradeCard = {
   id: string
+  card: HTMLElement
+  /** Only for these weapons (missing = every weapon). */
+  weapons: readonly string[] | undefined
   perLevel: number
   maxLevel: number
   level: HTMLElement
@@ -70,6 +73,13 @@ type UpgradeCard = {
 }
 
 const percent = (fraction: number) => `+${Math.round(fraction * 100)}%`
+
+/** What an upgrade gives at this level ("+25%", "+2 zumbis", "Vara armadura"). */
+function upgradeEffect(id: string, perLevel: number, level: number): string {
+  if (id === 'pierce') return strings.pierceEffect(perLevel * level)
+  if (id === 'armorPierce') return level > 0 ? strings.armorPierceOn : strings.armorPierceOff
+  return percent(perLevel * level)
+}
 
 /** Simple in-run shop: a modal with two tabs, "Items" and "Weapon" (upgrades). */
 export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbacks): ShopPanel {
@@ -124,6 +134,8 @@ export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbac
     )
     return {
       id: up.id,
+      card,
+      weapons: up.weapons,
       perLevel: up.perLevel,
       maxLevel: up.maxLevel,
       level,
@@ -294,10 +306,14 @@ export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbac
       if (world.weapon.id !== shownWeapon) {
         shownWeapon = world.weapon.id
         setText(weaponName, strings.weapons[world.weapon.id] ?? world.weapon.id)
-        for (const card of upgradeCards) card.shownLevel = -1 // new weapon: refresh levels
+        for (const card of upgradeCards) {
+          card.shownLevel = -1 // new weapon: refresh levels
+          card.card.hidden = !!card.weapons && !card.weapons.includes(world.weapon.id)
+        }
       }
 
       for (const card of upgradeCards) {
+        if (card.card.hidden) continue
         const level = weaponLevel(world, card.id)
         if (level !== card.shownLevel) {
           card.shownLevel = level
@@ -306,8 +322,8 @@ export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbac
           setText(
             card.effect,
             maxed
-              ? percent(card.perLevel * level)
-              : `${percent(card.perLevel * level)} → ${percent(card.perLevel * (level + 1))}`,
+              ? upgradeEffect(card.id, card.perLevel, level)
+              : `${upgradeEffect(card.id, card.perLevel, level)} → ${upgradeEffect(card.id, card.perLevel, level + 1)}`,
           )
           card.price.hidden = maxed
           setText(card.priceValue, String(upgradePrice(world, card.id)))

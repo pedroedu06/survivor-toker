@@ -1,33 +1,124 @@
 import { describe, expect, test } from 'bun:test'
 import { FIXED_DT } from '../core/loop'
-import { createWorld } from '../core/world'
-import { pistol } from '../data/weapons'
+import { createWorld, type World, type WorldOptions } from '../core/world'
+import { assaultRifle, pistol, shotgun, sniper } from '../data/weapons'
+import { applyDevCommands } from './dev'
 import { updateWeapons } from './weapons'
+
+/** A world in an active round (the gun only fires then), with the rifle unless told otherwise. */
+function armed(options: WorldOptions = {}): World {
+  const world = createWorld({ weapon: assaultRifle, ...options })
+  world.round.number = 1
+  return world
+}
+
+const shotsFired = (world: World, steps: number, reload = false) => {
+  const before = world.player.shots
+  for (let i = 0; i < steps; i++) updateWeapons(world, FIXED_DT, reload && i === 0)
+  return world.player.shots - before
+}
 
 describe('updateWeapons', () => {
   test('fires about fireRate shots per second', () => {
-    const world = createWorld()
-    for (let i = 0; i < 60; i++) updateWeapons(world, FIXED_DT)
+    const world = armed()
     // First shot is immediate, then one every 1/fireRate.
-    expect(world.activeProjectiles).toBe(pistol.fireRate)
+    expect(shotsFired(world, 60)).toBe(assaultRifle.fireRate)
+    expect(world.activeProjectiles).toBe(assaultRifle.fireRate)
   })
 
   test('shoots in the facing direction from the spawn offset', () => {
-    const world = createWorld()
+    const world = armed({ weapon: sniper }) // no spread
     world.player.facingX = 1
     world.player.facingZ = 0
     updateWeapons(world, FIXED_DT)
     const shot = world.projectiles.find((p) => p.active)
-    expect(shot?.x).toBeCloseTo(pistol.spawnOffset)
+    expect(shot?.x).toBeCloseTo(sniper.spawnOffset)
     expect(shot?.z).toBeCloseTo(0)
-    expect(shot?.vx).toBeCloseTo(pistol.projectileSpeed)
+    expect(shot?.vx).toBeCloseTo(sniper.projectileSpeed)
     expect(shot?.vz).toBeCloseTo(0)
+    expect(shot?.pierceLeft).toBe(sniper.pierce)
   })
 
   test('skips shots when the pool is full instead of growing', () => {
-    const world = createWorld({ arena: { halfSize: 30, maxProjectiles: 2, maxEnemies: 8 } })
+    const world = armed({ arena: { halfSize: 30, maxProjectiles: 2, maxEnemies: 8 } })
     for (let i = 0; i < 600; i++) updateWeapons(world, FIXED_DT)
     expect(world.projectiles.length).toBe(2)
     expect(world.activeProjectiles).toBe(2)
+  })
+
+  test('each shot uses a round; an empty magazine stops firing (no auto reload)', () => {
+    const world = armed()
+    expect(world.player.ammo).toBe(31)
+    shotsFired(world, 60 * 10)
+    expect(world.player.ammo).toBe(0)
+    expect(world.player.shots).toBe(31)
+    expect(shotsFired(world, 60)).toBe(0)
+  })
+
+  test('reload takes reloadTime, blocks firing, then fills the magazine', () => {
+    const world = armed()
+    shotsFired(world, 60 * 10)
+    updateWeapons(world, FIXED_DT, true)
+    expect(world.player.reloadTimer).toBeGreaterThan(0)
+    const during = Math.floor(assaultRifle.reloadTime / FIXED_DT) - 2
+    expect(shotsFired(world, during)).toBe(0)
+    expect(world.player.ammo).toBe(0)
+    for (let i = 0; i < 4; i++) updateWeapons(world, FIXED_DT)
+    expect(world.player.reloadTimer).toBe(0)
+    // Full again (it may already have fired the first shot of the new magazine).
+    expect(world.player.ammo).toBeGreaterThanOrEqual(30)
+  })
+
+  test('reload is ignored with a full magazine', () => {
+    const world = armed()
+    world.round.phase = 'intermission'
+    updateWeapons(world, FIXED_DT, true)
+    expect(world.player.reloadTimer).toBe(0)
+  })
+
+  test('does not fire between rounds (ammo is kept)', () => {
+    const world = armed()
+    world.round.phase = 'intermission'
+    expect(shotsFired(world, 120)).toBe(0)
+    expect(world.player.ammo).toBe(assaultRifle.magSize)
+  })
+
+  test('the shotgun fires 3 explosive pellets in a fan per shot', () => {
+    const world = armed({ weapon: shotgun })
+    updateWeapons(world, FIXED_DT)
+    const pellets = world.projectiles.filter((p) => p.active)
+    expect(pellets.length).toBe(3)
+    expect(world.player.ammo).toBe(4)
+    const angles = pellets.map((p) => Math.atan2(p.vz, p.vx)).sort((a, b) => a - b)
+    expect((angles[2] ?? 0) - (angles[0] ?? 0)).toBeGreaterThan(0.25)
+    for (const p of pellets) expect(p.blastRadius).toBe(shotgun.blastRadius)
+  })
+
+  test('spread comes from the seeded RNG: same seed, same shots', () => {
+    const run = (seed: number) => {
+      const world = armed({ seed })
+      shotsFired(world, 60)
+      return world.projectiles.filter((p) => p.active).map((p) => p.vx.toFixed(6))
+    }
+    expect(run(7)).toEqual(run(7))
+    expect(run(7)).not.toEqual(run(8))
+  })
+
+  test('a run starts with the pistol (12 rounds)', () => {
+    const world = createWorld()
+    expect(world.weapon).toBe(pistol)
+    expect(world.player.ammo).toBe(12)
+  })
+
+  test('dev weapon:<id> equips it with a full magazine and cancels the reload', () => {
+    const world = armed()
+    shotsFired(world, 30)
+    updateWeapons(world, FIXED_DT, true)
+    applyDevCommands(world, 'weapon:sniper')
+    expect(world.weapon.id).toBe('sniper')
+    expect(world.player.ammo).toBe(sniper.magSize)
+    expect(world.player.reloadTimer).toBe(0)
+    applyDevCommands(world, 'weapon:banana')
+    expect(world.weapon.id).toBe('sniper')
   })
 })

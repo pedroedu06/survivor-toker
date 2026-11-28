@@ -92,6 +92,7 @@ const hud = createHud(ui, {
   onPlayAgain: () => restartRun(),
   onOpenShop: () => shop.open(),
   onUseItem: (id) => input.requestUse(id),
+  onReload: () => input.requestReload(),
 })
 const shop = createShopPanel(ui, {
   onBuy: (id) => input.requestBuy(id),
@@ -127,6 +128,7 @@ installHotkeys({
     else if (world.round.phase === 'intermission') shop.open()
   },
   skip: () => input.requestSkip(),
+  reload: () => input.requestReload(),
   usePotion: (i) => {
     const id = POTIONS[i]
     if (id) input.requestUse(id)

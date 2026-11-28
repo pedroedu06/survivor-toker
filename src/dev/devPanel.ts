@@ -1,5 +1,7 @@
 import type { World } from '../core/world'
+import { weaponIds } from '../data/weapons'
 import { button, el, setText } from '../ui/dom'
+import { strings } from '../ui/strings'
 
 export type DevPanelActions = {
   /** Dev command through the sim (see systems/dev.ts), so replays stay exact. */
@@ -59,6 +61,12 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   const godButton = small(playerRow, 'God: off', () => actions.dev(godOn ? 'god:0' : 'god:1'))
   small(playerRow, 'Curar tudo', () => actions.dev('heal'))
 
+  // Weapon (later: unlocked in the lobby / Mystery Box)
+  const weaponRow = section('Arma')
+  const weaponButtons = weaponIds.map((id) =>
+    small(weaponRow, strings.weapons[id] ?? id, () => actions.dev(`weapon:${id}`)),
+  )
+
   // Economy
   const coinsRow = section('Moedas e itens')
   small(coinsRow, '+100', () => actions.dev('coins:100'))
@@ -80,6 +88,7 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   let godOn = false
   let botOn = false
   let shownSpeed = -1
+  let shownWeapon = ''
 
   return {
     update(world, state) {
@@ -92,6 +101,12 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
         botOn = state.bot
         setText(botButton, `Bot: ${botOn ? 'on' : 'off'}`)
         botButton.classList.toggle('on', botOn)
+      }
+      if (world.weapon.id !== shownWeapon) {
+        shownWeapon = world.weapon.id
+        weaponButtons.forEach((b, i) => {
+          b.classList.toggle('on', weaponIds[i] === shownWeapon)
+        })
       }
       if (state.speed !== shownSpeed) {
         shownSpeed = state.speed

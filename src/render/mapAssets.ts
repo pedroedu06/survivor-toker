@@ -49,7 +49,7 @@ const hsl = { h: 0, s: 0, l: 0 }
  * Swaps the glTF PBR materials for cheaper Lambert ones (flat colors look the same, much
  * lighter on phones) and pushes saturation/lightness up so the map reads bright and colorful.
  */
-function vibrant(root: Object3D, cache: Map<Material, Material>): void {
+export function vibrant(root: Object3D, cache: Map<Material, Material> = new Map()): void {
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return
     const convert = (m: Material): Material => {

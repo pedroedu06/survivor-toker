@@ -44,7 +44,11 @@ root                 (non-deform, at the feet; moves/rotates the whole body)
 
 ### Weapon socket
 
-`weapon.R` is a child of `hand.R`. In game, attach the weapon model to this bone (Three.js: `skeleton.getBoneByName('weaponR')` — glTF/Three may strip the dot, check the loaded names). Weapons never get their own animations: switching weapons is swapping the attached model.
+`weapon.R` is a child of `hand.R`. In Blender, a weapon sits on this bone with an **identity transform**: grip in the right hand, barrel forward.
+
+In Three.js the bone is named `weaponR` (the dot is stripped). It keeps Blender's axes (+Z up, -Y forward), but each weapon `.glb` was exported +Y up. So the game attaches the weapon scene to `weaponR` with `rotation.x = +90°` (`render/weapons.ts`).
+
+Switching weapons is swapping the attached model. Each weapon's moving parts have their own clips (see Weapons).
 
 ## Animations (same names for every character)
 
@@ -58,6 +62,37 @@ root                 (non-deform, at the feet; moves/rotates the whole body)
 | `hit` | 0–14 | no | Very small knock back (~7°) and recover |
 | `death` | 0–40 | no | Falls flat on the back; last frame holds the lying pose |
 | `melee` | 0–20 | no | Right arm sweeps an arc from the character's right to its left (viewer's left → right) with a torso twist |
+| `blink` | 0–8 | no | Eyes closed on frames 2–6 (face bones) |
+
+**Weapon animations (trooper)**
+
+These are upper body only and synced frame by frame with the weapon clips. `<w>` is `pistol`, `assault_rifle`, `smg`, `shotgun` or `sniper`.
+
+| Anim | Frames | Loop | Weapon clip played with it |
+|---|---|---|---|
+| `hold_<w>` | 0–24 | yes | none (aim pose, both hands on the weapon) |
+| `fire_<w>` | pistol 0–8, rifle 0–6, smg 0–4, shotgun/sniper 0–14 | no | `<w>_fire` (recoil reaction; pistol also `pistol_fire_slide`) |
+| `pump_shotgun` | 0–12 | no | `shotgun_pump_action` |
+| `bolt_sniper` | 0–16 | no | `sniper_bolt_cycle` |
+| `reload_<w>` | pistol 0–36, rifle 0–44, smg 0–42, shotgun 0–64 (5 shells one by one, then a pump), sniper 0–52 | no | `<w>_reload` |
+
+**Face bones**
+
+The face is swapped by scaling bones to 0 or 1: `head_eyes_open`, `head_eyes_blink`, `head_mouth_alive`, `head_face_dead`. The zombies have `head_face_alive` and `head_face_dead`. `death` swaps to the dead face at frame 2.
+
+Known issue: the trooper's `blink` clip also keys `head_face_dead` at scale 1. The game does not use that clip: it drives the trooper's eyes in code.
+
+**Game usage (player, `render/characters.ts`)**
+- Lower body: `idle` and `run`, cross-faded by speed.
+- Upper body: one action at a time, with a short cross-fade between them:
+  - `hold_<w>` at rest;
+  - on each shot: `fire_<w>`, then `pump_shotgun` or `bolt_sniper` for those weapons;
+  - during a reload: `reload_<w>`.
+- Timing:
+  - fire and cycle are sped up to fit the fire interval: `timeScale = (fire + cycle length) × shots/s`, minimum 1;
+  - reload: `timeScale = clip length / reload time`.
+- Upper bones that a weapon clip does not key (reload and bolt leave the spine and head alone) are filled with the hold pose at load time.
+- Face bone tracks are removed from every clip except `death`. Code blinks the trooper every 2–5 s.
 
 Game usage (Three.js): `AnimationMixer`; `idle`/`run` cross-fade by speed; `shoot` should be layered on the upper body (arms/spine) over `run`; `hit` is a short additive/one-shot; `death` clamps on the last frame (`clampWhenFinished = true`, `LoopOnce`).
 
@@ -82,6 +117,7 @@ Style: more realistic than the characters (real proportions, beveled hard-surfac
 | SMG (MP5-style, retractable stock) | `smg.glb` | ~0.41 m | ~2.8k | `smg_mag`, `smg_charging_handle` |
 | Pump shotgun (870-style, wood) | `shotgun.glb` | ~0.67 m | ~2.6k | `shotgun_pump` (slides along -Y/+Y) |
 | Bolt-action sniper (tactical stock, scope) | `sniper.glb` | ~0.78 m | ~3.4k | `sniper_bolt` (rotates up + slides back), `sniper_mag` |
+| Pistol (Glock-style, polymer frame) | `pistol.glb` | ~0.10 m | ~2.0k | `pistol_slide` (cycles back on each shot), `pistol_mag` |
 
 Every weapon: origin at the **grip** (where the right hand holds), barrel along **-Y** in Blender, empties `<id>_muzzle` (shot origin) and `<id>_grip_l` (left-hand support point for animations); the shotgun also has `shotgun_loading_port` (where shells go in). Each moving part has its own origin at its pivot, so fire/reload animations (code or Blender) only move that child.
 
@@ -93,8 +129,9 @@ Every weapon: origin at the **grip** (where the right hand holds), barrel along 
 | SMG | `smg_fire` | 0–4 (0.17 s) | small kick back + 2°, fast (full auto) |
 | Sniper | `sniper_fire` | 0–14 (0.58 s) | strong kick back + 6°, slower return |
 | Shotgun | `shotgun_fire` | 0–14 (0.58 s) | small kick back, then the muzzle rises ~11°, gentle return |
+| Pistol | `pistol_fire` + `pistol_fire_slide` | 0–8 (0.33 s) | snaps up ~7° with a small kick; the slide flies back and returns (play both clips together) |
 
-For a fire rate faster than the clip, restart it each shot or raise `timeScale`. Muzzle flash, shell ejection and projectile are code. **Pumping the shotgun, working the sniper bolt and reloads are not weapon-only animations:** they are made together with the character (the left hand moves the pump/bolt/mag), with the weapon's moving child keyed in sync with the character action.
+A weapon clip named `<clip>_<part>` (the pistol's `pistol_fire_slide`) plays together with `<clip>`. The game restarts the clip on each shot with the same `timeScale` as the character's `fire_<w>`. Muzzle flash, shell ejection and projectile are code. **Pumping the shotgun, working the sniper bolt and reloads are not weapon-only animations:** they are made together with the character (the left hand moves the pump/bolt/mag), with the weapon's moving child keyed in sync with the character action.
 
 ## Exporting (glTF)
 

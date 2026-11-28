@@ -9,7 +9,8 @@ import { canBuy } from '../systems/shop'
  * Pure: reads the world, writes an input. No DOM, no Math.random.
  *  - aims at the nearest zombie, strafes in a circle around the arena center;
  *  - in the intermission buys potions/shield when it can, then skips;
- *  - drinks a health potion when low.
+ *  - drinks a health potion when low;
+ *  - reloads when the magazine is empty.
  */
 export function botInput(world: World, out: InputState): void {
   const p = world.player
@@ -19,6 +20,7 @@ export function botInput(world: World, out: InputState): void {
   out.dev = ''
   out.base = ''
   out.skipIntermission = false
+  out.reload = p.ammo === 0 && p.reloadTimer === 0
 
   // Aim: nearest active zombie.
   let best = Number.POSITIVE_INFINITY
