@@ -1,5 +1,6 @@
 import type { World } from '../core/world'
-import { button, coinIcon, el, setText } from './dom'
+import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
+import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
 import { strings } from './strings'
@@ -11,6 +12,8 @@ export const POTIONS = ['healthPotion', 'speedPotion', 'damagePotion'] as const
 const BANNER_MS = 2000
 /** Delay before showing the failed overlay on death so the fall + smoke play out (characters.ts). */
 const DEATH_OVERLAY_DELAY_MS = 3250
+/** Health fraction under which the screen edges pulse red. */
+const LOW_HEALTH = 0.3
 
 export type HudCallbacks = {
   onSkip(): void
@@ -34,17 +37,29 @@ export function formatTime(seconds: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`
 }
 
+/**
+ * In-game HUD, laid out for phones in landscape (see agents/DESIGN.md "Mobile UI"):
+ * - top: round pill (round · time · zombies) with a small shield/health summary, coins on the
+ *   right (pause and DEV sit on the left, created elsewhere);
+ * - bottom right: the action arc around the fixed aim stick (reload with the ammo count,
+ *   AUTO, potions), all within reach of the right thumb;
+ * - screen edges: red flash on damage, red pulse on low health;
+ * - intermission card (bottom center) and the end-of-run card.
+ * Health/shield/ammo also follow the player (ui/playerTag.ts).
+ */
 export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const root = el('div', 'hud', parent)
+  const vignette = el('div', 'hud-vignette', root)
 
+  // ---- Top ----
   const top = el('div', 'hud-top', root)
-  const roundLabel = el('div', 'hud-round', top)
-  const timerLabel = el('div', 'hud-timer', top)
-  const zombiesLabel = el('div', 'hud-zombies', top)
-
-  const bars = el('div', 'hud-bars', root)
-  const shieldBar = createBar(bars, 'hud-bar--shield', strings.shield)
-  const healthBar = createBar(bars, 'hud-bar--health', strings.health)
+  const pill = el('div', 'hud-pill', top)
+  const roundLabel = el('div', 'hud-round', pill)
+  const timerLabel = el('div', 'hud-timer', pill)
+  const zombiesLabel = el('div', 'hud-zombies', pill)
+  const vitals = el('div', 'hud-vitals', top)
+  const shieldChip = createChip(vitals, 'hud-chip--shield', '🛡️')
+  const healthChip = createChip(vitals, 'hud-chip--health', '❤️')
 
   const coins = el('div', 'hud-coins', root)
   coinIcon(coins)
@@ -52,46 +67,45 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
   const banner = el('div', 'hud-banner', root)
 
-  const intermission = el('div', 'hud-intermission', root)
-  const clearedLabel = el('div', 'hud-cleared', intermission)
-  const rewardRow = el('div', 'hud-reward', intermission)
-  coinIcon(rewardRow)
-  const rewardLabel = el('span', '', rewardRow)
-  const nextLabel = el('div', 'hud-next', intermission)
-  const intermissionButtons = el('div', 'hud-row', intermission)
-  button('hud-button hud-button--shop', intermissionButtons, strings.shop, () =>
-    callbacks.onOpenShop(),
-  ).dataset.key = HOTKEY_LABELS.shop
-  button('hud-button hud-button--ghost', intermissionButtons, strings.skip, () =>
-    callbacks.onSkip(),
-  ).dataset.key = HOTKEY_LABELS.skip
-
-  // Quick-use potion buttons during a round (right side, above the aim stick area).
-  const potions = el('div', 'hud-potions', root)
+  // ---- Action arc around the fixed aim stick (bottom right) ----
+  const combat = el('div', 'hud-combat', root)
+  const weaponLabel = el('div', 'hud-weapon', combat)
+  const autoButton = pressButton('hud-auto', combat, 'AUTO', () => callbacks.onToggleAutoFire())
+  autoButton.dataset.key = HOTKEY_LABELS.autoFire
+  autoButton.setAttribute('aria-label', strings.autoFire)
+  autoButton.setAttribute('aria-pressed', 'true')
+  const reloadButton = pressButton('hud-reload', combat, '', () => callbacks.onReload())
+  reloadButton.dataset.key = HOTKEY_LABELS.reload
+  reloadButton.setAttribute('aria-label', strings.reload)
+  el('span', 'hud-reload-icon', reloadButton).textContent = '⟳'
+  const ammoCount = el('span', 'hud-reload-ammo', reloadButton)
   const potionButtons = POTIONS.map((id, i) => {
-    const b = button('hud-potion', potions, '', () => callbacks.onUseItem(id))
+    const b = pressButton(`hud-potion hud-potion--${i}`, combat, '', () => callbacks.onUseItem(id))
     b.dataset.key = HOTKEY_LABELS.potions[i] ?? ''
+    b.setAttribute('aria-label', strings.items[id]?.name ?? id)
     el('span', 'hud-potion-icon', b).textContent = itemIcons[id] ?? '?'
     const count = el('span', 'hud-potion-count', b)
     b.hidden = true
     return { id, button: b, count, shown: -1 }
   })
 
-  // Ammo (bottom right): weapon, rounds / magazine, reload button with a progress ring.
-  const ammo = el('div', 'hud-ammo', root)
-  const autoButton = button('hud-auto', ammo, 'AUTO', () => callbacks.onToggleAutoFire())
-  autoButton.dataset.key = HOTKEY_LABELS.autoFire
-  autoButton.setAttribute('aria-label', strings.autoFire)
-  autoButton.setAttribute('aria-pressed', 'true')
-  const ammoInfo = el('div', 'hud-ammo-info', ammo)
-  const weaponLabel = el('div', 'hud-ammo-weapon', ammoInfo)
-  const ammoCount = el('div', 'hud-ammo-count', ammoInfo)
-  const reloadButton = button('hud-reload', ammo, '', () => callbacks.onReload())
-  reloadButton.dataset.key = HOTKEY_LABELS.reload
-  reloadButton.setAttribute('aria-label', strings.reload)
-  el('span', 'hud-reload-icon', reloadButton).textContent = '⟳'
-  const reloadHint = el('div', 'hud-reload-hint', ammo)
+  // ---- Intermission (bottom center) ----
+  const intermission = el('div', 'hud-intermission', root)
+  const clearedLabel = el('div', 'hud-cleared', intermission)
+  const rewardRow = el('div', 'hud-reward', intermission)
+  coinIcon(rewardRow)
+  const rewardLabel = el('span', '', rewardRow)
+  const countdown = el('div', 'hud-countdown', intermission)
+  el('div', 'hud-next', intermission).textContent = strings.nextRound
+  const intermissionButtons = el('div', 'hud-row', intermission)
+  tapButton('hud-button hud-button--shop', intermissionButtons, `🛒 ${strings.shop}`, () =>
+    callbacks.onOpenShop(),
+  ).dataset.key = HOTKEY_LABELS.shop
+  tapButton('hud-button hud-button--ghost', intermissionButtons, `${strings.skip} ▶`, () =>
+    callbacks.onSkip(),
+  ).dataset.key = HOTKEY_LABELS.skip
 
+  // ---- End of run ----
   const failed = el('div', 'hud-failed', root)
   const failedCard = el('div', 'hud-card', failed)
   el('h1', 'hud-failed-title', failedCard).textContent = strings.missionFailed
@@ -113,18 +127,24 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownAmmo = ''
   let shownReload = -1
   let shownAuto: boolean | null = null
+  let shownLow = false
+  let lastHurt = 0
+  let lastReloading = false
   let bannerUntil = 0
   let failShowAt = 0
 
   return {
     update(world, now) {
       const r = world.round
+      const p = world.player
       // A new run (play again) gets a new seed: show everything again, banner included.
       if (world.seed !== shownSeed || world.tick < shownTick) {
         shownSeed = world.seed
         shownRound = -1
         shownPhase = ''
         failShowAt = 0
+        shownCoins = -1
+        lastHurt = 0
       }
       shownTick = world.tick
       if (r.number === 0) return
@@ -142,10 +162,12 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       }
 
       if (r.phase !== shownPhase) {
+        const cleared = shownPhase === 'active' && r.phase === 'intermission'
         shownPhase = r.phase
         if (r.phase === 'intermission') {
           setText(clearedLabel, strings.roundCleared(r.number))
           setText(rewardLabel, strings.coinsReward(r.lastReward))
+          if (cleared) haptics.success()
         }
         if (r.phase === 'failed') {
           setText(reasonLabel, r.failReason === 'died' ? strings.died : strings.timeUp)
@@ -173,7 +195,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       if (time !== shownTimer) {
         shownTimer = time
         setText(timerLabel, time)
-        setText(nextLabel, strings.nextRoundIn(time))
+        setText(countdown, time)
       }
 
       const left = r.total - r.killed
@@ -182,38 +204,54 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         setText(zombiesLabel, strings.zombiesLeft(left))
       }
 
-      const p = world.player
-      shieldBar.set(p.shield, world.playerDef.maxShield)
-      healthBar.set(p.hp, world.playerDef.maxHp)
+      shieldChip.set(p.shield, world.playerDef.maxShield)
+      healthChip.set(p.hp, world.playerDef.maxHp)
+
+      // Damage feedback: red flash + short vibration; red pulse while health is low.
+      if (p.hurtTimer > lastHurt && r.phase !== 'failed') {
+        vignette.classList.remove('hit')
+        void vignette.offsetWidth // restart the animation
+        vignette.classList.add('hit')
+        haptics.hit()
+      }
+      lastHurt = p.hurtTimer
+      const low = r.phase !== 'failed' && p.hp > 0 && p.hp <= world.playerDef.maxHp * LOW_HEALTH
+      if (low !== shownLow) {
+        shownLow = low
+        vignette.classList.toggle('low', low)
+      }
 
       if (world.coins !== shownCoins) {
+        if (shownCoins >= 0 && world.coins > shownCoins) bump(coins)
         shownCoins = world.coins
         setText(coinsValue, String(world.coins))
       }
 
+      // Action arc.
       const w = world.weapon
       const reloading = p.reloadTimer > 0
+      if (lastReloading && !reloading && p.ammo === w.magSize) haptics.tick()
+      lastReloading = reloading
       const ammoKey = `${w.id}|${p.ammo}|${w.magSize}|${reloading}`
       if (ammoKey !== shownAmmo) {
         shownAmmo = ammoKey
         setText(weaponLabel, strings.weapons[w.id] ?? w.id)
-        setText(ammoCount, `${p.ammo} / ${w.magSize}`)
+        setText(ammoCount, String(p.ammo))
         const empty = p.ammo === 0 && !reloading
-        ammo.classList.toggle('empty', empty)
-        ammo.classList.toggle('reloading', reloading)
-        ammo.classList.toggle('low', !empty && p.ammo <= Math.ceil(w.magSize * 0.2))
-        setText(reloadHint, reloading ? strings.reloading : empty ? strings.emptyMag : '')
+        combat.classList.toggle('empty', empty)
+        combat.classList.toggle('reloading', reloading)
+        combat.classList.toggle('low', !empty && p.ammo <= Math.ceil(w.magSize * 0.25))
         reloadButton.disabled = reloading || p.ammo >= w.magSize
+      }
+      const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0
+      if (progress !== shownReload) {
+        shownReload = progress
+        combat.style.setProperty('--reload', String(progress))
       }
       if (p.autoFire !== shownAuto) {
         shownAuto = p.autoFire
         autoButton.classList.toggle('on', p.autoFire)
         autoButton.setAttribute('aria-pressed', String(p.autoFire))
-      }
-      const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0
-      if (progress !== shownReload) {
-        shownReload = progress
-        ammo.style.setProperty('--reload', String(progress))
       }
 
       for (const potion of potionButtons) {
@@ -227,14 +265,22 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   }
 }
 
-type Bar = { set(value: number, max: number): void }
+/** Short "pop" animation (coins going up, a purchase...). */
+export function bump(node: HTMLElement): void {
+  node.classList.remove('bump')
+  void node.offsetWidth
+  node.classList.add('bump')
+}
 
-/** Labelled bar (e.g. shield, health). Only writes the DOM when the shown integer changes. */
-function createBar(parent: HTMLElement, modifier: string, label: string): Bar {
-  const bar = el('div', `hud-bar ${modifier}`, parent)
-  const fill = el('div', 'hud-bar-fill', bar)
-  el('span', 'hud-bar-label', bar).textContent = label
-  const value = el('span', 'hud-bar-value', bar)
+type Chip = { set(value: number, max: number): void }
+
+/** Small icon + number + thin bar (top summary of shield / health). */
+function createChip(parent: HTMLElement, modifier: string, icon: string): Chip {
+  const chip = el('div', `hud-chip ${modifier}`, parent)
+  el('span', 'hud-chip-icon', chip).textContent = icon
+  const value = el('span', 'hud-chip-value', chip)
+  const bar = el('span', 'hud-chip-bar', chip)
+  const fill = el('span', 'hud-chip-fill', bar)
   let shown = -1
   let shownMax = -1
   return {
@@ -246,7 +292,7 @@ function createBar(parent: HTMLElement, modifier: string, label: string): Bar {
       shownMax = max
       fill.style.width = `${max > 0 ? (n / max) * 100 : 0}%`
       value.textContent = String(n)
-      bar.classList.toggle('empty', n <= 0)
+      chip.classList.toggle('empty', n <= 0)
     },
   }
 }

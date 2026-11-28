@@ -1,4 +1,4 @@
-import { button, el } from './dom'
+import { button, el, pressButton } from './dom'
 import { strings } from './strings'
 
 export type PauseCallbacks = {
@@ -22,7 +22,7 @@ export function createPauseMenu(
   callbacks: PauseCallbacks,
   canPause: () => boolean,
 ): PauseMenu {
-  const pauseButton = button('hud-pause-button', parent, '⏸', () => menu.toggle())
+  const pauseButton = pressButton('hud-pause-button', parent, '⏸', () => menu.toggle())
   pauseButton.setAttribute('aria-label', strings.pause)
 
   const overlay = el('div', 'pause', parent)

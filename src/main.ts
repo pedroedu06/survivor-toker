@@ -29,6 +29,7 @@ import { createInputSource } from './ui/input'
 import { copyText, createTextModal } from './ui/modal'
 import { installLandscapeGuard } from './ui/orientation'
 import { createPauseMenu } from './ui/pause'
+import { createPlayerTag } from './ui/playerTag'
 import { createShopPanel } from './ui/shop'
 import { strings } from './ui/strings'
 import { createTurretPlacement } from './ui/turretPlacement'
@@ -140,6 +141,8 @@ const turretBar = createTurretPlacement(ui, {
   onCancel: () => shop.open(),
 })
 const hideOverlay = createHideOverlay(ui)
+// Health/shield over the head and ammo under the feet (follows the player on screen).
+const playerTag = createPlayerTag(ui, renderer.worldToScreen)
 const modal = createTextModal(ui, strings.close)
 const pause = createPauseMenu(
   ui,
@@ -303,8 +306,15 @@ const frame = (now: number) => {
 
   turretPreview.active = turretBar.isOpen
   renderer.setTurretPlacement(turretPreview)
-  renderer.render(world, pause.paused ? 1 : clock.alpha)
+  const alpha = pause.paused ? 1 : clock.alpha
+  renderer.render(world, alpha)
   const renderEnd = performance.now()
+  const pl = world.player
+  playerTag.update(
+    world,
+    pl.prevX + (pl.x - pl.prevX) * alpha,
+    pl.prevZ + (pl.z - pl.prevZ) * alpha,
+  )
 
   hud.update(world, now)
   shop.update(world)

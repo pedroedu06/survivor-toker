@@ -5,6 +5,7 @@ export const strings = {
   roundCleared: (n: number) => `Rodada ${n} concluída!`,
   intermission: 'Intervalo',
   nextRoundIn: (time: string) => `Próxima rodada em ${time}`,
+  nextRound: 'Próxima rodada em',
   skip: 'Pular',
   missionFailed: 'Missão falhada',
   timeUp: 'O tempo acabou',

@@ -23,6 +23,46 @@ Status: **[decided]** final · **[provisional]** guess until tested · **[idea]*
 - [decided] Keep animation **simple**: one shared rig (14 bones + `weapon.R` socket) and one shared set of animations (`idle`, `run`, `shoot` aim pose, `hit` small knock back, `death` falls on the back, `melee` right-arm arc) for every character. Approved by the user for every character. Rich cartoon animation is out of scope until there is a dedicated artist. Full standard in `agents/MODELS.md`.
 - [decided] Start with **placeholders** (colored capsules and cubes). Swap in real models later: CC0 packs (Kenney, Quaternius) or custom Blender models.
 - Biggest project risk: 3D art and animation cost. Real models only come in once the game loop is already fun with placeholders.
+- [provisional] Camera distance by screen size (`render/scene.ts`): **10** on phones (short side < 500 px), 11.5 on tablets, 13 on PC. The player reads ~30% bigger on a phone.
+
+### Mobile UI
+
+The game launches on **phones first**, played in landscape. The UI is mobile-first; PC keeps working with the mouse and keyboard.
+
+- [decided] **References**, adapted to this game:
+  - **Brawl Stars:** floating move stick on the left. Fixed attack stick bottom right (tap = auto-aim, drag = manual aim) with the extra buttons around it. Health and ammo pips on the character. Shop cards where the price is the button.
+  - **COD Mobile / Free Fire:** reload right next to the fire control, big touch targets, safe area.
+  - **Survivor.io / Archero:** keep the center of the screen free; strong feedback (vibration, flashes, numbers popping).
+  - **Clash Royale / COD shop:** tabs as icons in a side column (saves height in landscape), coins always at the top, a big close button.
+- [decided] **Rules:**
+  - touch targets >= 48 px;
+  - left thumb moves, right thumb aims and does everything else;
+  - nothing important outside the thumbs' reach; the center stays free;
+  - corners respect the safe area (notch).
+- [decided] **Scaling:** every UI size is `N * var(--u)`, with `--u = clamp(0.85px, 100vmin / 420, 1.35px)`. That is ~0.9 on a small phone, 1 on a normal one, up to 1.35 on tablets. Screens shorter than 380 px drop the extra info (top health/shield chips, hints).
+- [decided] **Combat HUD:**
+  - **Top:** round pill (round · time · zombies) with a small shield/health summary under it; pause and DEV on the left, coins on the right.
+  - **Bottom right:** the **fixed aim stick**. Around it, the **action arc**:
+    - **reload** (big, shows the rounds left, progress ring, pulses red when empty);
+    - **AUTO** pill;
+    - the **potions** you carry;
+    - the weapon name.
+  - **On the player:** shield + health bar over the head, ammo pips under the feet (a bar for magazines over 12, a filling bar while reloading). File: `ui/playerTag.ts`.
+  - **Feedback:**
+    - red flash on the screen edges when hit;
+    - red pulse under 30% health;
+    - short vibrations (hit, reload done, purchase, round cleared);
+    - coins pop when they go up.
+  - **On PC (mouse):** the touch sticks are hidden and the buttons show their key.
+- [decided] **Intermission:** a card at the bottom (slightly left of center, clear of the action arc) with the round cleared, the reward, a big countdown and two big buttons: **Loja** and **Pular ▶**.
+- [decided] **Shop: full screen.**
+  - Tabs as a column on the left (Itens 🧪, Arma 🔫, Base 🧱).
+  - Header with the tab name, the intermission time (red under 10 s), coins and a big ✕.
+  - Content: one row of big cards that scrolls sideways.
+  - The **price is the buy button**: grey when it can't be bought, a red price when you are short of coins, words for full / max / soon.
+  - A purchase makes the card pop and vibrates.
+- [decided] **Turret placement:** Cancelar and Confirmar at the two ends (under the thumbs), the sides in the middle. The action arc and the aim stick hide while choosing.
+- [open] Custom HUD layout (move and resize buttons, left-handed mode, UI scale): in the settings, when they exist.
 
 ## Stack and commands
 
@@ -61,7 +101,7 @@ src/
   - **PC:** aim with the mouse, **hold the left button** (or **space**) to fire. Clicks on buttons and panels never fire.
 - [provisional] AUTO starts on. The choice lasts for the session ("play again" keeps it).
 - [open] Default auto-shoot setting in the game settings (when they exist).
-- [decided] **The mobile layout needs a redesign** (the user finds the current one bad: HUD, buttons and joysticks). On its own branch, after the shooting gameplay.
+- [decided] The mobile layout was redesigned on branch `ui/celular`; see "Mobile UI" under "Visuals and camera".
 - [decided] **Landscape on phones.** The Android app is locked to landscape (`sensorLandscape`); in a mobile browser the game asks to rotate and pauses while upright.
 - [decided] PC shortcuts (`ui/hotkeys.ts`): **H** shop, **F** skip intermission, **R** reload, **V** auto-shoot on/off, **left mouse / space** fire (with AUTO off), **1/2/3** potions (health, speed, damage), **Esc/P** pause. Key hints show on the buttons only on devices with a mouse.
 - [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Releasing the right stick keeps the last aim (fire: see the AUTO switch above). Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)

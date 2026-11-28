@@ -1,7 +1,8 @@
 import type { World } from '../core/world'
 import { SIDES, type Side } from '../data/maps'
 import { canBuyTurret } from '../systems/base'
-import { button, coinIcon, el, setText } from './dom'
+import { coinIcon, el, setText, tapButton } from './dom'
+import { haptics } from './haptics'
 import { strings } from './strings'
 
 export type TurretPlacementCallbacks = {
@@ -32,21 +33,21 @@ export function createTurretPlacement(
   el('div', 'turret-place-title', bar).textContent = strings.placeTurretTitle
   el('div', 'turret-place-hint', bar).textContent = strings.placeTurretHint
   const row = el('div', 'turret-place-row', bar)
+  // Cancel / confirm sit at the two ends, under the thumbs; the sides in the middle.
+  tapButton('hud-button turret-cancel', row, strings.cancel, () => {
+    close()
+    callbacks.onCancel()
+  })
   const sides = el('div', 'turret-place-sides', row)
   let selected: Side | null = null
   const sideButtons = SIDES.map((side) => {
-    const b = button('hud-button turret-side', sides, strings.sides[side] ?? side, () =>
+    const b = tapButton('hud-button turret-side', sides, strings.sides[side] ?? side, () =>
       select(side),
     )
     b.dataset.side = side
     return { side, button: b }
   })
-  const actions = el('div', 'turret-place-actions', row)
-  button('hud-button turret-cancel', actions, strings.cancel, () => {
-    close()
-    callbacks.onCancel()
-  })
-  const confirm = button('hud-button turret-confirm', actions, '', () => {
+  const confirm = tapButton('hud-button turret-confirm', row, '', () => {
     if (!selected) return
     const side = selected
     close()
@@ -65,6 +66,7 @@ export function createTurretPlacement(
     for (const s of sideButtons) s.button.classList.toggle('active', s.side === side)
     confirm.disabled = side === null
     callbacks.onSelect(side)
+    if (side) haptics.tick()
   }
 
   function open() {

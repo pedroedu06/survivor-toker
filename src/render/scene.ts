@@ -45,8 +45,20 @@ import { createTurretsView, type TurretPlacement, type TurretsView } from './tur
 
 /** Camera tilt from the ground plane, in degrees. [provisional] ~55-60 in DESIGN.md. */
 const CAMERA_TILT_DEG = 55
-/** [provisional] Tuned for ~1.1-tall characters on a phone screen. */
-const CAMERA_DISTANCE = 13
+/**
+ * [provisional] Camera distance by the screen's short side (CSS px): closer on phones so the
+ * ~1 m characters read well, farther on tablets/PC where the screen is big.
+ */
+const CAMERA_DISTANCE_PHONE = 10
+const CAMERA_DISTANCE_TABLET = 11.5
+const CAMERA_DISTANCE_PC = 13
+
+function cameraDistance(width: number, height: number): number {
+  const short = Math.min(width, height)
+  if (short < 500) return CAMERA_DISTANCE_PHONE
+  if (short < 820) return CAMERA_DISTANCE_TABLET
+  return CAMERA_DISTANCE_PC
+}
 const MAX_DPR = 2
 /** Chest height of a ~1.1-tall character. */
 const PROJECTILE_HEIGHT = 0.6
@@ -82,6 +94,8 @@ export type GameRenderer = {
   render(world: World, alpha: number): void
   /** Projects a screen point (CSS px) onto the plane where projectiles fly. */
   screenToGround(clientX: number, clientY: number, out: { x: number; z: number }): boolean
+  /** Projects a world point to the screen (CSS px, relative to the canvas). */
+  worldToScreen(x: number, y: number, z: number, out: { x: number; y: number }): void
   resize(): void
   /** Draw calls and triangles of the last rendered frame. */
   stats(out: { drawCalls: number; triangles: number }): void
@@ -140,8 +154,8 @@ export function createGameRenderer(
 
   const camera = new PerspectiveCamera(50, 1, 0.1, 200)
   const tilt = (CAMERA_TILT_DEG * Math.PI) / 180
-  const camOffsetY = Math.sin(tilt) * CAMERA_DISTANCE
-  const camOffsetZ = Math.cos(tilt) * CAMERA_DISTANCE
+  let camOffsetY = Math.sin(tilt) * CAMERA_DISTANCE_PC
+  let camOffsetZ = Math.cos(tilt) * CAMERA_DISTANCE_PC
 
   let mapView: MapView | null = null
   let structuresView: StructuresView | null = null
@@ -286,7 +300,11 @@ export function createGameRenderer(
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    const d = cameraDistance(w, h)
+    camOffsetY = Math.sin(tilt) * d
+    camOffsetZ = Math.cos(tilt) * d
   }
+  const projected = new Vector3()
   resize()
 
   return {
@@ -413,6 +431,11 @@ export function createGameRenderer(
       if (n > 0) blastFx.instanceMatrix.needsUpdate = true
 
       renderer.render(scene, camera)
+    },
+    worldToScreen(x, y, z, out) {
+      projected.set(x, y, z).project(camera)
+      out.x = (projected.x * 0.5 + 0.5) * canvas.clientWidth
+      out.y = (-projected.y * 0.5 + 0.5) * canvas.clientHeight
     },
     screenToGround(clientX, clientY, out) {
       const rect = canvas.getBoundingClientRect()

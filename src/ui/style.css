@@ -1,6 +1,28 @@
+/*
+ * Mobile-first UI (landscape phones first, see agents/DESIGN.md "Mobile UI").
+ * Every HUD size is N * var(--u): ~0.9px on a small phone, 1px on a normal one, up to 1.35px
+ * on tablets. Touch targets stay >= 48px. Corners respect the safe area (notch).
+ */
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
+  --u: clamp(0.85px, calc(100vmin / 420), 1.35px);
+  --st: env(safe-area-inset-top);
+  --sr: env(safe-area-inset-right);
+  --sb: env(safe-area-inset-bottom);
+  --sl: env(safe-area-inset-left);
+  --edge: calc(12 * var(--u));
+  --gold: #ffd24f;
+  --gold-dark: #e0a800;
+  --ink: #1b1f2a;
+  --panel: #20263a;
+  --card: #2c3450;
+  --card-hi: #36406a;
+  --red: #ff5e57;
+  --green: #5bd16a;
+  --blue: #5bb8ff;
+  /* Fixed aim stick (bottom right) and the action arc around it. */
+  --stick: calc(124 * var(--u));
 }
 
 * {
@@ -13,11 +35,13 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #1b1f2a;
+  background: var(--ink);
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  touch-action: none;
 }
 
 #game {
@@ -33,25 +57,28 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+}
+
+button {
+  font-family: inherit;
 }
 
 .debug-overlay {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 110px);
-  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(var(--st) + 64 * var(--u));
+  left: calc(var(--sl) + var(--edge));
   padding: 4px 8px;
   border-radius: 4px;
   background: rgb(0 0 0 / 55%);
   color: #9f9;
   font:
-    12px / 1.4 ui-monospace,
+    11px / 1.35 ui-monospace,
     monospace;
   white-space: pre;
 }
 
-/* Virtual joystick: left half of the screen receives touches. */
+/* ---------- Joysticks ---------- */
+/* Move: floating on the left half. A faint ghost shows where to put the thumb. */
 .joystick-zone {
   position: fixed;
   top: 0;
@@ -62,12 +89,24 @@ body {
   touch-action: none;
 }
 
+.joystick-zone--left::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--sl) + 36 * var(--u));
+  bottom: calc(var(--sb) + 30 * var(--u));
+  width: calc(110 * var(--u));
+  height: calc(110 * var(--u));
+  border: 2px dashed rgb(255 255 255 / 16%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 .joystick-base {
   position: absolute;
   top: 0;
   left: 0;
-  width: 120px;
-  height: 120px;
+  width: calc(120 * var(--u));
+  height: calc(120 * var(--u));
   border-radius: 50%;
   border: 2px solid rgb(255 255 255 / 35%);
   background: rgb(255 255 255 / 8%);
@@ -84,22 +123,66 @@ body {
 }
 
 .joystick-knob {
-  width: 52px;
-  height: 52px;
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
   border-radius: 50%;
   background: rgb(255 255 255 / 55%);
 }
 
-.joystick-zone--right {
+/* Aim: fixed at the bottom right (Brawl Stars style attack stick). */
+.joystick-zone--fixed {
+  top: auto;
+  left: auto;
+  right: calc(var(--sr) + var(--edge));
+  bottom: calc(var(--sb) + var(--edge));
+  width: var(--stick);
+  height: var(--stick);
+  border-radius: 50%;
+  z-index: 3;
+}
+
+.joystick-zone--fixed .joystick-base {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border: calc(3 * var(--u)) solid rgb(255 210 79 / 55%);
+  background: radial-gradient(circle, rgb(255 210 79 / 12%), rgb(0 0 0 / 30%) 70%);
+  box-shadow: 0 0 calc(14 * var(--u)) rgb(0 0 0 / 35%);
+}
+
+.joystick-zone--fixed .joystick-base.held {
+  border-color: var(--gold);
+  background: radial-gradient(circle, rgb(255 210 79 / 22%), rgb(0 0 0 / 30%) 70%);
+}
+
+.joystick-zone--fixed .joystick-knob {
+  position: relative;
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  background: rgb(255 210 79 / 80%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+/* Crosshair on the knob. */
+.joystick-zone--fixed .joystick-knob::before,
+.joystick-zone--fixed .joystick-knob::after {
+  content: "";
+  position: absolute;
   left: 50%;
+  top: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
 }
 
-.joystick-zone--right .joystick-base {
-  border-color: rgb(255 210 79 / 45%);
+.joystick-zone--fixed .joystick-knob::before {
+  width: 46%;
+  height: 3px;
 }
 
-.joystick-zone--right .joystick-knob {
-  background: rgb(255 210 79 / 60%);
+.joystick-zone--fixed .joystick-knob::after {
+  width: 3px;
+  height: 46%;
 }
 
 /* ---------- HUD ---------- */
@@ -110,52 +193,148 @@ body {
   color: #fff;
   text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
   z-index: 2;
+  font-weight: 700;
 }
 
+/* Damage flash and low-health pulse on the screen edges. */
+.hud-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(230 30 30 / 55%) 100%);
+}
+
+.hud-vignette.hit {
+  animation: vignette-hit 380ms ease-out;
+}
+
+.hud-vignette.low {
+  animation: vignette-low 1.1s ease-in-out infinite;
+}
+
+@keyframes vignette-hit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vignette-low {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* Top: round pill + small shield/health summary. */
 .hud-top {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 8px);
+  top: calc(var(--st) + var(--edge));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 14px;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+
+.hud-pill {
+  display: flex;
+  gap: calc(12 * var(--u));
   align-items: baseline;
-  padding: 6px 14px;
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
   border-radius: 999px;
-  background: rgb(0 0 0 / 40%);
-  font-weight: 700;
+  background: rgb(0 0 0 / 45%);
   white-space: nowrap;
 }
 
 .hud-round {
-  font-size: 16px;
+  font-size: calc(15 * var(--u));
 }
 
 .hud-timer {
   font:
-    700 18px / 1 ui-monospace,
+    800 calc(17 * var(--u)) / 1 ui-monospace,
     monospace;
   color: #ffe066;
 }
 
 .hud-zombies {
-  font-size: 14px;
+  font-size: calc(13 * var(--u));
   color: #ff8a80;
 }
 
 .hud[data-phase="intermission"] .hud-timer,
 .hud[data-phase="intermission"] .hud-zombies,
-.hud[data-phase="failed"] .hud-top {
+.hud[data-phase="failed"] .hud-top,
+.hud[data-phase="dying"] .hud-top {
   display: none;
+}
+
+.hud-vitals {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+.hud-chip {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: calc(2 * var(--u)) calc(8 * var(--u));
+  border-radius: 999px;
+  background: rgb(0 0 0 / 35%);
+  font-size: calc(11 * var(--u));
+}
+
+.hud-chip-icon {
+  font-size: calc(11 * var(--u));
+}
+
+.hud-chip-value {
+  min-width: 2.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-chip-bar {
+  width: calc(38 * var(--u));
+  height: calc(5 * var(--u));
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 15%);
+}
+
+.hud-chip-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 120ms linear;
+}
+
+.hud-chip--shield .hud-chip-fill {
+  background: var(--blue);
+}
+
+.hud-chip--health .hud-chip-fill {
+  background: var(--green);
+}
+
+.hud-chip.empty {
+  opacity: 0.5;
 }
 
 .hud-banner {
   position: absolute;
-  top: 28%;
+  top: 24%;
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 44px;
+  font-size: calc(40 * var(--u));
   font-weight: 900;
   letter-spacing: 1px;
   opacity: 0;
@@ -170,156 +349,7 @@ body {
   transform: scale(1);
 }
 
-.hud-intermission {
-  display: none;
-  position: absolute;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
-  transform: translateX(-50%);
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
-  border-radius: 14px;
-  background: rgb(0 0 0 / 45%);
-  text-align: center;
-  white-space: nowrap;
-}
-
-.hud[data-phase="intermission"] .hud-intermission {
-  display: flex;
-}
-
-.hud-cleared {
-  font-size: 18px;
-  font-weight: 800;
-  color: #9f9;
-}
-
-.hud-next {
-  font-size: 15px;
-}
-
-.hud-button {
-  pointer-events: auto;
-  min-width: 120px;
-  min-height: 44px;
-  padding: 10px 22px;
-  border: 0;
-  border-radius: 10px;
-  background: #ffd24f;
-  color: #1b1f2a;
-  font:
-    800 16px / 1 system-ui,
-    sans-serif;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.hud-button:active {
-  transform: scale(0.96);
-}
-
-.hud-failed {
-  display: none;
-  position: absolute;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  background: rgb(10 12 18 / 70%);
-  pointer-events: auto;
-}
-
-.hud[data-phase="failed"] .hud-failed {
-  display: flex;
-}
-
-.hud-card {
-  min-width: 260px;
-  padding: 24px 28px;
-  border-radius: 16px;
-  background: #262b38;
-  text-align: center;
-}
-
-.hud-failed-title {
-  margin: 0 0 4px;
-  font-size: 30px;
-  color: #ff6b6b;
-}
-
-.hud-failed-reason {
-  margin: 0 0 16px;
-  opacity: 0.8;
-}
-
-.hud-stat {
-  margin: 4px 0;
-  font-size: 16px;
-}
-
-.hud-button--primary {
-  margin-top: 18px;
-}
-
 .hud[data-phase="failed"] .hud-banner {
-  display: none;
-}
-
-/* Shield + health bars, under the round pill. */
-.hud-bars {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 50px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(220px, 60vw);
-}
-
-.hud-bar {
-  position: relative;
-  height: 16px;
-  border-radius: 8px;
-  overflow: hidden;
-  background: rgb(0 0 0 / 50%);
-  font:
-    700 11px / 16px system-ui,
-    sans-serif;
-}
-
-.hud-bar-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 100%;
-  transition: width 120ms linear;
-}
-
-.hud-bar--shield .hud-bar-fill {
-  background: linear-gradient(#5bb8ff, #2f7fd6);
-}
-
-.hud-bar--health .hud-bar-fill {
-  background: linear-gradient(#6fdc6f, #2e9e4a);
-}
-
-.hud-bar-label,
-.hud-bar-value {
-  position: relative;
-  padding: 0 8px;
-}
-
-.hud-bar-value {
-  position: absolute;
-  right: 0;
-}
-
-.hud-bar.empty {
-  opacity: 0.5;
-}
-
-.hud[data-phase="failed"] .hud-bars {
   display: none;
 }
 
@@ -337,18 +367,22 @@ body {
   vertical-align: -0.15em;
 }
 
+.coin-icon[hidden] {
+  display: none;
+}
+
 .hud-coins {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 10px);
-  right: calc(env(safe-area-inset-right) + 10px);
+  top: calc(var(--st) + var(--edge));
+  right: calc(var(--sr) + var(--edge));
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
   border-radius: 999px;
-  background: rgb(0 0 0 / 40%);
+  background: rgb(0 0 0 / 45%);
   font:
-    800 16px / 1 system-ui,
+    900 calc(16 * var(--u)) / 1 system-ui,
     sans-serif;
   color: #ffe066;
 }
@@ -357,101 +391,63 @@ body {
   display: none;
 }
 
-.hud-reward {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 18px;
-  font-weight: 800;
-  color: #ffe066;
+.bump {
+  animation: bump 260ms ease-out;
 }
 
-.hud-row {
-  display: flex;
-  gap: 10px;
+@keyframes bump {
+  40% {
+    scale: 1.12;
+  }
 }
 
-.hud-button--shop {
-  background: #6fdc6f;
-}
-
-.hud-button--ghost {
-  background: rgb(255 255 255 / 18%);
-  color: #fff;
-}
-
-.hud-button:disabled {
-  background: rgb(255 255 255 / 12%);
-  color: rgb(255 255 255 / 45%);
-  cursor: default;
-}
-
-/* ---------- Potion quick-use buttons (during a round) ---------- */
-.hud-potions {
-  position: absolute;
-  right: calc(env(safe-area-inset-right) + 10px);
-  top: 40%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  z-index: 3;
-}
-
-.hud-potion {
-  pointer-events: auto;
-  position: relative;
-  width: 52px;
-  height: 52px;
-  border: 2px solid rgb(255 255 255 / 40%);
-  border-radius: 50%;
-  background: rgb(0 0 0 / 45%);
-  font-size: 24px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.hud-potion[hidden] {
-  display: none;
-}
-
-.hud-potion:active {
-  transform: scale(0.94);
-}
-
-/* Ammo: bottom right, reload button with a progress ring while reloading. */
-.hud-ammo {
+/* ---------- Action arc around the aim stick (bottom right) ---------- */
+/* Same box as the fixed stick; children are placed by (x, y) offsets from its center. */
+.hud-combat {
   --reload: 0;
   position: absolute;
-  right: calc(env(safe-area-inset-right) + 12px);
-  bottom: calc(env(safe-area-inset-bottom) + 12px);
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  align-items: center;
-  column-gap: 10px;
+  right: calc(var(--sr) + var(--edge));
+  bottom: calc(var(--sb) + var(--edge));
+  width: var(--stick);
+  height: var(--stick);
   z-index: 3;
-  color: #fff;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
 }
 
-.hud[data-phase="failed"] .hud-ammo,
-.hud[data-phase="dying"] .hud-ammo {
+.hud-combat > * {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u)));
+}
+
+.hud[data-phase="failed"] .hud-combat,
+.hud[data-phase="dying"] .hud-combat {
   display: none;
+}
+
+.hud-weapon {
+  --x: -10;
+  --y: -136;
+  font-size: calc(11 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.9;
 }
 
 .hud-auto {
+  --x: -10;
+  --y: -104;
   pointer-events: auto;
-  position: relative;
-  grid-column: 1 / span 2;
-  justify-self: end;
-  margin-bottom: 8px;
-  padding: 5px 12px;
-  border: 2px solid rgb(255 255 255 / 35%);
+  min-width: calc(76 * var(--u));
+  min-height: calc(32 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 35%);
   border-radius: 999px;
-  background: rgb(0 0 0 / 45%);
-  color: rgb(255 255 255 / 55%);
+  background: rgb(0 0 0 / 50%);
+  color: rgb(255 255 255 / 60%);
   font:
-    900 13px / 1 system-ui,
+    900 calc(13 * var(--u)) / 1 system-ui,
     sans-serif;
   letter-spacing: 0.08em;
   text-decoration: line-through;
@@ -459,187 +455,612 @@ body {
   touch-action: manipulation;
 }
 
+/* Bigger invisible touch area (48px minimum) around the small pill. */
+.hud-auto::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
 .hud-auto.on {
-  border-color: #ffd24f;
-  background: #ffd24f;
-  color: #1b1f2a;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
   text-decoration: none;
-}
-
-.hud-auto:active {
-  transform: scale(0.95);
-}
-
-.hud-ammo-info {
-  text-align: right;
-}
-
-.hud-ammo-weapon {
-  font:
-    700 11px / 1.1 system-ui,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  opacity: 0.85;
-}
-
-.hud-ammo-count {
-  font:
-    900 26px / 1 system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-ammo.low .hud-ammo-count {
-  color: #ffd24f;
-}
-
-.hud-ammo.empty .hud-ammo-count {
-  color: #ff6b5e;
+  text-shadow: none;
 }
 
 .hud-reload {
+  --x: -118;
+  --y: -14;
   pointer-events: auto;
-  position: relative;
-  width: 52px;
-  height: 52px;
-  border: 2px solid rgb(255 255 255 / 40%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
+  border: calc(3 * var(--u)) solid rgb(255 255 255 / 45%);
   border-radius: 50%;
   background:
-    radial-gradient(circle, rgb(0 0 0 / 55%) 62%, transparent 63%),
-    conic-gradient(#ffd24f calc(var(--reload) * 360deg), rgb(0 0 0 / 35%) 0);
+    radial-gradient(circle, rgb(20 24 34 / 85%) 64%, transparent 65%),
+    conic-gradient(var(--gold) calc(var(--reload) * 360deg), rgb(0 0 0 / 35%) 0);
   color: #fff;
-  font-size: 26px;
   cursor: pointer;
   touch-action: manipulation;
+  line-height: 1;
+}
+
+.hud-reload-icon {
+  font-size: calc(16 * var(--u));
+  opacity: 0.8;
+}
+
+.hud-reload-ammo {
+  font:
+    900 calc(24 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-reload:disabled {
   cursor: default;
 }
 
-.hud-reload:active:not(:disabled) {
-  transform: scale(0.94);
+.hud-combat.low .hud-reload-ammo {
+  color: #ffe066;
 }
 
-.hud-ammo.empty .hud-reload {
-  border-color: #ff6b5e;
-  animation: hud-reload-pulse 0.8s ease-in-out infinite;
+.hud-combat.empty .hud-reload {
+  border-color: var(--red);
+  animation: reload-pulse 0.8s ease-in-out infinite;
 }
 
-.hud-ammo.reloading .hud-reload-icon {
+.hud-combat.empty .hud-reload-ammo {
+  color: var(--red);
+}
+
+.hud-combat.reloading .hud-reload-icon {
   display: inline-block;
-  animation: hud-reload-spin 0.8s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
 
-.hud-reload-hint {
-  grid-column: 1 / span 2;
-  justify-self: end;
-  min-height: 14px;
-  margin-top: 4px;
-  font:
-    800 12px / 1 system-ui,
-    sans-serif;
-  text-transform: uppercase;
-}
-
-.hud-ammo.empty .hud-reload-hint {
-  color: #ff6b5e;
-}
-
-@keyframes hud-reload-pulse {
+@keyframes reload-pulse {
   50% {
-    transform: scale(1.1);
-    box-shadow: 0 0 0 6px rgb(255 107 94 / 35%);
+    box-shadow: 0 0 0 calc(8 * var(--u)) rgb(255 94 87 / 35%);
   }
 }
 
-@keyframes hud-reload-spin {
+@keyframes spin {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Potions: arc to the left of reload, only the ones you carry (during a round). */
+.hud-potion {
+  pointer-events: auto;
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 40%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 50%);
+  font-size: calc(24 * var(--u));
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-potion--0 {
+  --x: -196;
+  --y: 22;
+}
+
+.hud-potion--1 {
+  --x: -182;
+  --y: -60;
+}
+
+.hud-potion--2 {
+  --x: -114;
+  --y: -100;
+}
+
+.hud-potion[hidden] {
+  display: none;
 }
 
 .hud-potion-count {
   position: absolute;
   right: -4px;
   bottom: -4px;
-  min-width: 20px;
+  min-width: calc(20 * var(--u));
   padding: 2px 5px;
   border-radius: 999px;
-  background: #ffd24f;
-  color: #1b1f2a;
+  background: var(--gold);
+  color: var(--ink);
+  text-shadow: none;
   font:
-    800 12px / 1 system-ui,
+    900 calc(12 * var(--u)) / 1 system-ui,
     sans-serif;
 }
 
-/* ---------- Shop ---------- */
+/* ---------- Info over the player (ui/playerTag.ts) ---------- */
+.ptag {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ptag[hidden] {
+  display: none;
+}
+
+.ptag-vitals,
+.ptag-ammo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.ptag-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(64 * var(--u));
+  transition: opacity 200ms;
+}
+
+.ptag-vitals.quiet {
+  opacity: 0;
+}
+
+.ptag-bar {
+  height: calc(6 * var(--u));
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 55%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.ptag-bar--health {
+  height: calc(8 * var(--u));
+}
+
+.ptag-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 120ms linear;
+}
+
+.ptag-ammobar .ptag-fill {
+  background: var(--gold);
+  transition: none;
+}
+
+.ptag-bar--shield .ptag-fill {
+  background: var(--blue);
+}
+
+.ptag-bar--shield.empty {
+  display: none;
+}
+
+.ptag-bar--health .ptag-fill {
+  background: var(--green);
+}
+
+.ptag-bar--health.low .ptag-fill {
+  background: var(--red);
+}
+
+.ptag-ammo {
+  display: flex;
+  justify-content: center;
+}
+
+.ptag-pips {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+
+.ptag-pip {
+  width: calc(5 * var(--u));
+  height: calc(9 * var(--u));
+  border-radius: 2px;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 55%);
+}
+
+.ptag-pip.spent {
+  background: rgb(0 0 0 / 45%);
+}
+
+.ptag-ammobar {
+  display: none;
+  width: calc(56 * var(--u));
+  height: calc(6 * var(--u));
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 55%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.ptag-ammo[data-mode="bar"] .ptag-pips,
+.ptag-ammo[data-mode="reload"] .ptag-pips {
+  display: none;
+}
+
+.ptag-ammo[data-mode="bar"] .ptag-ammobar,
+.ptag-ammo[data-mode="reload"] .ptag-ammobar {
+  display: block;
+}
+
+.ptag-ammo[data-mode="reload"] .ptag-ammobar .ptag-fill {
+  background: #9fd3ff;
+}
+
+.ptag-ammo.empty .ptag-ammobar,
+.ptag-ammo.empty .ptag-pip {
+  box-shadow: 0 0 0 1px var(--red);
+}
+
+/* ---------- Buttons ---------- */
+.hud-button {
+  pointer-events: auto;
+  min-width: calc(120 * var(--u));
+  min-height: max(48px, calc(48 * var(--u)));
+  padding: 0 calc(20 * var(--u));
+  border: 0;
+  border-radius: calc(12 * var(--u));
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--gold-dark);
+  text-shadow: none;
+  font:
+    900 calc(16 * var(--u)) / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-button--shop {
+  background: #6fdc6f;
+  box-shadow: 0 calc(3 * var(--u)) 0 #3a9e48;
+}
+
+.hud-button--ghost {
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  box-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 30%);
+}
+
+.hud-button:disabled {
+  background: rgb(255 255 255 / 12%);
+  color: rgb(255 255 255 / 45%);
+  box-shadow: none;
+  cursor: default;
+}
+
+.hud-row {
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+
+/* ---------- Intermission (bottom center, clear of both thumbs) ---------- */
+.hud-intermission {
+  display: none;
+  position: absolute;
+  /* Shifted left of center so it clears the action arc on small phones. */
+  left: calc(50% - 64 * var(--u));
+  bottom: calc(var(--sb) + var(--edge));
+  transform: translateX(-50%);
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    "cleared countdown"
+    "reward next"
+    "buttons buttons";
+  align-items: center;
+  column-gap: calc(18 * var(--u));
+  row-gap: calc(4 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: rgb(10 12 20 / 70%);
+  white-space: nowrap;
+}
+
+.hud[data-phase="intermission"] .hud-intermission {
+  display: grid;
+}
+
+.placing-turret .hud .hud-intermission,
+.placing-turret .hud .hud-combat,
+.placing-turret .joystick-zone--fixed {
+  visibility: hidden;
+}
+
+.hud-cleared {
+  grid-area: cleared;
+  font-size: calc(16 * var(--u));
+  font-weight: 900;
+  color: #9f9;
+}
+
+.hud-reward {
+  grid-area: reward;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  font-size: calc(15 * var(--u));
+  font-weight: 900;
+  color: #ffe066;
+}
+
+.hud-countdown {
+  grid-area: countdown;
+  justify-self: end;
+  font:
+    900 calc(28 * var(--u)) / 1 ui-monospace,
+    monospace;
+  color: #ffe066;
+}
+
+.hud-next {
+  grid-area: next;
+  justify-self: end;
+  font-size: calc(11 * var(--u));
+  opacity: 0.8;
+}
+
+.hud-intermission .hud-row {
+  grid-area: buttons;
+  margin-top: calc(6 * var(--u));
+}
+
+.hud-intermission .hud-button {
+  flex: 1;
+}
+
+/* ---------- End of run ---------- */
+.hud-failed {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  background: rgb(10 12 18 / 70%);
+  pointer-events: auto;
+}
+
+.hud[data-phase="failed"] .hud-failed {
+  display: flex;
+}
+
+.hud-card {
+  min-width: calc(280 * var(--u));
+  padding: calc(20 * var(--u)) calc(28 * var(--u));
+  border-radius: calc(18 * var(--u));
+  background: var(--panel);
+  box-shadow: 0 calc(10 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 45%);
+  text-align: center;
+}
+
+.hud-failed-title {
+  margin: 0 0 calc(4 * var(--u));
+  font-size: calc(28 * var(--u));
+  color: var(--red);
+}
+
+.hud-failed-reason {
+  margin: 0 0 calc(12 * var(--u));
+  opacity: 0.8;
+  font-size: calc(15 * var(--u));
+}
+
+.hud-stat {
+  margin: calc(4 * var(--u)) 0;
+  font-size: calc(15 * var(--u));
+}
+
+.hud-button--primary {
+  margin-top: calc(14 * var(--u));
+  width: 100%;
+}
+
+/* ---------- Shop (full screen) ---------- */
 .shop {
   display: none;
   position: absolute;
   inset: 0;
-  z-index: 5;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgb(10 12 18 / 70%);
+  z-index: 10;
+  grid-template-columns: calc(var(--sl) + 86 * var(--u)) 1fr;
+  background: rgb(14 17 28 / 96%);
   pointer-events: auto;
   color: #fff;
 }
 
 .shop.open {
-  display: flex;
+  display: grid;
 }
 
-.shop-panel {
+.shop-side {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(560px, 100%);
-  max-height: 100%;
-  padding: 16px;
-  border-radius: 16px;
-  background: #262b38;
+  gap: calc(8 * var(--u));
+  padding: calc(var(--st) + 10 * var(--u)) calc(8 * var(--u)) calc(var(--sb) + 10 * var(--u))
+    calc(var(--sl) + 8 * var(--u));
+  background: rgb(0 0 0 / 30%);
+}
+
+.shop-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  min-height: calc(68 * var(--u));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 6%);
+  color: rgb(255 255 255 / 75%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shop-tab-icon {
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+}
+
+.shop-tab-label {
+  font:
+    800 calc(12 * var(--u)) / 1 system-ui,
+    sans-serif;
+}
+
+.shop-tab.active {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.shop-tab[hidden] {
+  display: none;
+}
+
+.shop-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--st) + 10 * var(--u)) calc(var(--sr) + 12 * var(--u))
+    calc(var(--sb) + 10 * var(--u)) calc(12 * var(--u));
+  gap: calc(8 * var(--u));
 }
 
 .shop-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: calc(10 * var(--u));
 }
 
 .shop-title {
+  flex: 1;
   margin: 0;
-  font-size: 24px;
+  font-size: calc(22 * var(--u));
+  font-weight: 900;
+}
+
+.shop-timer {
+  padding: calc(6 * var(--u)) calc(10 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  font:
+    800 calc(14 * var(--u)) / 1 ui-monospace,
+    monospace;
+}
+
+.shop-timer.urgent {
+  color: var(--red);
 }
 
 .shop-balance {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(0 0 0 / 40%);
   font:
-    800 20px / 1 system-ui,
+    900 calc(18 * var(--u)) / 1 system-ui,
     sans-serif;
   color: #ffe066;
 }
 
-.shop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
-  overflow-y: auto;
+.shop-close {
+  width: max(48px, calc(48 * var(--u)));
+  height: max(48px, calc(48 * var(--u)));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: calc(22 * var(--u));
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shop-close:active {
+  scale: 0.94;
+}
+
+.shop-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.shop-content > .shop-section {
+  display: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.shop[data-tab="items"] .shop-section--items,
+.shop[data-tab="base"] .shop-section--base {
+  display: flex;
+}
+
+.shop[data-tab="weapon"] .shop-section--weapon {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+
+.shop-weapon-name {
+  font-size: calc(15 * var(--u));
+  font-weight: 900;
+  opacity: 0.9;
+}
+
+/* One row of big cards; swipe sideways. */
+.shop-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* Cards are as tall as their content (not the whole screen). */
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: calc(10 * var(--u));
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  padding-bottom: calc(4 * var(--u));
+  scrollbar-width: none;
+}
+
+.shop-row::-webkit-scrollbar {
+  display: none;
 }
 
 .shop-card {
+  flex: 0 0 calc(150 * var(--u));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 8px;
-  border-radius: 12px;
-  background: #313747;
+  gap: calc(4 * var(--u));
+  min-height: min(100%, calc(200 * var(--u)));
+  padding: calc(10 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: linear-gradient(var(--card-hi), var(--card));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
   text-align: center;
+  scroll-snap-align: start;
+}
+
+.shop-card[hidden] {
+  display: none;
 }
 
 .shop-card--soon {
@@ -647,129 +1068,90 @@ body {
 }
 
 .shop-card-icon {
-  font-size: 30px;
+  font-size: calc(34 * var(--u));
   line-height: 1.1;
 }
 
 .shop-card-name {
-  font-weight: 800;
+  font-size: calc(14 * var(--u));
+  font-weight: 900;
 }
 
 .shop-card-desc {
-  min-height: 2.4em;
-  font-size: 12px;
-  opacity: 0.75;
+  font-size: calc(11.5 * var(--u));
+  line-height: 1.25;
+  opacity: 0.8;
 }
 
-.shop-card-price {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.shop-card-level {
+  font-size: calc(12 * var(--u));
   font-weight: 800;
-  color: #ffe066;
+  color: #9fd3ff;
 }
 
 .shop-card-owned {
   min-height: 1.2em;
-  font-size: 12px;
+  font-size: calc(12 * var(--u));
   color: #9f9;
 }
 
+/* Price button = buy button, always at the bottom of the card. */
 .shop-buy {
-  min-width: 0;
-  width: 100%;
-  padding: 8px 10px;
-  font-size: 14px;
-}
-
-.shop-close {
-  align-self: center;
-  background: rgb(255 255 255 / 18%);
-  color: #fff;
-}
-
-/* Shop tabs: "Itens" / "Arma". */
-.shop-tabs {
   display: flex;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 12px;
-  background: rgb(0 0 0 / 25%);
-}
-
-.shop-tab {
-  flex: 1;
-  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  width: 100%;
+  min-height: max(44px, calc(44 * var(--u)));
+  margin-top: auto;
+  padding: 0 calc(10 * var(--u));
   border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: rgb(255 255 255 / 70%);
+  border-radius: calc(12 * var(--u));
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--gold-dark);
   font:
-    800 15px / 1 system-ui,
+    900 calc(16 * var(--u)) / 1 system-ui,
     sans-serif;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.shop-tab.active {
-  background: #ffd24f;
-  color: #1b1f2a;
+.shop-buy-price {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
 }
 
-.shop-weapon {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
+.shop-buy:disabled {
+  background: rgb(255 255 255 / 12%);
+  color: rgb(255 255 255 / 55%);
+  box-shadow: none;
+  cursor: default;
 }
 
-.shop-weapon-name {
-  font-size: 20px;
-  font-weight: 900;
-  text-align: center;
+.shop-buy.poor .shop-buy-price {
+  color: #ff9c95;
 }
 
-.shop-weapon-hint {
-  margin-top: -6px;
-  font-size: 12px;
-  text-align: center;
-  opacity: 0.7;
+.shop-buy.word {
+  font-size: calc(13 * var(--u));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.shop-card-level {
-  font-size: 13px;
-  font-weight: 700;
-  color: #9fd3ff;
+/* Base: one card per wall side (life bar + upgrade/repair) and the turret card. */
+.shop-side-card {
+  flex-basis: calc(160 * var(--u));
 }
 
-.shop-card-price[hidden] {
-  display: none;
-}
-
-/* Base tab: one card per wall side + the turret card. */
-.shop-base {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-}
-
-.shop[data-tab="items"] .shop-weapon,
-.shop[data-tab="items"] .shop-base,
-.shop[data-tab="weapon"] > .shop-panel > .shop-grid,
-.shop[data-tab="weapon"] .shop-base,
-.shop[data-tab="base"] > .shop-panel > .shop-grid,
-.shop[data-tab="base"] .shop-weapon {
-  display: none;
-}
-
-.shop-tab[hidden] {
-  display: none;
+.shop-side-icon {
+  margin-right: 4px;
 }
 
 .shop-life {
   width: 100%;
-  height: 8px;
+  height: calc(8 * var(--u));
   overflow: hidden;
   border-radius: 4px;
   background: rgb(0 0 0 / 35%);
@@ -778,63 +1160,46 @@ body {
 .shop-life-fill {
   height: 100%;
   border-radius: 4px;
-  background: #5bd16a;
+  background: var(--green);
   transition: width 0.2s;
 }
 
 .shop-life-fill.low {
-  background: #ff6b5b;
-}
-
-.shop-side-icon {
-  margin-right: 4px;
+  background: var(--red);
 }
 
 .shop-side-actions {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: calc(6 * var(--u));
   width: 100%;
+  margin-top: auto;
 }
 
-.shop-side .shop-buy {
-  display: flex;
-  align-items: center;
+.shop-side-actions .shop-buy {
   justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-  font-size: 13px;
+  min-height: max(40px, calc(40 * var(--u)));
+  font-size: calc(13 * var(--u));
 }
 
 .shop-repair {
   background: #9fd3ff;
+  box-shadow: 0 calc(3 * var(--u)) 0 #5a9fd6;
 }
 
-.shop-price-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 800;
-}
-
-.shop-price-tag.no-coin .coin-icon {
-  display: none;
-}
-
-/* Turret placement: bottom bar while the ghosts show on the turret blocks. */
+/* ---------- Turret placement: cancel | sides | confirm, at the bottom ---------- */
 .turret-place {
   display: none;
   position: absolute;
-  left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  left: calc(var(--sl) + var(--edge));
+  right: calc(var(--sr) + var(--edge));
+  bottom: calc(var(--sb) + var(--edge));
   z-index: 6;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  width: min(760px, calc(100% - 24px));
-  padding: 10px 12px;
-  transform: translateX(-50%);
-  border-radius: 16px;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u)) calc(10 * var(--u));
+  border-radius: calc(16 * var(--u));
   background: rgb(22 26 36 / 88%);
   color: #fff;
   pointer-events: auto;
@@ -844,42 +1209,43 @@ body {
   display: flex;
 }
 
-/* The intermission panel sits under the bar: hide it while picking a side. */
-.placing-turret .hud .hud-intermission {
-  visibility: hidden;
-}
-
 .turret-place-title {
   font-weight: 900;
-  font-size: 17px;
+  font-size: calc(15 * var(--u));
 }
 
 .turret-place-hint {
-  margin-top: -4px;
-  font-size: 12px;
+  margin-top: calc(-4 * var(--u));
+  font-size: calc(11 * var(--u));
   opacity: 0.75;
 }
 
 .turret-place-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: stretch;
+  gap: calc(8 * var(--u));
   width: 100%;
 }
 
-.turret-place-sides,
-.turret-place-actions {
+.turret-place-sides {
   display: flex;
-  flex: 1 1 240px;
-  gap: 6px;
+  flex: 1;
+  gap: calc(6 * var(--u));
 }
 
 .turret-side,
-.turret-place-actions .hud-button {
+.turret-cancel,
+.turret-confirm {
   flex: 1;
   min-width: 0;
-  padding: 8px 6px;
-  font-size: 15px;
+  padding: 0 calc(6 * var(--u));
+  font-size: calc(14 * var(--u));
+}
+
+.turret-cancel,
+.turret-confirm {
+  flex: 0 0 auto;
+  min-width: calc(120 * var(--u));
 }
 
 .turret-side.active {
@@ -890,16 +1256,26 @@ body {
 .turret-cancel {
   background: rgb(255 255 255 / 18%);
   color: #fff;
+  box-shadow: none;
 }
 
 .turret-confirm {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: calc(8 * var(--u));
+  background: #6fdc6f;
+  box-shadow: 0 calc(3 * var(--u)) 0 #3a9e48;
 }
 
-/* Hiding in a tree/bush: blurred, green-tinted edges, sharp center. */
+.shop-price-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 900;
+}
+
+/* ---------- Hiding in a bush: blurred, green-tinted edges, sharp center ---------- */
 .hide-overlay {
   position: absolute;
   inset: 0;
@@ -920,15 +1296,15 @@ body {
 
 .hide-overlay-label {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 96px);
+  top: calc(var(--st) + 70 * var(--u));
   left: 50%;
   transform: translateX(-50%);
-  padding: 4px 12px;
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
   border-radius: 999px;
   background: rgb(20 60 28 / 70%);
   color: #c8ffcf;
   font:
-    800 14px / 1.2 system-ui,
+    800 calc(13 * var(--u)) / 1.2 system-ui,
     sans-serif;
 }
 
@@ -942,22 +1318,22 @@ body {
   font:
     800 22px / 1 system-ui,
     sans-serif;
-  background: #1b1f2a;
+  background: var(--ink);
 }
 
 /* ---------- Pause ---------- */
 .hud-pause-button {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 8px);
-  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(var(--st) + var(--edge));
+  left: calc(var(--sl) + var(--edge));
   z-index: 4;
-  width: 40px;
-  height: 40px;
+  width: max(44px, calc(44 * var(--u)));
+  height: max(44px, calc(44 * var(--u)));
   border: 0;
-  border-radius: 10px;
+  border-radius: calc(12 * var(--u));
   background: rgb(0 0 0 / 45%);
   color: #fff;
-  font-size: 18px;
+  font-size: calc(18 * var(--u));
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
@@ -967,10 +1343,10 @@ body {
   display: none;
   position: absolute;
   inset: 0;
-  z-index: 6;
+  z-index: 11;
   align-items: center;
   justify-content: center;
-  background: rgb(10 12 18 / 70%);
+  background: rgb(10 12 18 / 75%);
   pointer-events: auto;
   color: #fff;
 }
@@ -980,19 +1356,23 @@ body {
 }
 
 .pause-title {
-  margin: 0 0 16px;
-  font-size: 30px;
+  margin: 0 0 calc(12 * var(--u));
+  font-size: calc(28 * var(--u));
 }
 
 .pause-buttons {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: calc(10 * var(--u));
+}
+
+.pause-buttons .hud-button--primary {
+  margin-top: 0;
 }
 
 .pause-hint {
-  margin: 14px 0 0;
-  font-size: 12px;
+  margin: calc(12 * var(--u)) 0 0;
+  font-size: calc(12 * var(--u));
   opacity: 0.7;
 }
 
@@ -1001,7 +1381,7 @@ body {
   display: none;
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 12;
   align-items: center;
   justify-content: center;
   padding: 16px;
@@ -1019,9 +1399,10 @@ body {
   flex-direction: column;
   gap: 10px;
   width: min(560px, 100%);
+  max-height: 100%;
   padding: 16px;
   border-radius: 16px;
-  background: #262b38;
+  background: var(--panel);
 }
 
 .modal-title {
@@ -1038,6 +1419,7 @@ body {
 .modal-text {
   width: 100%;
   height: 180px;
+  min-height: 60px;
   padding: 8px;
   border: 0;
   border-radius: 8px;
@@ -1060,9 +1442,9 @@ body {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 150px);
+  top: calc(var(--st) + 90 * var(--u));
   transform: translateX(-50%);
-  z-index: 7;
+  z-index: 13;
   flex-direction: column;
   gap: 6px;
   width: min(360px, 92vw);
@@ -1084,16 +1466,16 @@ body {
   word-break: break-word;
 }
 
-/* ---------- Dev panel ---------- */
+/* ---------- Dev panel (?debug=1) ---------- */
 .dev-toggle {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 8px);
-  left: calc(env(safe-area-inset-left) + 54px);
+  top: calc(var(--st) + var(--edge));
+  left: calc(var(--sl) + var(--edge) + max(44px, 44 * var(--u)) + 8px);
   z-index: 9;
-  height: 40px;
+  height: max(44px, calc(44 * var(--u)));
   padding: 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: calc(12 * var(--u));
   background: #7b2cbf;
   color: #fff;
   font:
@@ -1106,13 +1488,13 @@ body {
 .dev-panel {
   display: none;
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 54px);
-  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(var(--st) + var(--edge) + max(44px, 44 * var(--u)) + 8px);
+  left: calc(var(--sl) + var(--edge));
   z-index: 9;
   flex-direction: column;
   gap: 8px;
   width: min(320px, 92vw);
-  max-height: calc(100% - 70px);
+  max-height: calc(100% - 80px);
   overflow-y: auto;
   padding: 10px;
   border-radius: 12px;
@@ -1141,7 +1523,7 @@ body {
 }
 
 .dev-button {
-  min-height: 34px;
+  min-height: 36px;
   padding: 6px 10px;
   border: 0;
   border-radius: 8px;
@@ -1164,7 +1546,7 @@ body {
 
 .dev-input {
   width: 64px;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
@@ -1189,7 +1571,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  background: #1b1f2a;
+  background: var(--ink);
   color: #fff;
   pointer-events: auto;
   text-align: center;
@@ -1209,8 +1591,33 @@ body {
   font-weight: 800;
 }
 
-/* ---------- Keyboard hints on PC (devices with a mouse) ---------- */
+/* ---------- Pressed states (last, so they win over the base rules) ---------- */
+.hud-reload:active:not(:disabled),
+.hud-auto:active,
+.hud-potion:active {
+  scale: 0.93;
+}
+
+.hud-button:active:not(:disabled) {
+  transform: translateY(calc(2 * var(--u)));
+  box-shadow: 0 calc(1 * var(--u)) 0 var(--gold-dark);
+}
+
+.shop-buy:active:not(:disabled) {
+  transform: translateY(calc(2 * var(--u)));
+  box-shadow: 0 calc(1 * var(--u)) 0 var(--gold-dark);
+}
+
+/* ---------- PC (mouse): no touch sticks, keyboard hints on the buttons ---------- */
 @media (hover: hover) and (pointer: fine) {
+  .joystick-zone--fixed {
+    display: none;
+  }
+
+  .joystick-zone--left::after {
+    display: none;
+  }
+
   .hud-button[data-key]::after {
     content: attr(data-key);
     margin-left: 8px;
@@ -1232,61 +1639,33 @@ body {
     padding: 2px 4px;
     border-radius: 4px;
     background: rgb(255 255 255 / 85%);
-    color: #1b1f2a;
+    color: var(--ink);
+    text-shadow: none;
+    text-decoration: none;
     font:
       800 11px / 1 system-ui,
       sans-serif;
   }
 }
 
-/* ---------- Landscape phones: short screens, tighter HUD ---------- */
-@media (orientation: landscape) and (max-height: 500px) {
+/* ---------- Tall screens (tablet / PC): shop cards wrap into rows instead of a long strip ---------- */
+@media (min-height: 520px) {
+  .shop-row {
+    flex-wrap: wrap;
+    overflow: hidden auto;
+    scroll-snap-type: none;
+    touch-action: pan-y;
+  }
+}
+
+/* ---------- Very short screens (small phones in landscape) ---------- */
+@media (max-height: 380px) {
+  .hud-vitals,
   .turret-place-hint {
     display: none;
   }
 
-  .turret-place {
-    gap: 6px;
-    bottom: calc(env(safe-area-inset-bottom) + 6px);
-  }
-
-  .shop-base > .shop-weapon-hint {
-    display: none;
-  }
-
   .hud-banner {
-    top: 22%;
-    font-size: 34px;
-  }
-
-  .hud-intermission {
-    bottom: calc(env(safe-area-inset-bottom) + 10px);
-    padding: 8px 14px;
-    gap: 4px;
-  }
-
-  .hud-potions {
-    top: 30%;
-  }
-
-  .shop-panel {
-    width: min(760px, 100%);
-    padding: 12px;
-  }
-
-  .shop-grid {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  }
-
-  .shop-card-desc {
-    min-height: 0;
-  }
-
-  .dev-panel {
-    max-height: calc(100% - 60px);
-  }
-
-  .debug-overlay {
-    top: calc(env(safe-area-inset-top) + 54px);
+    top: 20%;
   }
 }

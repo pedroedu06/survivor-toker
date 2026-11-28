@@ -69,7 +69,7 @@ export function createInputSource(
 ): InputSource {
   const state = createInputState()
   const moveStick = createJoystick(uiRoot, 'left')
-  const aimStick = createJoystick(uiRoot, 'right')
+  const aimStick = createJoystick(uiRoot, 'right', { fixed: true })
   const keyboard = createKeyboard()
   const dir = { x: 0, z: 0 }
   const ground = { x: 0, z: 0 }
