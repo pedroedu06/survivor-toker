@@ -61,11 +61,17 @@ export type Projectile = {
 
 export type Enemy = {
   active: boolean
+  /** Monotonic id set on spawn (render: detects same-frame slot reuse). Not gameplay state. */
+  spawnId: number
   x: number
   z: number
   prevX: number
   prevZ: number
   hp: number
+  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight). */
+  kind: number
+  /** Hitting the player or a wall this step (render: attack animation). Not gameplay state. */
+  attacking: boolean
   /** While the player is hidden: wander target, seconds until a new decision, standing still. */
   wanderX: number
   wanderZ: number
@@ -102,8 +108,11 @@ export type RoundState = {
   total: number
   spawned: number
   killed: number
-  /** HP of zombies spawned this round. */
+  /** HP of (walker) zombies spawned this round; other kinds scale it. */
   enemyHp: number
+  /** Knights (armored zombies) in this round and how many already spawned. */
+  knightsTotal: number
+  knightsSpawned: number
   /** Seconds between spawns this round. */
   spawnInterval: number
   /** Why the run ended, when phase is 'failed'. */
@@ -134,6 +143,8 @@ export type World = {
   enemies: Enemy[]
   activeProjectiles: number
   activeEnemies: number
+  /** Monotonic counter for `Enemy.spawnId` (render only). */
+  nextEnemyId: number
   kills: number
   /** Seconds until the next spawn. */
   spawnTimer: number
@@ -187,6 +198,8 @@ function initialRound(): RoundState {
     spawned: 0,
     killed: 0,
     enemyHp: 0,
+    knightsTotal: 0,
+    knightsSpawned: 0,
     spawnInterval: 0,
     failReason: null,
     lastReward: 0,
@@ -251,12 +264,16 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   }
   for (const e of world.enemies) {
     e.active = false
+    e.spawnId = 0
     e.x = e.z = e.prevX = e.prevZ = e.hp = 0
     e.wanderX = e.wanderZ = e.wanderTimer = 0
     e.idle = false
+    e.kind = 0
+    e.attacking = false
   }
   world.activeProjectiles = 0
   world.activeEnemies = 0
+  world.nextEnemyId = 0
   world.kills = 0
   world.spawnTimer = 0
   world.enemyHash.clear()
@@ -291,11 +308,14 @@ export function createWorld(options: WorldOptions = {}): World {
   for (let i = 0; i < arena.maxEnemies; i++) {
     enemies.push({
       active: false,
+      spawnId: 0,
       x: 0,
       z: 0,
       prevX: 0,
       prevZ: 0,
       hp: 0,
+      kind: 0,
+      attacking: false,
       wanderX: 0,
       wanderZ: 0,
       wanderTimer: 0,
@@ -321,6 +341,7 @@ export function createWorld(options: WorldOptions = {}): World {
     enemies,
     activeProjectiles: 0,
     activeEnemies: 0,
+    nextEnemyId: 0,
     kills: 0,
     spawnTimer: 0,
     enemyHash: createSpatialHash(arena.halfSize, HASH_CELL_SIZE, arena.maxEnemies),

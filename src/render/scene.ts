@@ -26,6 +26,15 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { World } from '../core/world'
+import {
+  type CharacterAssets,
+  createDeathSmoke,
+  createPlayerView,
+  createZombiesView,
+  type DeathSmoke,
+  type PlayerView,
+  type ZombiesView,
+} from './characters'
 import type { MapAssets } from './mapAssets'
 import { createMapView, type MapView } from './mapView'
 import { createScenery } from './scenery'
@@ -85,6 +94,8 @@ export type RendererOptions = {
   showSpawnMarkers?: boolean
   /** The map's Blender models (null = placeholder ground and grid). */
   assets?: MapAssets | null
+  /** Player and zombie models (null = capsule placeholders). */
+  characters?: CharacterAssets | null
   /** Real-time shadows (sun). Turn off if a phone cannot keep 60 fps. */
   shadows?: boolean
 }
@@ -189,6 +200,18 @@ export function createGameRenderer(
   const playerShadow = new Mesh(shadowDisc(pDef.radius * 1.2), shadowMat)
   player.add(body, nose, playerShadow)
   scene.add(player)
+  const characters = options.characters ?? null
+  let deathSmoke: DeathSmoke | null = null
+  let playerView: PlayerView | null = null
+  let zombiesView: ZombiesView | null = null
+  if (characters) {
+    // Real models: keep only the blob shadows of the placeholders.
+    body.visible = false
+    nose.visible = false
+    deathSmoke = createDeathSmoke(scene)
+    playerView = createPlayerView(scene, characters.player, deathSmoke)
+    zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
+  }
 
   // Arc arrows toward the active spawn points (+ ground markers in debug).
   const spawnIndicators = createSpawnIndicators(scene, world, options.showSpawnMarkers ?? false)
@@ -207,6 +230,7 @@ export function createGameRenderer(
     mesh.count = 0
     scene.add(mesh)
   }
+  zombies.visible = !characters
 
   // Projectiles: one instanced draw call for the whole pool.
   const size = world.weapon.projectileSize
@@ -285,6 +309,11 @@ export function createGameRenderer(
         sun.target.position.set(sx, 0, sz)
         sun.position.set(sx + SUN_OFFSET.x, SUN_OFFSET.y, sz + SUN_OFFSET.z)
       }
+      playerShadow.visible = playerView
+        ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
+        : true
+      zombiesView?.update(world, alpha, dt, focus.x, focus.z)
+      deathSmoke?.update(dt)
       structuresView?.update(world, dt, nowMs)
       turretsView?.update(world, alpha, nowMs, placement)
 

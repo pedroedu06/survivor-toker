@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import { enemyKinds, KIND_KNIGHT, KIND_WALKER } from '../data/enemies'
 import type { SpawnPointDef } from '../data/maps'
 
 /**
@@ -39,13 +40,29 @@ export function spawnEnemy(world: World): boolean {
   const z = clamp(point.z + Math.sin(angle) * dist, -limit, limit)
 
   e.active = true
+  e.spawnId = ++world.nextEnemyId
   e.x = x
   e.z = z
   e.prevX = x
   e.prevZ = z
-  e.hp = world.round.enemyHp || world.enemyDef.hp
+  e.kind = pickKind(world)
+  if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
+  e.hp = (world.round.enemyHp || world.enemyDef.hp) * (enemyKinds[e.kind]?.hpMul ?? 1)
+  e.attacking = false
   world.activeEnemies++
   return true
+}
+
+/**
+ * Knight or walker: chance = knights left / zombies left in the round, so the round's knights
+ * come spread out (and all of them by the end).
+ */
+function pickKind(world: World): number {
+  const r = world.round
+  const knightsLeft = r.knightsTotal - r.knightsSpawned
+  if (knightsLeft <= 0) return KIND_WALKER
+  const left = Math.max(1, r.total - r.spawned)
+  return world.rng.next() * left < knightsLeft ? KIND_KNIGHT : KIND_WALKER
 }
 
 /** A random spawn point among the round's active ones (all of them if none is set). */

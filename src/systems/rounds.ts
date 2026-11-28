@@ -1,6 +1,7 @@
 import type { InputState } from '../core/input'
 import type { World } from '../core/world'
 import { activePointCount } from '../data/maps'
+import { knightCount } from '../data/rounds'
 import { payRoundReward } from './economy'
 
 /** Starts round `n`: computes how many zombies, how strong and how fast they spawn. */
@@ -14,6 +15,8 @@ export function startRound(world: World, n: number): void {
   r.spawned = 0
   r.killed = 0
   r.enemyHp = world.enemyDef.hp * def.hpGrowth ** n
+  r.knightsTotal = knightCount(def, n, r.total)
+  r.knightsSpawned = 0
   r.spawnInterval = Math.max(
     def.spawnIntervalMin,
     def.spawnIntervalStart - def.spawnIntervalPerRound * n,

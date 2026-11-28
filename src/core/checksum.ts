@@ -42,6 +42,7 @@ export function worldChecksum(world: World): string {
     mix(e.x)
     mix(e.z)
     mix(e.hp)
+    mix(e.kind)
   }
   return (h >>> 0).toString(16).padStart(8, '0')
 }

@@ -28,3 +28,22 @@ export const walker: EnemyDef = {
 }
 
 export const enemies = { walker } as const
+
+/**
+ * [provisional] Zombie types (`Enemy.kind` is the index). They share the base def above
+ * (radius, damage); each type scales its life and speed. Models: `art/characters/zombie_<id>`.
+ */
+export type EnemyKindDef = {
+  id: 'walker' | 'knight'
+  hpMul: number
+  speedMul: number
+}
+
+export const enemyKinds: readonly EnemyKindDef[] = [
+  { id: 'walker', hpMul: 1, speedMul: 1 },
+  // Armored: 3x life, 15% slower. Comes from round 10 (see data/rounds.ts "knights").
+  { id: 'knight', hpMul: 3, speedMul: 0.85 },
+]
+
+export const KIND_WALKER = 0
+export const KIND_KNIGHT = 1

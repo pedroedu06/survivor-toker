@@ -1,4 +1,5 @@
 import { tierDef } from '../data/base'
+import { enemyKinds } from '../data/enemies'
 import { shopItems } from '../data/shop'
 import { weaponUpgrades } from '../data/upgrades'
 import { boxDistance } from './navGrid'
@@ -48,6 +49,8 @@ export function checkInvariants(world: World): string[] {
     finite(e.hp, `enemy[${i}].hp`)
     if (Math.abs(e.x) > half + EPS || Math.abs(e.z) > half + EPS) bad(`enemy[${i}] outside arena`)
     if (e.hp <= 0) bad(`enemy[${i}] is active with hp ${e.hp}`)
+    if (!Number.isInteger(e.kind) || e.kind < 0 || e.kind >= enemyKinds.length)
+      bad(`enemy[${i}] has unknown kind ${e.kind}`)
   })
   if (enemies !== world.activeEnemies) {
     bad(`activeEnemies=${world.activeEnemies} but ${enemies} enemies are active`)
@@ -76,6 +79,9 @@ export function checkInvariants(world: World): string[] {
       bad(`${enemies} zombies alive in the intermission`)
   }
   if (r.phase === 'failed' && !r.failReason) bad('run failed without a reason')
+  if (r.knightsSpawned > r.knightsTotal) {
+    bad(`round.knightsSpawned (${r.knightsSpawned}) > knightsTotal (${r.knightsTotal})`)
+  }
   if (r.number > 0 && r.phase === 'active' && r.spawnMask === 0)
     bad('active round with no spawn point')
   if (r.spawnMask >= 1 << world.map.spawnPoints.length)

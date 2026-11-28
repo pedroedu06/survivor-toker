@@ -1,5 +1,6 @@
 import { boxDistance } from '../core/navGrid'
 import type { Enemy, World } from '../core/world'
+import { enemyKinds } from '../data/enemies'
 import type { SlotDef } from '../data/maps'
 import { damageStructure } from './base'
 import { flow, flowDirection, updateNavField } from './navigation'
@@ -7,6 +8,8 @@ import { obstacleHit, resolveObstacles } from './obstacles'
 
 /** How close (beyond its radius) a zombie must be to a wall to hit it. */
 const WALL_REACH = 0.15
+/** Distance (beyond touching) at which a zombie plays its attack on the player. */
+const ATTACK_REACH = 0.15
 /** Chance that a wandering zombie stands still for a while instead of walking. */
 const IDLE_CHANCE = 0.4
 /** Wander targets are picked up to this far from the zombie. */
@@ -30,15 +33,20 @@ export function updateEnemies(world: World, dt: number): void {
     if (!e?.active) continue
     e.prevX = e.x
     e.prevZ = e.z
+    e.attacking = false
+    const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1)
     if (hidden) {
-      wander(world, e, step * def.wanderSpeed, dt)
+      wander(world, e, kindStep * def.wanderSpeed, dt)
       continue
     }
     e.wanderTimer = 0
 
     flowDirection(world, e.x, e.z)
-    let move = step
-    if (flow.direct) move = Math.min(step, Math.hypot(p.x - e.x, p.z - e.z))
+    let move = kindStep
+    const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
+    if (flow.direct) move = Math.min(kindStep, toPlayer)
+    // Touching the player: attack animation (damage is in damage.ts).
+    if (toPlayer <= def.radius + world.playerDef.radius + ATTACK_REACH) e.attacking = true
     e.x += flow.dx * move
     e.z += flow.dz * move
 
@@ -48,6 +56,7 @@ export function updateEnemies(world: World, dt: number): void {
     if (slotDef) {
       if (boxDistance(slotDef.box, e.x, e.z) <= def.radius + WALL_REACH) {
         damageStructure(world, slot, def.wallDamage * dt)
+        e.attacking = true
       }
     }
   }

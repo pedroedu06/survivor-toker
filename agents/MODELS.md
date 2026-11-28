@@ -82,3 +82,56 @@ Select the rig and the mesh, then `File → Export → glTF 2.0 (.glb)`:
 - Never change the proportions, bone names, or animation names of the template without asking the user; they are shared by every character.
 - New animations are added to the template first, then copied to each character.
 - Placeholders stay in game until the user asks to integrate a model.
+
+## Turrets
+
+| What | Where |
+|---|---|
+| Editable | `art/maps/start_base.blend`, scene **`turret_cannon`** |
+| Game | `art/turrets/turret_cannon.glb` (turret + `fire` animation + projectile only) |
+| Preview | `art/turrets/previews/turret_cannon_fire_sheet.png` |
+
+First turret: **cannon** (shoots yellow cannonballs). Machine gun and others come later with the same hierarchy and animation idea.
+
+```
+turret_cannon_base            (static, origin at the bottom; sits on turret_slot_<side>)
+└─ turret_cannon_head         (yaw pivot at local Z 0.62: code rotates Z to aim)
+   └─ turret_cannon_barrel    (recoils along local +Y; barrel points -Y)
+      ├─ turret_cannon_charge (yellow ball that grows in the mouth while charging)
+      └─ turret_cannon_muzzle (empty: projectile spawn point)
+projectile_cannonball         (separate prefab, r 0.13, yellow; code moves it)
+```
+
+**`fire` animation** (24 fps, 0–24 = 1 s, loop): "spits" the ball.
+- 0–15 **charge**: head and barrel swell, the yellow ball grows in the mouth.
+- **16 = shot**: ball in the mouth disappears, barrel recoils back, head squashes. Code spawns `projectile_cannonball` at `turret_cannon_muzzle` on this frame (t = 0.667 s of the clip).
+- 16–24 recover to rest.
+
+Fire rate: scale the clip with `timeScale` (e.g. 2 = two shots/s) and keep spawning the projectile at 0.667 × clip time. Aiming (head yaw), projectile flight, hit and muzzle flash are code. In the glTF the `fire` animation comes as **3 clips** (`turret_cannon_head`, `turret_cannon_barrel`, `turret_cannon_charge`), all 0–1 s: play the three together, in loop, with the same `timeScale`.
+
+## Zombies
+
+Same template and rig as the Trooper (bone names identical), rig object `ZombieRig`.
+
+| Model | Files | Tris |
+|---|---|---|
+| Walker (torn shirt, pants, bare feet) | `art/characters/zombie_walker.blend` / `.glb` | ~20k |
+| Knight (walker + `ZombieKnightArmor`: open-face helmet with red crest, breastplate, pauldrons, vambraces, greaves, tabard) | `art/characters/zombie_knight.blend` / `.glb` | ~28k |
+
+Previews: `art/previews/zombie/` (`zombies_check.png` front/side/back, `zombie_anim_sheet.png`). The `.blend` files keep the build script in the text block `zombie_lib` (clothes are shells over the body with real irregular torn holes showing the skin, never round decals; face details are placed on the head surface).
+
+**Too heavy for hordes:** decimate to ≤ 3k (walker) / ≤ 4k (knight) before shipping, or use a lower-poly LOD for far zombies.
+
+Zombie animations (24 fps, actions `Zombie_<anim>`; in game match by suffix):
+
+| Anim | Frames | Loop | Description |
+|---|---|---|---|
+| `idle_a` | 0–48 | yes | Shoulders back, looking up, right arm reaching forward |
+| `idle_b` | 0–48 | yes | Shoulders forward, hunched, looking down, arms dangling |
+| `walk` | 0–32 | yes | Slow, shoulders thrown back, swaying |
+| `run` | 0–20 | yes | Limping: left leg strides, right leg stiff and dragged, arms reaching |
+| `attack` | 0–22 | no | Pulls the right arm up toward itself and slams it down; **impact at frame 12** (0.5 s) |
+| `hit` | 0–14 | no | Small knock back (same as the soldier) |
+| `death` | 0–40 | no | Falls flat on the back (same as the soldier); hold last frame |
+
+Pick `idle_a` / `idle_b` at random per zombie so the horde does not move in sync (also randomize the start time).

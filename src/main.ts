@@ -17,6 +17,7 @@ import { createDebugOverlay, isDebugEnabled } from './dev/debug'
 import { createDevPanel } from './dev/devPanel'
 import { createErrorLog } from './dev/errors'
 import { createPerfRecorder, type FrameSample, formatPerfResult } from './dev/perfTest'
+import { loadCharacterAssets } from './render/characters'
 import { loadMapAssets } from './render/mapAssets'
 import { createGameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
@@ -53,11 +54,19 @@ const assets = await loadMapAssets(MAP.id).catch((e: unknown) => {
   console.error('Map models failed to load', e)
   return null
 })
+const characters = await loadCharacterAssets().catch((e: unknown) => {
+  console.error('Character models failed to load', e)
+  return null
+})
 loading.remove()
 
 const world = createWorld({ seed: newSeed(), map: MAP })
 // Spawn markers ("portals") stay visible while testing; remove for the final game.
-const renderer = createGameRenderer(canvas, world, { showSpawnMarkers: true, assets })
+const renderer = createGameRenderer(canvas, world, {
+  showSpawnMarkers: true,
+  assets,
+  characters,
+})
 const input = createInputSource(ui, renderer.screenToGround)
 const recorder = createInputRecorder(world.seed, MAP.id)
 const clock = createFixedClock()

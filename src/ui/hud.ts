@@ -9,6 +9,8 @@ export const POTIONS = ['healthPotion', 'speedPotion', 'damagePotion'] as const
 
 /** How long the "Round N" banner stays on screen, in ms. */
 const BANNER_MS = 2000
+/** Delay before showing the failed overlay on death so the fall + smoke play out (characters.ts). */
+const DEATH_OVERLAY_DELAY_MS = 3250
 
 export type HudCallbacks = {
   onSkip(): void
@@ -92,6 +94,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownZombies = -1
   let shownCoins = -1
   let bannerUntil = 0
+  let failShowAt = 0
 
   return {
     update(world, now) {
@@ -101,6 +104,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         shownSeed = world.seed
         shownRound = -1
         shownPhase = ''
+        failShowAt = 0
       }
       shownTick = world.tick
       if (r.number === 0) return
@@ -119,7 +123,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
       if (r.phase !== shownPhase) {
         shownPhase = r.phase
-        root.dataset.phase = r.phase
         if (r.phase === 'intermission') {
           setText(clearedLabel, strings.roundCleared(r.number))
           setText(rewardLabel, strings.coinsReward(r.lastReward))
@@ -128,7 +131,22 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
           setText(reasonLabel, r.failReason === 'died' ? strings.died : strings.timeUp)
           setText(reachedLabel, strings.reachedRound(r.number))
           setText(killsLabel, strings.totalKills(world.kills))
+          if (r.failReason === 'died') {
+            // Wait for the death fall + smoke animation before showing the overlay.
+            root.dataset.phase = 'dying'
+            failShowAt = now + DEATH_OVERLAY_DELAY_MS
+          } else {
+            root.dataset.phase = 'failed'
+            failShowAt = 0
+          }
+        } else {
+          root.dataset.phase = r.phase
+          failShowAt = 0
         }
+      }
+      if (failShowAt > 0 && now >= failShowAt) {
+        failShowAt = 0
+        if (r.phase === 'failed') root.dataset.phase = 'failed'
       }
 
       const time = formatTime(r.timer)

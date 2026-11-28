@@ -13,6 +13,11 @@ export type RoundsDef = {
   spawnIntervalStart: number
   spawnIntervalPerRound: number
   spawnIntervalMin: number
+  /**
+   * Armored zombies (knights): a share of each round's zombies from `fromRound` on:
+   * share = min(maxShare, startShare + sharePerRound * (round - fromRound)), at least 1.
+   */
+  knights: { fromRound: number; startShare: number; sharePerRound: number; maxShare: number }
 }
 
 export const rounds: RoundsDef = {
@@ -24,4 +29,13 @@ export const rounds: RoundsDef = {
   spawnIntervalStart: 1.0,
   spawnIntervalPerRound: 0.05,
   spawnIntervalMin: 0.25,
+  knights: { fromRound: 10, startShare: 0.1, sharePerRound: 0.02, maxShare: 0.5 },
+}
+
+/** How many of a round's `total` zombies are knights. */
+export function knightCount(def: RoundsDef, round: number, total: number): number {
+  const k = def.knights
+  if (round < k.fromRound || total <= 0) return 0
+  const share = Math.min(k.maxShare, k.startShare + k.sharePerRound * (round - k.fromRound))
+  return Math.min(total, Math.max(1, Math.floor(total * share)))
 }
