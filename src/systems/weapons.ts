@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import type { Rarity } from '../data/box'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
@@ -120,13 +121,14 @@ export function switchSlot(world: World, slot: number): boolean {
 
 /**
  * Puts a weapon in its loadout slot with a full magazine and equips it at once
- * (dev panel today; Mystery Box / lobby later).
+ * (Mystery Box, dev panel; lobby later). `rarity` only colors it in the HUD for now.
  */
-export function equipWeapon(world: World, def: WeaponDef): void {
+export function equipWeapon(world: World, def: WeaponDef, rarity: Rarity = 'common'): void {
   const p = world.player
   const slot = slotOf(def)
   p.slotAmmo[p.slot] = p.ammo
   world.loadout[slot] = def
+  world.slotRarity[slot] = rarity
   p.slotAmmo[slot] = def.magSize
   p.slot = slot
   world.weapon = def

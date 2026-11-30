@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import { RARITIES } from '../data/box'
 import { SWAP_TIME } from '../data/weapons'
 import { el, pressButton, setText } from './dom'
 import { haptics } from './haptics'
@@ -11,7 +12,7 @@ const ICONS = import.meta.glob<string>('./weaponIcons/*.png', {
   query: '?url',
   import: 'default',
 })
-const iconUrl = (id: string) => ICONS[`./weaponIcons/${id}.png`] ?? ''
+export const weaponIconUrl = (id: string) => ICONS[`./weaponIcons/${id}.png`] ?? ''
 
 export type WeaponBar = { update(world: World): void }
 
@@ -56,15 +57,19 @@ export function createWeaponBar(parent: HTMLElement, onSwitch: (slot: number) =>
         const ammo = active ? p.ammo : (p.slotAmmo[i] ?? 0)
         const melee = w.kind === 'melee'
         const reloading = active && p.reloadTimer > 0
-        const key = `${w.id}|${active}|${ammo}|${reloading}`
+        const rarity = world.slotRarity[i] ?? 'common'
+        const key = `${w.id}|${active}|${ammo}|${reloading}|${rarity}`
         if (key === s.key) continue
         s.key = key
         s.b.hidden = false
         s.b.classList.toggle('active', active)
+        // Box weapons show their rarity color (common keeps the normal look).
+        s.b.classList.toggle('rare', rarity !== 'common')
+        s.b.style.setProperty('--rarity', RARITIES[rarity].color)
         s.b.setAttribute('aria-label', strings.weapons[w.id] ?? w.id)
         s.b.setAttribute('aria-pressed', String(active))
         setText(s.name, strings.weapons[w.id] ?? w.id)
-        const url = iconUrl(w.id)
+        const url = weaponIconUrl(w.id)
         if (s.icon.getAttribute('src') !== url) s.icon.src = url
         s.ammo.replaceChildren()
         if (melee) {

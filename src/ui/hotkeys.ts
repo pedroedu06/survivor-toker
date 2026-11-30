@@ -6,6 +6,8 @@ export const HOTKEYS = {
   autoFire: 'KeyV',
   /** Next weapon in the loadout (the mouse wheel also switches). */
   nextWeapon: 'KeyQ',
+  /** Open the Mystery Box (intermission, next to it). */
+  openBox: 'KeyE',
   /** 1, 2, 3 = the potion quick-use buttons, in HUD order. */
   potions: ['Digit1', 'Digit2', 'Digit3'],
 } as const
@@ -17,6 +19,7 @@ export const HOTKEY_LABELS = {
   reload: 'R',
   autoFire: 'V',
   nextWeapon: 'Q',
+  openBox: 'E',
   potions: ['1', '2', '3'],
 } as const
 
@@ -24,6 +27,7 @@ export type HotkeyActions = {
   toggleShop(): void
   skip(): void
   reload(): void
+  openBox(): void
   toggleAutoFire(): void
   /** +1 = next weapon, -1 = previous. */
   cycleWeapon(step: number): void
@@ -43,6 +47,7 @@ export function installHotkeys(actions: HotkeyActions): void {
     else if (e.code === HOTKEYS.reload) actions.reload()
     else if (e.code === HOTKEYS.autoFire) actions.toggleAutoFire()
     else if (e.code === HOTKEYS.nextWeapon) actions.cycleWeapon(1)
+    else if (e.code === HOTKEYS.openBox) actions.openBox()
     else {
       const i = (HOTKEYS.potions as readonly string[]).indexOf(e.code)
       if (i < 0) return

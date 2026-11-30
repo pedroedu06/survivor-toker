@@ -8,15 +8,17 @@ import type { InputState } from './input'
  *  - `n`: flat numbers, 6 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000,
  *    fire(0/1)] (v1-v3: 5 per change, no fire)
  *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1),
- *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none)]
+ *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1)]
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
- * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon`.
+ * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
  */
 export type RunLog = {
   v: 1 | 2 | 3 | 4
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
+  /** Day index (UTC) of the run: picks the daily Mystery Box pool. Missing = 0. */
+  day?: number
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -24,7 +26,9 @@ export type RunLog = {
   /** worldChecksum at `ticks`, to verify a replay. */
   checksum: string
   n: number[]
-  c: Array<[number, number, string, string, string, string, string?, number?, number?, number?]>
+  c: Array<
+    [number, number, string, string, string, string, string?, number?, number?, number?, number?]
+  >
 }
 
 const MOVE_STEP = 0.05
@@ -53,6 +57,8 @@ export type InputRecorder = {
   reset(seed: number): void
   /** Map the run is played on (written to the log). */
   map: string
+  /** Day index of the run (written to the log). */
+  day: number
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -68,6 +74,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
 
   return {
     map,
+    day: 0,
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -91,7 +98,8 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.dev ||
         input.reload ||
         input.toggleAutoFire ||
-        input.switchWeapon >= 0
+        input.switchWeapon >= 0 ||
+        input.openBox
       ) {
         c.push([
           tick,
@@ -104,6 +112,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.reload ? 1 : 0,
           input.toggleAutoFire ? 1 : 0,
           input.switchWeapon + 1,
+          input.openBox ? 1 : 0,
         ])
       }
     },
@@ -117,7 +126,8 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
       return {
         v: 4,
         seed: runSeed,
-        map,
+        map: this.map,
+        day: this.day,
         build,
         ticks,
         checksum,
@@ -160,6 +170,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.reload = false
       out.toggleAutoFire = false
       out.switchWeapon = -1
+      out.openBox = false
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -172,6 +183,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.reload = cmd[7] === 1
         out.toggleAutoFire = cmd[8] === 1
         out.switchWeapon = (cmd[9] ?? 0) - 1
+        out.openBox = cmd[10] === 1
       }
     },
   }

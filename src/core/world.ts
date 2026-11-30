@@ -1,5 +1,6 @@
 import { type ArenaDef, arena as defaultArena } from '../data/arena'
 import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
+import type { BoxEntry, Rarity } from '../data/box'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
 import { type EnemyDef, walker } from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
@@ -8,6 +9,7 @@ import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
 import { defaultLoadout, SLOT_COUNT, slotOf, startingWeapon, type WeaponDef } from '../data/weapons'
+import { dailyBoxPool } from './boxPool'
 import { createNavGrid, type NavGrid } from './navGrid'
 import { createRng, type Rng } from './rng'
 import { createSpatialHash, type SpatialHash } from './spatialHash'
@@ -249,6 +251,23 @@ export type World = {
   hideCells: Uint8Array
   /** Zombie navigation (flow field toward the player). */
   nav: NavGrid
+  /** Mystery Box keys (dropped by bosses later; see `BOX_INFINITE_KEYS`). */
+  keys: number
+  /** Day (UTC index) the run was started on: picks the daily box pool. */
+  boxDay: number
+  /** The 10 weapons the box can give in this run (`dailyBoxPool(boxDay)`). */
+  boxPool: BoxEntry[]
+  /** Box roll: `timer` > 0 while the roulette spins; `prize` is decided when it opens. */
+  box: BoxState
+  /** Rarity of the weapon in each loadout slot (color only for now). */
+  slotRarity: Rarity[]
+}
+
+export type BoxState = {
+  timer: number
+  prize: BoxEntry | null
+  /** Boxes opened this run (the render starts the roulette when it changes). */
+  opened: number
 }
 
 export type WorldOptions = {
@@ -267,6 +286,8 @@ export type WorldOptions = {
   economyDef?: EconomyDef
   baseDef?: BaseDef
   turretDef?: TurretDef
+  /** Day index (UTC) for the daily box pool. Default 0. */
+  boxDay?: number
 }
 
 function initialRound(): RoundState {
@@ -400,7 +421,21 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.weaponLevels = {}
   // Dev state too: a new run must replay from its own log alone.
   world.debugGod = false
+  world.keys = 0
+  world.box = initialBox()
+  world.slotRarity = world.loadout.map((): Rarity => 'common')
   resetBase(world)
+}
+
+/** Day of the run (daily Mystery Box pool). Call before `resetWorld` or at the run start. */
+export function setBoxDay(world: World, day: number): void {
+  if (world.boxDay === day && world.boxPool.length > 0) return
+  world.boxDay = day
+  world.boxPool = dailyBoxPool(day)
+}
+
+function initialBox(): BoxState {
+  return { timer: 0, prize: null, opened: 0 }
 }
 
 export function createWorld(options: WorldOptions = {}): World {
@@ -493,6 +528,11 @@ export function createWorld(options: WorldOptions = {}): World {
     })),
     hideCells: map.hideGrid ? decodeHideGrid(map.hideGrid) : new Uint8Array(0),
     nav: createNavGrid(map, arena.halfSize, enemyDef.radius),
+    keys: 0,
+    boxDay: options.boxDay ?? 0,
+    boxPool: dailyBoxPool(options.boxDay ?? 0),
+    box: initialBox(),
+    slotRarity: loadout.map((): Rarity => 'common'),
   }
   resetBase(world)
   return world

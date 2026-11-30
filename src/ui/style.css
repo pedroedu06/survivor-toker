@@ -371,10 +371,16 @@ button {
   display: none;
 }
 
-.hud-coins {
+.hud-wallet {
   position: absolute;
   top: calc(var(--st) + var(--edge));
   right: calc(var(--sr) + var(--edge));
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+
+.hud-coins,
+.hud-keys {
   display: flex;
   align-items: center;
   gap: calc(6 * var(--u));
@@ -387,7 +393,15 @@ button {
   color: #ffe066;
 }
 
-.hud[data-phase="failed"] .hud-coins {
+.hud-keys {
+  color: #fff;
+}
+
+.hud-keys-icon {
+  font-size: calc(14 * var(--u));
+}
+
+.hud[data-phase="failed"] .hud-wallet {
   display: none;
 }
 
@@ -746,7 +760,7 @@ button {
 /* Slanted dark slots: the equipped one is wide and lit; touch one to switch. */
 .wbar {
   --swap: 1;
-  --wbar-h: calc(54 * var(--u));
+  --wbar-h: calc(60 * var(--u));
   position: absolute;
   /* Shifted left of center so it clears the action arc on small phones. */
   left: calc(50% - 56 * var(--u));
@@ -822,6 +836,12 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+  /* Room for accents/ascenders: overflow hidden would cut them at line-height 1. */
+  line-height: 1.25;
+  /* Long names (Submetralhadora) end in "…" inside the slanted slot instead of being cut. */
+  max-width: 82%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wbar-swap {
@@ -1776,6 +1796,7 @@ button {
   }
 
   .hud-auto[data-key]::before,
+  .box-prompt[data-key]::before,
   .hud-reload[data-key]::before,
   .hud-potion[data-key]::before {
     content: attr(data-key);
@@ -1814,5 +1835,207 @@ button {
 
   .hud-banner {
     top: 20%;
+  }
+}
+
+/* ---------- Mystery Box: open button + roulette strip ---------- */
+/* Weapons from the box keep their rarity color on the weapon bar. */
+.wbar-slot.rare {
+  border-bottom-color: var(--rarity);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--rarity) 35%, transparent),
+    rgb(0 0 0 / 45%) 70%
+  );
+}
+
+.wbar-slot.rare .wbar-name {
+  color: var(--rarity);
+}
+
+/* Round gold button in the action arc, on the potions' spot (potions only show in a round). */
+.box-prompt {
+  --x: -114;
+  --y: -100;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+  padding: 0;
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ffe07a, #e89a1c 75%);
+  box-shadow: 0 0 calc(14 * var(--u)) rgb(255 196 80 / 55%);
+  color: #2b1a00;
+  font:
+    900 calc(13 * var(--u)) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: box-prompt-pulse 1.2s ease-in-out infinite;
+}
+
+.box-prompt[hidden] {
+  display: none;
+}
+
+.box-prompt:disabled {
+  filter: grayscale(0.8);
+  opacity: 0.7;
+  animation: none;
+}
+
+.placing-turret .box-prompt,
+.hud[data-phase="failed"] .box-prompt,
+.hud[data-phase="dying"] .box-prompt {
+  display: none;
+}
+
+@keyframes box-prompt-pulse {
+  50% {
+    box-shadow: 0 0 calc(26 * var(--u)) rgb(255 196 80 / 90%);
+  }
+}
+
+/* Strip of weapon cards under a fixed gold line (top center, below the round pill). */
+.box-roulette {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + 58 * var(--u));
+  transform: translateX(-50%);
+  width: min(calc(560 * var(--u)), 78vw);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  pointer-events: none;
+  z-index: 5;
+}
+
+.box-roulette.show {
+  display: flex;
+}
+
+.box-window {
+  position: relative;
+  width: 100%;
+  height: calc(78 * var(--u));
+  overflow: hidden;
+  border-radius: calc(10 * var(--u));
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 25%);
+  background: rgb(8 10 18 / 82%);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+.box-track {
+  position: absolute;
+  left: 0;
+  top: calc(6 * var(--u));
+  bottom: calc(6 * var(--u));
+  display: flex;
+  gap: calc(6 * var(--u));
+  will-change: transform;
+}
+
+.box-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  width: calc(76 * var(--u));
+  border-radius: calc(6 * var(--u));
+  border-bottom: calc(4 * var(--u)) solid var(--rarity);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--rarity) 45%, transparent),
+    rgb(255 255 255 / 6%)
+  );
+}
+
+.box-card-icon {
+  width: 86%;
+  height: calc(28 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 0 calc(3 * var(--u)) rgb(0 0 0 / 60%));
+}
+
+.box-card-name {
+  max-width: 94%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    800 calc(9 * var(--u)) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.box-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: calc(3 * var(--u));
+  transform: translateX(-50%);
+  background: var(--gold);
+  box-shadow: 0 0 calc(10 * var(--u)) var(--gold);
+}
+
+.box-line::before,
+.box-line::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: calc(7 * var(--u)) solid transparent;
+}
+
+.box-line::before {
+  top: 0;
+  border-top-color: var(--gold);
+}
+
+.box-line::after {
+  bottom: 0;
+  border-bottom-color: var(--gold);
+}
+
+.box-result {
+  min-height: calc(20 * var(--u));
+  padding: calc(3 * var(--u)) calc(14 * var(--u));
+  border-radius: 999px;
+  background: rgb(8 10 18 / 82%);
+  color: var(--rarity, #fff);
+  font:
+    900 calc(15 * var(--u)) / 1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  visibility: hidden;
+}
+
+.box-roulette.done .box-result {
+  visibility: visible;
+  animation: box-result-pop 260ms ease-out;
+}
+
+.box-roulette.done .box-window {
+  border-color: var(--gold);
+}
+
+@keyframes box-result-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
   }
 }

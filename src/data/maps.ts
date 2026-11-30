@@ -86,6 +86,8 @@ export type MapDef = {
   /** Turret positions, at most one per side. */
   turretSlots?: readonly TurretSlotDef[]
   hideGrid?: HideGridDef
+  /** Mystery Box spot (ground point under the crate, yaw = Three.js rotation.y). */
+  box?: { x: number; z: number; yaw: number }
 }
 
 /** [provisional] Test arena: 4 cardinal points near the edges (walls at 30), no obstacles. */
@@ -106,6 +108,12 @@ export const testArena: MapDef = {
 export const startBase: MapDef = {
   ...startBaseData,
   id: 'startBase',
+  // [provisional] Mystery Box inside the base against the north wall, front to the south.
+  box: { x: 0, z: -4.7, yaw: 0 },
+  obstacles: [
+    ...(startBaseData.obstacles ?? []),
+    { x: 0, z: -4.7, hx: 0.55, hz: 0.24, ux: 1, uz: 0 },
+  ],
   spawnSpread: 2.5,
   activePoints: { start: 1, everyRounds: 4 },
 }

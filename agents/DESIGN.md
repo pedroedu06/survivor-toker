@@ -122,7 +122,7 @@ src/
 
 ### Weapons and ammo
 
-- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Getting new weapons: dev panel today; later unlocked in the lobby and from the box every 10 rounds.
+- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Getting new weapons: dev panel today; later unlocked in the lobby and from the Mystery Box (key from bosses, see "Mystery Box").
 - [decided] **Loadout in the run:** 3 slots, **primary** (rifle, SMG, shotgun, sniper), **secondary** (pistol) and **melee** (knife, katana, axe). Switching is through the weapon bar (Mobile UI), Q or the mouse wheel.
   - The input command is `switchWeapon` (slot). It is in the input log as the 10th field of `c`, slot + 1; older v4 runs have none.
   - Each slot keeps its own magazine while holstered.
@@ -206,9 +206,24 @@ src/
 
 ### Mystery Box (in-run)
 
-- [decided] Costs points, appears at a random spot on the map, rolls a weapon by rarity.
-- [decided] The player carries 2 weapons; picking up a new one replaces one.
-- [decided] "Teddy bear" chance: the box moves to another spot and the player loses the points.
+- [decided] Opened with a **key**. Specific bosses drop keys (a boss fight every 10 or 15 rounds [open]); bosses are not in the game yet.
+  - [provisional] Until then keys are unlimited (`BOX_INFINITE_KEYS` in `data/box.ts`).
+- [decided] The box has **special weapons** from a **daily pool**: always **10 weapons**, a new pool every day (UTC day).
+  - Until special weapons exist, the pool uses the default weapons.
+  - The pool is fixed for a run: the run's day is in the input log (`day`), so a replay uses its own pool.
+- [decided] Only in the **intermission**. The player walks to the box (start_base: inside the base against the north wall) and a round gold "Abrir" button shows in the action arc next to AUTO, on the potions' spot (potions only show during a round). E on PC. The keys count sits next to the coins (top right).
+- [decided] **Roulette on the HUD:** a strip of weapon cards in their rarity colors under a fixed center line; it spins fast, slows down and stops on the prize. The 3D crate plays `crate_roulette` together with it.
+  - The prize is decided when the box opens (sim RNG).
+  - The roll takes **4.58 s** (the clip length). It follows the sim timer, so it pauses with the game and finishes even if the next round starts.
+- [decided] The prize goes **automatically** to its loadout slot (primary / secondary / melee) and is equipped.
+- [provisional] Test rarities: common, rare, epic, legendary, mythic.
+  - Roll weights 45 / 28 / 16 / 8 / 3. A rarity is rolled first, then an entry of it with equal chance.
+  - The daily pool always has 3 common, 3 rare, 2 epic, 1 legendary and 1 mythic, with no repeated weapon within a rarity.
+  - Rarity is **color and chance only** for now: the weapons keep their default stats. [open] Stats per rarity when special weapons exist.
+  - The weapon bar shows a box weapon in its rarity color.
+- Dev commands: `keys:N`, `box:<weapon>:<rarity>`, and `endRound` (also the "Fim da rodada" button in the DEV panel) to reach the intermission fast.
+- [superseded] Costs points, appears at a random spot on the map, "teddy bear" moves it; replaced by the key + daily pool above.
+- [superseded] The player carries 2 weapons; now the loadout has 3 slots and the prize replaces the weapon in its slot.
 - The end-of-run reward is called a **Reward Crate**, to avoid confusion.
 
 ## Characters

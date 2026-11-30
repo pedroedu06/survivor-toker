@@ -53,6 +53,7 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
     actions.dev(`round:${n}`)
   })
   small(roundRow, 'Matar todos', () => actions.dev('killAll'))
+  small(roundRow, 'Fim da rodada', () => actions.dev('endRound'))
   small(roundRow, '+10 zumbis', () => actions.dev('spawn:10'))
   small(roundRow, '+50 zumbis', () => actions.dev('spawn:50'))
 

@@ -1,4 +1,5 @@
 import { tierDef } from '../data/base'
+import { BOX_ROLL_TIME, RARITY_ORDER } from '../data/box'
 import { enemyKinds } from '../data/enemies'
 import { shopItems } from '../data/shop'
 import { weaponUpgrades } from '../data/upgrades'
@@ -45,6 +46,15 @@ export function checkInvariants(world: World): string[] {
     if (!Number.isInteger(a) || a < 0 || a > w.magSize) bad(`slot ${i} ammo out of range (${a})`)
   })
   if (!Number.isFinite(p.swapTimer) || p.swapTimer < 0) bad(`player.swapTimer invalid`)
+  const box = world.box
+  if (!Number.isFinite(box.timer) || box.timer < 0 || box.timer > BOX_ROLL_TIME + 1e-9) {
+    bad(`box.timer out of range (${box.timer})`)
+  }
+  if (box.timer > 0 !== (box.prize !== null))
+    bad('box prize without a running roll (or vice versa)')
+  if (!Number.isInteger(world.keys) || world.keys < 0) bad(`keys invalid (${world.keys})`)
+  if (world.slotRarity.length !== world.loadout.length) bad('slotRarity does not match the loadout')
+  for (const r of world.slotRarity) if (!RARITY_ORDER.includes(r)) bad(`unknown rarity ${r}`)
   if (!Number.isInteger(p.shots) || p.shots < 0) bad(`player.shots invalid (${p.shots})`)
   for (const t of [
     'hurtTimer',

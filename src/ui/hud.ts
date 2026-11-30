@@ -1,4 +1,6 @@
 import type { World } from '../core/world'
+import { BOX_INFINITE_KEYS } from '../data/box'
+import { createBoxHud } from './boxHud'
 import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
@@ -25,6 +27,8 @@ export type HudCallbacks = {
   onToggleAutoFire(): void
   /** Switch to this loadout slot (weapon bar). */
   onSwitchWeapon(slot: number): void
+  /** Open the Mystery Box (button shown next to it in the intermission). */
+  onOpenBox(): void
 }
 
 export type Hud = {
@@ -65,7 +69,13 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const shieldChip = createChip(vitals, 'hud-chip--shield', '🛡️')
   const healthChip = createChip(vitals, 'hud-chip--health', '❤️')
 
-  const coins = el('div', 'hud-coins', root)
+  // Top right: Mystery Box keys next to the coins.
+  const wallet = el('div', 'hud-wallet', root)
+  const keysPill = el('div', 'hud-keys', wallet)
+  el('span', 'hud-keys-icon', keysPill).textContent = '🔑'
+  const keysValue = el('span', 'hud-keys-value', keysPill)
+  keysPill.setAttribute('aria-label', strings.keys)
+  const coins = el('div', 'hud-coins', wallet)
   coinIcon(coins)
   const coinsValue = el('span', 'hud-coins-value', coins)
 
@@ -111,6 +121,9 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
     callbacks.onSkip(),
   ).dataset.key = HOTKEY_LABELS.skip
 
+  // ---- Mystery Box: open button + roulette strip ----
+  const boxHud = createBoxHud(root, combat, () => callbacks.onOpenBox())
+
   // ---- End of run ----
   const failed = el('div', 'hud-failed', root)
   const failedCard = el('div', 'hud-card', failed)
@@ -130,6 +143,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownTimer = ''
   let shownZombies = -1
   let shownCoins = -1
+  let shownKeys = -1
   let shownAmmo = ''
   let shownReload = -1
   let shownAuto: boolean | null = null
@@ -150,6 +164,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         shownPhase = ''
         failShowAt = 0
         shownCoins = -1
+        shownKeys = -1
         lastHurt = 0
       }
       shownTick = world.tick
@@ -233,7 +248,14 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         setText(coinsValue, String(world.coins))
       }
 
+      if (world.keys !== shownKeys) {
+        if (shownKeys >= 0 && world.keys > shownKeys) bump(keysPill)
+        shownKeys = world.keys
+        setText(keysValue, BOX_INFINITE_KEYS ? '∞' : String(world.keys))
+      }
+
       weaponBar.update(world)
+      boxHud.update(world, now)
 
       // Action arc.
       const w = world.weapon

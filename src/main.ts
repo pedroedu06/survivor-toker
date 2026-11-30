@@ -10,7 +10,8 @@ import {
 import { checkInvariants } from './core/invariants'
 import { advanceClock, createFixedClock, FIXED_DT } from './core/loop'
 import { stepWorld } from './core/step'
-import { createWorld, resetWorld } from './core/world'
+import { createWorld, resetWorld, setBoxDay } from './core/world'
+import { dayIndex } from './data/box'
 import { type Side, startBase } from './data/maps'
 import { botInput } from './dev/bot'
 import { createDebugOverlay, isDebugEnabled } from './dev/debug'
@@ -62,7 +63,9 @@ const characters = await loadCharacterAssets().catch((e: unknown) => {
 })
 loading.remove()
 
-const world = createWorld({ seed: newSeed(), map: MAP })
+/** Today's daily Mystery Box pool (UTC day). Fixed for a run; a replay uses its own day. */
+const today = () => dayIndex(Date.now())
+const world = createWorld({ seed: newSeed(), map: MAP, boxDay: today() })
 // Spawn markers ("portals") stay visible while testing; remove for the final game.
 const renderer = createGameRenderer(canvas, world, {
   showSpawnMarkers: true,
@@ -92,6 +95,7 @@ const input = createInputSource(ui, renderer.screenToGround, {
   fireRate: () => effectiveFireRate(world),
 })
 const recorder = createInputRecorder(world.seed, MAP.id)
+recorder.day = world.boxDay
 const clock = createFixedClock()
 
 // ---- Run state outside the sim (real time, tools) ----
@@ -101,11 +105,13 @@ let speed = 1
 let botOn = false
 let replay: { playback: InputPlayback; expected: string } | null = null
 
-function restartRun(seed = newSeed(), keepAutoFire = true) {
+function restartRun(seed = newSeed(), keepAutoFire = true, day = today()) {
   // Auto-fire choice lasts for the session (settings will store it later): a new run starts
   // with AUTO on, so switch it off again on the first step if the player had it off.
   const manual = keepAutoFire && !world.player.autoFire
+  setBoxDay(world, day)
   resetWorld(world, seed)
+  recorder.day = day
   if (manual) input.requestToggleAutoFire()
   recorder.reset(seed)
   steps = 0
@@ -122,6 +128,7 @@ const hud = createHud(ui, {
   onReload: () => input.requestReload(),
   onToggleAutoFire: () => input.requestToggleAutoFire(),
   onSwitchWeapon: (slot) => input.requestSwitchWeapon(slot),
+  onOpenBox: () => input.requestOpenBox(),
 })
 const shop = createShopPanel(ui, {
   onBuy: (id) => input.requestBuy(id),
@@ -160,6 +167,7 @@ installHotkeys({
   },
   skip: () => input.requestSkip(),
   reload: () => input.requestReload(),
+  openBox: () => input.requestOpenBox(),
   toggleAutoFire: () => input.requestToggleAutoFire(),
   cycleWeapon: (step) => {
     const n = world.loadout.length
@@ -198,7 +206,7 @@ function startReplay(text: string) {
     const log = parseRunText(text)
     const runMap = log.map ?? 'testArena'
     if (runMap !== MAP.id) throw new Error(`a run é do mapa ${runMap}, o jogo está no ${MAP.id}`)
-    restartRun(log.seed, false)
+    restartRun(log.seed, false, log.day ?? 0)
     replay = { playback: createInputPlayback(log), expected: log.checksum }
     modal.close()
   } catch (e) {
@@ -256,7 +264,9 @@ const step = (dt: number) => {
       base: state.base,
     }
     const skip = state.skipIntermission
+    const openBox = state.openBox
     botInput(world, state)
+    if (openBox) state.openBox = true
     if (ui.dev) state.dev = ui.dev
     if (ui.buy) state.buyItem = ui.buy
     if (ui.use) state.useItem = ui.use

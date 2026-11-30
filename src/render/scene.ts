@@ -39,6 +39,7 @@ import {
 import type { MapAssets } from './mapAssets'
 import { createMapView, type MapView } from './mapView'
 import { createMeleeTrail } from './meleeTrail'
+import { createMysteryBoxView } from './mysteryBoxView'
 import { createScenery } from './scenery'
 import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
@@ -242,6 +243,11 @@ export function createGameRenderer(
     playerView = createPlayerView(scene, characters.player, deathSmoke, characters.weapons)
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
   }
+  // Mystery Box crate on `map.box`, driven by the simulated roll (`world.box`).
+  const mysteryBox =
+    assets && world.map.box
+      ? createMysteryBoxView(scene, world, characters?.weapons ?? new Map())
+      : null
 
   // Melee slash crescents (knife / katana / axe).
   const meleeTrail = createMeleeTrail(scene, world)
@@ -367,6 +373,7 @@ export function createGameRenderer(
       deathSmoke?.update(dt)
       structuresView?.update(world, dt, nowMs)
       turretsView?.update(world, alpha, nowMs, placement)
+      mysteryBox?.update(world, dt)
 
       // Zombies (facing the player).
       let n = 0

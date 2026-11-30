@@ -1,4 +1,5 @@
 import { applyBaseCommand, updateDoors } from '../systems/base'
+import { updateBox } from '../systems/box'
 import { updateCollision } from '../systems/collision'
 import { updatePlayerDamage } from '../systems/damage'
 import { applyDevCommands } from '../systems/dev'
@@ -30,6 +31,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   p.prevZ = p.z
 
   updateShop(world, input, dt) // buy/use commands + timed potion effects
+  updateBox(world, input.openBox, dt) // Mystery Box: open with a key, roulette, prize to its slot
   if (input.base) applyBaseCommand(world, input.base) // base upgrades, repairs, turrets
   updateDoors(world) // open for the player when near
   updateMovement(world, input, dt) // + walls/obstacles

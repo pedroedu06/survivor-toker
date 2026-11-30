@@ -231,3 +231,26 @@ Zombie animations (24 fps, actions `Zombie_<anim>`; in game match by suffix):
 | `death` | 0–40 | no | Falls flat on the back (same as the soldier); hold last frame |
 
 Pick `idle_a` / `idle_b` at random per zombie so the horde does not move in sync (also randomize the start time).
+
+
+## Props: ammo crate / Mystery Box [provisional until the user approves]
+
+Files: `art/props/ammo_crate.blend` / `.glb`, previews `art/props/previews/` (`ammo_crate_roulette.gif`). Old WWI-style wooden ammo crate placed in the map; it is the Mystery Box.
+
+Parts: `ammo_crate` (body, origin on the ground), `ammo_crate_lid` (pivot on the back hinges), `ammo_crate_item` (empty: anchor where the weapon appears; **code parents the weapon model here**), `ammo_crate_glow` (light inside), `ammo_crate_beam` (soft light column), `ammo_crate_straw`, `ammo_crate_ropes`. 1.1 × 0.48 × ~0.4 m.
+
+Clips (24 fps, each one animates every part it needs):
+
+| Clip | Frames | What |
+|---|---|---|
+| `crate_open` | 0–14 | lid opens ~105° with a small bounce, inside glow turns on |
+| `crate_close` | 0–14 | lid closes, glow off |
+| `crate_roulette` | 0–110 (4.6 s) | lid opens, light beam, `ammo_crate_item` rises and floats while the weapons cycle |
+| `crate_item_hover` | 0–48 loop | prize floating, waiting to be picked up |
+| `crate_retract` | 0–28 | prize sinks back, light off, lid closes (picked up or timed out) |
+
+**Roulette = code swaps the model, the animation gives the rhythm.** The body node has glTF extras: `roulette_swap_frames` = `[12,14,16,19,22,25,29,33,38,43,49,56,63,72,82,93]` (fast → slow), `roulette_prize_frame` = 93, `roulette_end_frame` = 110, `fps` = 24. On each swap frame show a random weapon from the box pool under `ammo_crate_item`; at `roulette_prize_frame` show the weapon that was actually drawn (decide it when the box is used). Then play `crate_item_hover` until pickup or timeout, then `crate_retract`. Weapons are shown lying sideways (barrel/tip toward +X, flat side to the camera). The `.blend` has a `roulette_preview` collection with the 8 current weapons cycling (only for viewing; not exported).
+
+In game (`src/render/mysteryBoxView.ts`): at `MapDef.box` (start_base: (0, -4.7), against the north wall inside the base, front to the south), driven by the simulated roll (`world.box`, see DESIGN.md "Mystery Box"). The exported rest pose is the **open** crate, so the code starts it closed (end of `crate_retract`). `crate_roulette` follows the roll timer; after the prize goes to the player it floats ~0.6 s (`crate_item_hover`) and `crate_retract` closes it. The light is made in code: a warm point light over the crate that follows the `ammo_crate_glow` scale when open and pulses softly when the box can be opened; beam and glow are drawn additive. Clips are split per track, because `crate_item_hover` animates only the prize position and rotation: the lid, the light and the prize scale stay where `crate_roulette` left them. Prizes are scaled to ~0.6 m (up to 3×) so the pistol and the knife read.
+
+Roulette swaps show weapons from the run's daily pool (DESIGN.md "Mystery Box"); for now that pool uses the existing weapons.

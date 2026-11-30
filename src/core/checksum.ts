@@ -1,3 +1,4 @@
+import { RARITY_ORDER } from '../data/box'
 import { weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
@@ -42,6 +43,13 @@ export function worldChecksum(world: World): string {
   mix(p.swapTimer)
   for (const w of world.loadout) mix(weaponIndex(w.id))
   for (const a of p.slotAmmo) mix(a)
+  for (const r of world.slotRarity) mix(RARITY_ORDER.indexOf(r))
+  mix(world.keys)
+  mix(world.boxDay)
+  mix(world.box.timer)
+  mix(world.box.opened)
+  mix(world.box.prize ? weaponIndex(world.box.prize.weapon) : -1)
+  mix(world.box.prize ? RARITY_ORDER.indexOf(world.box.prize.rarity) : -1)
   for (const s of world.structures) mix(s.hp)
   for (const tier of world.sideTier) mix(tier)
   for (const t of world.turrets) {

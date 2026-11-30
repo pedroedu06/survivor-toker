@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import { RARITY_ORDER, type Rarity } from '../data/box'
 import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
 import { getWeapon } from '../data/weapons'
@@ -15,11 +16,14 @@ import { equipWeapon } from './weapons'
  *   coins:N   add N coins          god:1 / god:0   god mode on/off
  *   round:N   jump to round N      spawn:N         spawn N extra zombies now
  *   killAll   kill every zombie    heal            full HP and shield
+ *   endRound  clear the current round (goes to the intermission)
  *   potions   +1 of each potion (up to the max)
  *   wallhp:<slot>:<pct>  set a base piece's life to pct% (slot id like wall_n1 or "all")
  *   breakall  destroy every wall/door      repairall  rebuild every side at full life
  *   turret:<side>        place a free turret (n/e/s/w)
  *   weapon:<id>          put a weapon in its loadout slot (full magazine) and equip it
+ *   keys:N               add N Mystery Box keys
+ *   box:<id>:<rarity>    give a weapon as if won from the box (rarity default common)
  * Unknown commands are ignored.
  */
 export function applyDevCommands(world: World, commands: string): void {
@@ -53,6 +57,14 @@ export function applyDevCommands(world: World, commands: string): void {
         break
       case 'killAll':
         clearEnemies(world, true)
+        break
+      case 'endRound':
+        // Clears the round now (the intermission starts on this step's round update).
+        if (world.round.phase === 'active' && world.round.number > 0) {
+          clearEnemies(world, true)
+          world.round.spawned = world.round.total
+          world.round.killed = world.round.total
+        }
         break
       case 'heal':
         world.player.hp = world.playerDef.maxHp
@@ -89,6 +101,17 @@ export function applyDevCommands(world: World, commands: string): void {
       case 'weapon': {
         const def = getWeapon(arg)
         if (def) equipWeapon(world, def)
+        break
+      }
+      case 'keys':
+        if (Number.isFinite(n)) world.keys = Math.max(0, world.keys + Math.trunc(n))
+        break
+      case 'box': {
+        const def = getWeapon(arg)
+        const rarity = (RARITY_ORDER as readonly string[]).includes(arg2)
+          ? (arg2 as Rarity)
+          : 'common'
+        if (def) equipWeapon(world, def, rarity)
         break
       }
       case 'potions':

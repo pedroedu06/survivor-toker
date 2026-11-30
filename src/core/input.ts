@@ -37,6 +37,8 @@ export type InputState = {
    * `turret:<side>`, side = n/e/s/w (see systems/base.ts). '' = nothing.
    */
   base: string
+  /** One-step command: open the Mystery Box (intermission, near it, with a key). */
+  openBox: boolean
   /** One-step dev command(s), ';'-separated (see systems/dev.ts). '' = nothing. */
   dev: string
 }
@@ -56,6 +58,7 @@ export function createInputState(): InputState {
     reload: false,
     switchWeapon: -1,
     base: '',
+    openBox: false,
     dev: '',
   }
 }
