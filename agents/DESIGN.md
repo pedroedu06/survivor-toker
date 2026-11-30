@@ -146,6 +146,24 @@ src/
 - [provisional] Sniper-only upgrades (Weapon tab): **pierce** +1 zombie per level (max 3), **armor-piercing round** (1 level: goes through knights). The shop only shows the upgrades that fit the equipped weapon.
 - [decided] Animations: the character holds every weapon in a per-weapon aim pose and reacts to each shot (recoil). The shotgun pumps and the sniper works the bolt after each shot; the reload is synced with the weapon's moving parts. All of them are sped up by code to fit the fire rate / reload time (see `agents/MODELS.md`).
 
+### Melee weapons (knife, katana, axe)
+
+- [decided] A melee weapon is **equipped as the current weapon** (it replaces the gun; dev panel today, loadout later). No model in the hand yet: the player swings with an empty hand (`melee` animation) and a **slash crescent** on the ground shows the cut. The user is still deciding on the models.
+- [decided] A swing hits **every zombie inside the arc** in front of the player (reach + opening per weapon), after a short delay that lines up with the swing's impact frame.
+- [decided] **Knockback:** a zombie that survives the hit is pushed straight away from the player and is stunned while the push is strong (no chasing, no attacking). Armored zombies (knight) get half.
+- [decided] No ammo, no reload: the reload button shows `∞`, no ammo pips over the player.
+- [decided] With AUTO on it only swings when a zombie is in reach (never at the air). Manual: same trigger as guns (hold the mouse / space, or drag the aim stick; a tap aims at the nearest zombie).
+- [provisional] Numbers (`data/weapons.ts`); the `damage` and `fireRate` upgrades apply:
+
+  | | Knife | Katana | Axe |
+  |---|---|---|---|
+  | Swings/s | 2.5 | 1.6 | 0.9 |
+  | Damage per zombie | 2 | 3.5 | 6 |
+  | Reach (from the player's center) | 1.4 m | 1.9 m | 1.7 m |
+  | Arc | 100 deg | 150 deg | 120 deg |
+  | Knockback (start speed) | 3 m/s (~0.4 m) | 5 m/s (~0.7 m) | 9 m/s (~1.1 m) |
+  | Hits after | 0.12 s | 0.18 s | 0.30 s |
+
 ### Player health
 
 - [decided] 100 HP + 100 shield at the start. Damage hits the shield first; what is left over goes to HP.
@@ -328,7 +346,7 @@ const hp = baseHp * enemyGrowth ** round
 ## Testing and debug tools (part of the game from the start)
 
 - [decided] `?debug=1` turns on an overlay: FPS (avg/min), sim and render ms, draw calls, triangles, entities, round, HP/shield/coins.
-- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run, **equip a weapon** (pistol, rifle, SMG, shotgun, sniper). Later: give card X at tier Y.
+- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run, **equip a weapon** (pistol, rifle, SMG, shotgun, sniper, knife, katana, axe). Later: give card X at tier Y.
 - [decided] **Everything that changes the game goes through the input** (`InputState`), dev commands included (`systems/dev.ts`). So the input log is the whole run and replays are exact.
 - [decided] **"Copy run"** (pause menu for everyone, dev panel in debug): copies a short summary + seed + input log (only changes, quantized) + build + checksum + invariant problems + recent JS errors. Pasting it in a chat reproduces the run: `bun run replay run.txt` (headless) or "Paste run" in the dev panel (in the browser).
 - [decided] **Bug hunting:** invariants (`core/invariants.ts`) checked every 30 ticks in debug (red toast + included in the run), JS error capture, and a headless soak test (`bun run soak`: bot + random commands, invariants every step, failing runs saved to `runs/`).

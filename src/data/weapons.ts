@@ -3,10 +3,22 @@
  * Ids match the models in `art/weapons/<id>.glb` and the trooper clips `hold_<id>`, `fire_<id>`,
  * `reload_<id>` (see agents/MODELS.md).
  */
-export type WeaponId = 'pistol' | 'assault_rifle' | 'smg' | 'shotgun' | 'sniper'
+export type WeaponId =
+  | 'pistol'
+  | 'assault_rifle'
+  | 'smg'
+  | 'shotgun'
+  | 'sniper'
+  | 'knife'
+  | 'katana'
+  | 'axe'
+
+/** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
+export type WeaponKind = 'gun' | 'melee'
 
 export type WeaponDef = {
   id: WeaponId
+  kind: WeaponKind
   /** Shots per second. */
   fireRate: number
   /** Rounds in a full magazine. Reserve ammo is infinite: reloading always fills it. */
@@ -36,9 +48,21 @@ export type WeaponDef = {
   blastDamage: number
   /** Distance from the player's center where the projectile spawns (about the muzzle). */
   spawnOffset: number
+  /** Melee: reach from the player's center (m) and total opening of the arc (degrees). */
+  meleeRange: number
+  meleeArcDeg: number
+  /** Melee: push speed (m/s) given to a zombie that survives the hit (half on armor). */
+  knockback: number
+  /** Melee: seconds from the start of the swing to the moment it hits. */
+  hitDelay: number
 }
 
 const base = {
+  kind: 'gun' as WeaponKind,
+  meleeRange: 0,
+  meleeArcDeg: 0,
+  knockback: 0,
+  hitDelay: 0,
   pellets: 1,
   pelletFanDeg: 0,
   spreadDeg: 0,
@@ -123,8 +147,63 @@ export const sniper: WeaponDef = {
   spawnOffset: 0.85,
 }
 
+/** Melee weapons: no magazine, no reload, no projectile. */
+const melee = {
+  ...base,
+  kind: 'melee' as WeaponKind,
+  magSize: 0,
+  reloadTime: 0,
+  projectileSpeed: 0,
+  projectileLifetime: 0,
+}
+
+/** Fast, short reach, light hits. */
+export const knife: WeaponDef = {
+  ...melee,
+  id: 'knife',
+  fireRate: 2.5,
+  damage: 2,
+  meleeRange: 1.4,
+  meleeArcDeg: 100,
+  knockback: 3,
+  hitDelay: 0.12,
+}
+
+/** Wide arc, medium speed: hits several zombies at once. */
+export const katana: WeaponDef = {
+  ...melee,
+  id: 'katana',
+  fireRate: 1.6,
+  damage: 3.5,
+  meleeRange: 1.9,
+  meleeArcDeg: 150,
+  knockback: 5,
+  hitDelay: 0.18,
+}
+
+/** Slow and heavy: big damage, pushes zombies far. */
+export const axe: WeaponDef = {
+  ...melee,
+  id: 'axe',
+  fireRate: 0.9,
+  damage: 6,
+  meleeRange: 1.7,
+  meleeArcDeg: 120,
+  knockback: 9,
+  hitDelay: 0.3,
+}
+
 /** Every weapon, in a fixed order (the index is saved in projectiles and the checksum). */
-export const weaponList: readonly WeaponDef[] = [pistol, assaultRifle, smg, shotgun, sniper]
+export const weaponList: readonly WeaponDef[] = [
+  pistol,
+  assaultRifle,
+  smg,
+  shotgun,
+  sniper,
+  knife,
+  katana,
+  axe,
+]
 
 export const weaponIds: readonly WeaponId[] = weaponList.map((w) => w.id)
 

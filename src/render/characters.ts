@@ -24,7 +24,7 @@ import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
 import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
-import { type WeaponId, weaponIds } from '../data/weapons'
+import { type WeaponId, weaponIds, weaponList } from '../data/weapons'
 import { effectiveFireRate } from '../systems/weaponStats'
 import { createWeaponView, loadWeaponAssets, type WeaponTemplate } from './weapons'
 
@@ -332,6 +332,9 @@ const CYCLE: Partial<Record<WeaponId, { character: string; weapon: string }>> = 
   sniper: { character: 'bolt_sniper', weapon: 'bolt_cycle' },
 }
 
+/** Time (s) in the `melee` clip when the hand is in front of the body: the "impact" frame. */
+const MELEE_IMPACT = 0.19
+
 const boneOf = (t: KeyframeTrack) => t.name.split('.')[0] ?? ''
 
 /**
@@ -414,6 +417,16 @@ export function createPlayerView(
   // No weapon clips (old model): plain idle arms.
   const fallbackUpper = mixer.clipAction(weaponClip(clip('idle'), clip('idle')))
   upperAll.push(fallbackUpper)
+  // Melee weapons (no model in the hand yet): free arms at rest, the `melee` swing per hit.
+  const meleeClip = t.clips.get('melee')
+  if (meleeClip) {
+    const swing = once(weaponClip(meleeClip, clip('idle')))
+    upperAll.push(swing)
+    for (const w of weaponList) {
+      if (w.kind !== 'melee') continue
+      byWeapon.set(w.id, { hold: fallbackUpper, fire: swing, reload: fallbackUpper, cycle: null })
+    }
+  }
   const upperWeight = new Map<AnimationAction, number>(upperAll.map((a) => [a, 0]))
 
   const hitClip = split(clip('hit'), true)
@@ -571,7 +584,13 @@ export function createPlayerView(
         if (p.shots < lastShots) lastShots = p.shots // run restarted
         if (p.shots !== lastShots) {
           lastShots = p.shots
-          if (!reloading) {
+          if (w.kind === 'melee') {
+            // Line the swing's impact frame up with the moment the sim applies the hit.
+            const rate = effectiveFireRate(world)
+            const hitDelay = w.hitDelay * (w.fireRate / rate)
+            startUpper(set.fire, MELEE_IMPACT / Math.max(0.01, hitDelay))
+            pendingCycle = false
+          } else if (!reloading) {
             const cycle = CYCLE[w.id]
             const fireLen = set.fire.getClip().duration
             const cycleLen = set.cycle?.getClip().duration ?? 0

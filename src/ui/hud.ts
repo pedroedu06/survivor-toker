@@ -236,11 +236,14 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       if (ammoKey !== shownAmmo) {
         shownAmmo = ammoKey
         setText(weaponLabel, strings.weapons[w.id] ?? w.id)
-        setText(ammoCount, String(p.ammo))
-        const empty = p.ammo === 0 && !reloading
+        setText(ammoCount, w.kind === 'melee' ? '∞' : String(p.ammo))
+        const empty = w.kind !== 'melee' && p.ammo === 0 && !reloading
         combat.classList.toggle('empty', empty)
         combat.classList.toggle('reloading', reloading)
-        combat.classList.toggle('low', !empty && p.ammo <= Math.ceil(w.magSize * 0.25))
+        combat.classList.toggle(
+          'low',
+          w.kind !== 'melee' && !empty && p.ammo <= Math.ceil(w.magSize * 0.25),
+        )
         reloadButton.disabled = reloading || p.ammo >= w.magSize
       }
       const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0

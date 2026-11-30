@@ -35,11 +35,18 @@ export function checkInvariants(world: World): string[] {
     bad(`player.shield out of range (${p.shield})`)
   }
   if (p.hp <= 0 && world.round.phase !== 'failed') bad('player has 0 HP but the run is not failed')
+  if (world.weapon.kind === 'melee' && p.ammo !== 0) bad(`melee weapon with ammo ${p.ammo}`)
   if (!Number.isInteger(p.ammo) || p.ammo < 0 || p.ammo > world.weapon.magSize) {
     bad(`player.ammo out of range (${p.ammo}/${world.weapon.magSize})`)
   }
   if (!Number.isInteger(p.shots) || p.shots < 0) bad(`player.shots invalid (${p.shots})`)
-  for (const t of ['hurtTimer', 'speedBoostTimer', 'damageBoostTimer', 'reloadTimer'] as const) {
+  for (const t of [
+    'hurtTimer',
+    'speedBoostTimer',
+    'damageBoostTimer',
+    'reloadTimer',
+    'swingTimer',
+  ] as const) {
     finite(p[t], `player.${t}`)
     if (p[t] < 0) bad(`player.${t} is negative (${p[t]})`)
   }
@@ -53,6 +60,8 @@ export function checkInvariants(world: World): string[] {
     finite(e.hp, `enemy[${i}].hp`)
     if (Math.abs(e.x) > half + EPS || Math.abs(e.z) > half + EPS) bad(`enemy[${i}] outside arena`)
     if (e.hp <= 0) bad(`enemy[${i}] is active with hp ${e.hp}`)
+    finite(e.kbX, `enemy[${i}].kbX`)
+    finite(e.kbZ, `enemy[${i}].kbZ`)
     if (!Number.isInteger(e.kind) || e.kind < 0 || e.kind >= enemyKinds.length)
       bad(`enemy[${i}] has unknown kind ${e.kind}`)
   })

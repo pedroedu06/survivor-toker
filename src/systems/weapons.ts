@@ -1,5 +1,6 @@
 import type { World } from '../core/world'
 import { type WeaponDef, weaponIndex } from '../data/weapons'
+import { zombieInReach } from './melee'
 import {
   effectiveDamage,
   effectiveFireRate,
@@ -15,6 +16,8 @@ const DEG = Math.PI / 180
  * trigger is held (`fire`). `toggleAuto` switches auto-fire. Reloading is manual (the
  * `reload` command: R on PC, a button on mobile) and always fills the magazine (infinite reserve).
  * Quiet while the player is hidden (shooting would give them away) and between rounds.
+ * Melee weapons (knife, katana, axe) swing instead: no ammo, no reload; with AUTO they only
+ * swing when a zombie is in reach (the hit itself is in systems/melee.ts).
  */
 export function updateWeapons(
   world: World,
@@ -37,13 +40,14 @@ export function updateWeapons(
   }
 
   if (p.fireCooldown > 0) p.fireCooldown -= dt
+  const isMelee = w.kind === 'melee'
   const canFire =
-    (p.autoFire || fire) &&
     world.round.phase === 'active' &&
     world.round.number > 0 &&
     !p.hidden &&
     p.reloadTimer === 0 &&
-    p.ammo > 0
+    (isMelee || p.ammo > 0) &&
+    (fire || (p.autoFire && (!isMelee || zombieInReach(world, w))))
   if (!canFire) {
     // No stored-up shots: the next one waits for a fresh cooldown at most.
     if (p.fireCooldown < 0) p.fireCooldown = 0
@@ -52,10 +56,19 @@ export function updateWeapons(
   if (p.fireCooldown > 0) return
 
   // Keep the remainder so the fire rate does not drift with the step size.
-  p.fireCooldown += 1 / effectiveFireRate(world)
+  const rate = effectiveFireRate(world)
+  p.fireCooldown += 1 / rate
   if (p.fireCooldown < 0) p.fireCooldown = 0
-  p.ammo--
   p.shots++
+
+  if (isMelee) {
+    // Swing: it hits after `hitDelay` (faster with the fire rate upgrade), in this direction.
+    p.swingTimer = w.hitDelay * (w.fireRate / rate)
+    p.swingX = p.facingX
+    p.swingZ = p.facingZ
+    return
+  }
+  p.ammo--
 
   const baseAngle = Math.atan2(p.facingZ, p.facingX)
   const damage = effectiveDamage(world)
@@ -85,6 +98,7 @@ export function equipWeapon(world: World, def: WeaponDef): void {
   p.ammo = def.magSize
   p.reloadTimer = 0
   p.fireCooldown = 0
+  p.swingTimer = 0
 }
 
 function fireProjectile(

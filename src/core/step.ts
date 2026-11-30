@@ -4,6 +4,7 @@ import { updatePlayerDamage } from '../systems/damage'
 import { applyDevCommands } from '../systems/dev'
 import { updateEnemies } from '../systems/enemies'
 import { updateHide } from '../systems/hide'
+import { updateMelee } from '../systems/melee'
 import { updateMovement } from '../systems/movement'
 import { updateProjectiles } from '../systems/projectiles'
 import { updateRounds } from '../systems/rounds'
@@ -44,6 +45,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   updateCollision(world)
   updateTurrets(world, dt)
   updateWeapons(world, dt, input.reload, input.fire, input.toggleAutoFire)
+  updateMelee(world, dt) // swing hits (after its delay) + knockback
   updateSpawn(world, dt)
   updateRounds(world, input, dt)
 

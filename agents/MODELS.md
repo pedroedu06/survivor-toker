@@ -76,6 +76,14 @@ These are upper body only and synced frame by frame with the weapon clips. `<w>`
 | `bolt_sniper` | 0–16 | no | `sniper_bolt_cycle` |
 | `reload_<w>` | pistol 0–36, rifle 0–44, smg 0–42, shotgun 0–64 (5 shells one by one, then a pump), sniper 0–52 | no | `<w>_reload` |
 
+**Melee (`melee`, 0–20 frames)**
+
+Knife, katana and axe use it; there is no melee weapon model yet, so the hand is empty.
+
+- The impact frame, when the hand is furthest in front of the body, is at **~0.19 s** (frames 4–5).
+- The game scales the clip so this frame lands on the weapon's `hitDelay`, when the sim applies the hit.
+- The slash crescent is drawn in code (`render/meleeTrail.ts`).
+
 **Face bones**
 
 The face is swapped by scaling bones to 0 or 1: `head_eyes_open`, `head_eyes_blink`, `head_mouth_alive`, `head_face_dead`. The zombies have `head_face_alive` and `head_face_dead`. `death` swaps to the dead face at frame 2.

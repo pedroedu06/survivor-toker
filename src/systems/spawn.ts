@@ -49,6 +49,7 @@ export function spawnEnemy(world: World): boolean {
   if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
   e.hp = (world.round.enemyHp || world.enemyDef.hp) * (enemyKinds[e.kind]?.hpMul ?? 1)
   e.attacking = false
+  e.kbX = e.kbZ = 0
   world.activeEnemies++
   return true
 }

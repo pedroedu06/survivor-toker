@@ -25,7 +25,8 @@ export type WeaponTemplate = {
   clips: Map<string, AnimationClip>
 }
 
-const URLS: Record<WeaponId, string> = {
+/** Weapons with a model in the hand (melee weapons have none yet). */
+const URLS: Partial<Record<WeaponId, string>> = {
   pistol: pistolUrl,
   assault_rifle: rifleUrl,
   smg: smgUrl,
@@ -37,7 +38,7 @@ const URLS: Record<WeaponId, string> = {
 export async function loadWeaponAssets(): Promise<Map<WeaponId, WeaponTemplate>> {
   const loader = new GLTFLoader()
   const ids = Object.keys(URLS) as WeaponId[]
-  const gltfs = await Promise.all(ids.map((id) => loader.loadAsync(URLS[id])))
+  const gltfs = await Promise.all(ids.map((id) => loader.loadAsync(URLS[id] ?? '')))
   const out = new Map<WeaponId, WeaponTemplate>()
   ids.forEach((id, i) => {
     const gltf = gltfs[i]

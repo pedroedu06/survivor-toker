@@ -16,6 +16,8 @@ import { createSpatialHash, type SpatialHash } from './spatialHash'
 const HASH_CELL_SIZE = 2
 /** Explosions remembered for the render effect. */
 const BLAST_RING = 16
+/** Melee slashes remembered for the render effect. */
+const SLASH_RING = 8
 
 export type Player = {
   x: number
@@ -36,6 +38,10 @@ export type Player = {
   reloadTimer: number
   /** Shots fired so far (monotonic; render plays the fire/recoil animation when it changes). */
   shots: number
+  /** Melee: seconds until the swing in progress hits (0 = none pending) and its direction. */
+  swingTimer: number
+  swingX: number
+  swingZ: number
   hp: number
   /** Absorbs damage before HP. Never regenerates. */
   shield: number
@@ -85,6 +91,19 @@ export type Projectile = {
   hit3: number
 }
 
+/** A melee swing that hit its moment (render only: the slash effect). Not gameplay state. */
+export type Slash = {
+  x: number
+  z: number
+  /** Swing direction (unit vector). */
+  dirX: number
+  dirZ: number
+  range: number
+  arcDeg: number
+  /** Tick of the hit (-1 = empty). */
+  tick: number
+}
+
 /** Where a shot exploded (render only: the effect). Not gameplay state. */
 export type Blast = {
   x: number
@@ -107,6 +126,9 @@ export type Enemy = {
   kind: number
   /** Hitting the player or a wall this step (render: attack animation). Not gameplay state. */
   attacking: boolean
+  /** Knockback velocity (m/s) from a melee hit; decays fast. While strong, the zombie is stunned. */
+  kbX: number
+  kbZ: number
   /** While the player is hidden: wander target, seconds until a new decision, standing still. */
   wanderX: number
   wanderZ: number
@@ -195,6 +217,9 @@ export type World = {
   /** Recent explosions (fixed ring, render only) and the next slot to write. */
   blasts: Blast[]
   blastCursor: number
+  /** Recent melee slashes (fixed ring, render only) and the next slot to write. */
+  slashes: Slash[]
+  slashCursor: number
   /** Debug only (god mode): the player takes no damage. */
   debugGod: boolean
   economyDef: EconomyDef
@@ -265,6 +290,9 @@ function initialPlayer(def: PlayerDef, map: MapDef, weapon: WeaponDef): Player {
     ammo: weapon.magSize,
     reloadTimer: 0,
     shots: 0,
+    swingTimer: 0,
+    swingX: 0,
+    swingZ: -1,
     hp: def.maxHp,
     shield: def.maxShield,
     hurtTimer: 0,
@@ -321,6 +349,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   for (const p of world.projectiles) clearProjectile(p)
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
+  for (const s of world.slashes) s.tick = -1
+  world.slashCursor = 0
   for (const e of world.enemies) {
     e.active = false
     e.spawnId = 0
@@ -329,6 +359,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.idle = false
     e.kind = 0
     e.attacking = false
+    e.kbX = e.kbZ = 0
   }
   world.activeProjectiles = 0
   world.activeEnemies = 0
@@ -368,6 +399,8 @@ export function createWorld(options: WorldOptions = {}): World {
       hp: 0,
       kind: 0,
       attacking: false,
+      kbX: 0,
+      kbZ: 0,
       wanderX: 0,
       wanderZ: 0,
       wanderTimer: 0,
@@ -402,6 +435,16 @@ export function createWorld(options: WorldOptions = {}): World {
     blastBuffer: new Int32Array(arena.maxEnemies),
     blasts: Array.from({ length: BLAST_RING }, () => ({ x: 0, z: 0, radius: 0, tick: -1 })),
     blastCursor: 0,
+    slashes: Array.from({ length: SLASH_RING }, () => ({
+      x: 0,
+      z: 0,
+      dirX: 0,
+      dirZ: 0,
+      range: 0,
+      arcDeg: 0,
+      tick: -1,
+    })),
+    slashCursor: 0,
     debugGod: false,
     economyDef: options.economyDef ?? defaultEconomy,
     coins: 0,

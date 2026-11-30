@@ -14,6 +14,10 @@ const ATTACK_REACH = 0.15
 const IDLE_CHANCE = 0.4
 /** Wander targets are picked up to this far from the zombie. */
 const WANDER_RADIUS = 4
+/** Melee knockback: decay rate (1/s), speed under which it stops, speed above which it stuns. */
+const KB_DECAY = 8
+const KB_STOP = 0.05
+const KB_STUN = 0.5
 
 /**
  * Zombies chase the player along the flow field (around the base, or to a wall to break it
@@ -34,6 +38,17 @@ export function updateEnemies(world: World, dt: number): void {
     e.prevX = e.x
     e.prevZ = e.z
     e.attacking = false
+    // Knocked back by a melee hit: slides away and, while the push is strong, does nothing else.
+    if (e.kbX !== 0 || e.kbZ !== 0) {
+      const kb = Math.hypot(e.kbX, e.kbZ)
+      e.x += e.kbX * dt
+      e.z += e.kbZ * dt
+      const decay = Math.exp(-KB_DECAY * dt)
+      e.kbX *= decay
+      e.kbZ *= decay
+      if (kb * decay < KB_STOP) e.kbX = e.kbZ = 0
+      if (kb > KB_STUN) continue
+    }
     const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1)
     if (hidden) {
       wander(world, e, kindStep * def.wanderSpeed, dt)

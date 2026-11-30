@@ -90,7 +90,8 @@ export function createPlayerTag(parent: HTMLElement, project: WorldToScreen): Pl
         setPips(w.magSize)
       }
       const reloading = p.reloadTimer > 0
-      const mode = reloading ? 'reload' : w.magSize > MAX_PIPS ? 'bar' : 'pips'
+      const mode =
+        w.kind === 'melee' ? 'none' : reloading ? 'reload' : w.magSize > MAX_PIPS ? 'bar' : 'pips'
       if (mode !== shownMode) {
         shownMode = mode
         ammo.dataset.mode = mode

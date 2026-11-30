@@ -38,6 +38,7 @@ import {
 } from './characters'
 import type { MapAssets } from './mapAssets'
 import { createMapView, type MapView } from './mapView'
+import { createMeleeTrail } from './meleeTrail'
 import { createScenery } from './scenery'
 import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
@@ -242,6 +243,9 @@ export function createGameRenderer(
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
   }
 
+  // Melee slash crescents (knife / katana / axe).
+  const meleeTrail = createMeleeTrail(scene, world)
+
   // Arc arrows toward the active spawn points (+ ground markers in debug).
   const spawnIndicators = createSpawnIndicators(scene, world, options.showSpawnMarkers ?? false)
 
@@ -359,6 +363,7 @@ export function createGameRenderer(
         ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
         : true
       zombiesView?.update(world, alpha, dt, focus.x, focus.z)
+      meleeTrail.update(world, dt)
       deathSmoke?.update(dt)
       structuresView?.update(world, dt, nowMs)
       turretsView?.update(world, alpha, nowMs, placement)
