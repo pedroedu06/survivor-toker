@@ -1,5 +1,5 @@
 import type { World } from '../core/world'
-import { type WeaponDef, weaponIndex } from '../data/weapons'
+import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
   effectiveDamage,
@@ -18,6 +18,7 @@ const DEG = Math.PI / 180
  * Quiet while the player is hidden (shooting would give them away) and between rounds.
  * Melee weapons (knife, katana, axe) swing instead: no ammo, no reload; with AUTO they only
  * swing when a zombie is in reach (the hit itself is in systems/melee.ts).
+ * `switchTo` (loadout slot, -1 = none) switches weapons: see `switchSlot`.
  */
 export function updateWeapons(
   world: World,
@@ -25,11 +26,17 @@ export function updateWeapons(
   reload = false,
   fire = false,
   toggleAuto = false,
+  switchTo = -1,
 ): void {
   const p = world.player
+  if (switchTo >= 0) switchSlot(world, switchTo)
   const w = world.weapon
 
   if (toggleAuto) p.autoFire = !p.autoFire
+  if (p.swapTimer > 0) {
+    p.swapTimer -= dt
+    if (p.swapTimer < 0) p.swapTimer = 0
+  }
   if (reload) startReload(world)
   if (p.reloadTimer > 0) {
     p.reloadTimer -= dt
@@ -46,6 +53,7 @@ export function updateWeapons(
     world.round.number > 0 &&
     !p.hidden &&
     p.reloadTimer === 0 &&
+    p.swapTimer === 0 &&
     (isMelee || p.ammo > 0) &&
     (fire || (p.autoFire && (!isMelee || zombieInReach(world, w))))
   if (!canFire) {
@@ -86,19 +94,47 @@ export function updateWeapons(
 /** Starts a reload if the magazine is not full and none is in progress. */
 export function startReload(world: World): boolean {
   const p = world.player
-  if (p.reloadTimer > 0 || p.ammo >= world.weapon.magSize) return false
+  if (p.reloadTimer > 0 || p.swapTimer > 0 || p.ammo >= world.weapon.magSize) return false
   p.reloadTimer = world.weapon.reloadTime
   return true
 }
 
-/** Equips a weapon with a full magazine (dev panel today; Mystery Box / lobby later). */
+/**
+ * Switches to another loadout slot (weapon bar, keys 1-3). The holstered weapon keeps its
+ * magazine; a reload or swing in progress is cancelled; no firing for `SWAP_TIME`.
+ */
+export function switchSlot(world: World, slot: number): boolean {
+  const p = world.player
+  const def = world.loadout[slot]
+  if (!def || slot === p.slot) return false
+  p.slotAmmo[p.slot] = p.ammo
+  p.slot = slot
+  world.weapon = def
+  p.ammo = p.slotAmmo[slot] ?? def.magSize
+  p.reloadTimer = 0
+  p.swingTimer = 0
+  p.fireCooldown = 0
+  p.swapTimer = SWAP_TIME
+  return true
+}
+
+/**
+ * Puts a weapon in its loadout slot with a full magazine and equips it at once
+ * (dev panel today; Mystery Box / lobby later).
+ */
 export function equipWeapon(world: World, def: WeaponDef): void {
   const p = world.player
+  const slot = slotOf(def)
+  p.slotAmmo[p.slot] = p.ammo
+  world.loadout[slot] = def
+  p.slotAmmo[slot] = def.magSize
+  p.slot = slot
   world.weapon = def
   p.ammo = def.magSize
   p.reloadTimer = 0
   p.fireCooldown = 0
   p.swingTimer = 0
+  p.swapTimer = 0
 }
 
 function fireProjectile(

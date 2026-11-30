@@ -217,3 +217,24 @@ export function weaponIndex(id: string): number {
 
 /** Weapon the player starts a run with (others: dev panel today, lobby / box later). */
 export const startingWeapon = pistol
+
+/** Loadout slots: 0 = primary, 1 = secondary (pistol), 2 = melee. */
+export const SLOT_PRIMARY = 0
+export const SLOT_SECONDARY = 1
+export const SLOT_MELEE = 2
+export const SLOT_COUNT = 3
+
+/** Loadout slot a weapon goes in. */
+export function slotOf(def: WeaponDef): number {
+  if (def.kind === 'melee') return SLOT_MELEE
+  return def.id === 'pistol' ? SLOT_SECONDARY : SLOT_PRIMARY
+}
+
+/**
+ * [provisional] Loadout of a run until the lobby picks one: [primary, secondary, melee].
+ * The run starts on the slot of `startingWeapon` (the pistol).
+ */
+export const defaultLoadout: readonly WeaponDef[] = [assaultRifle, pistol, knife]
+
+/** [provisional] Seconds to switch weapons (no firing meanwhile). */
+export const SWAP_TIME = 0.35

@@ -7,7 +7,7 @@ import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
-import { startingWeapon, type WeaponDef } from '../data/weapons'
+import { defaultLoadout, SLOT_COUNT, slotOf, startingWeapon, type WeaponDef } from '../data/weapons'
 import { createNavGrid, type NavGrid } from './navGrid'
 import { createRng, type Rng } from './rng'
 import { createSpatialHash, type SpatialHash } from './spatialHash'
@@ -32,8 +32,14 @@ export type Player = {
   fireCooldown: number
   /** The gun fires by itself (AUTO). Off = only while the trigger (`input.fire`) is held. */
   autoFire: boolean
-  /** Rounds left in the magazine (reserve is infinite). */
+  /** Rounds left in the magazine of the equipped weapon (reserve is infinite). */
   ammo: number
+  /** Equipped loadout slot (0 primary, 1 secondary, 2 melee; see `World.loadout`). */
+  slot: number
+  /** Magazine of each slot while holstered (the equipped one lives in `ammo`). */
+  slotAmmo: number[]
+  /** Seconds left of a weapon switch (no firing meanwhile; 0 = none). */
+  swapTimer: number
   /** Seconds left of the reload in progress (0 = not reloading). */
   reloadTimer: number
   /** Shots fired so far (monotonic; render plays the fire/recoil animation when it changes). */
@@ -189,9 +195,12 @@ export type World = {
   arena: ArenaDef
   map: MapDef
   playerDef: PlayerDef
-  /** Equipped weapon (dev command `weapon:<id>` swaps it). */
+  /** Equipped weapon (= `loadout[player.slot]`). */
   weapon: WeaponDef
-  /** Weapon a run starts with (restored by `resetWorld`). */
+  /** Weapons carried, one per slot: [primary, secondary, melee] (dev `weapon:<id>` swaps one). */
+  loadout: WeaponDef[]
+  /** Loadout and starting weapon of a run (restored by `resetWorld`). */
+  initialLoadout: readonly WeaponDef[]
   initialWeapon: WeaponDef
   enemyDef: EnemyDef
   spawnDef: SpawnDef
@@ -248,7 +257,10 @@ export type WorldOptions = {
   /** Map (spawn points, size). The arena size comes from it unless `arena` is given. */
   map?: MapDef
   playerDef?: PlayerDef
+  /** Weapon the run starts with (goes in its loadout slot). Default: `startingWeapon`. */
   weapon?: WeaponDef
+  /** [primary, secondary, melee]. Default: `defaultLoadout`. */
+  loadout?: readonly WeaponDef[]
   enemyDef?: EnemyDef
   spawnDef?: SpawnDef
   roundsDef?: RoundsDef
@@ -275,7 +287,19 @@ function initialRound(): RoundState {
   }
 }
 
-function initialPlayer(def: PlayerDef, map: MapDef, weapon: WeaponDef): Player {
+/** Loadout with `weapon` put in its slot. */
+function makeLoadout(loadout: readonly WeaponDef[], weapon: WeaponDef): WeaponDef[] {
+  const out = loadout.slice(0, SLOT_COUNT)
+  out[slotOf(weapon)] = weapon
+  return out
+}
+
+function initialPlayer(
+  def: PlayerDef,
+  map: MapDef,
+  weapon: WeaponDef,
+  loadout: readonly WeaponDef[],
+): Player {
   const x = map.playerStart?.x ?? 0
   const z = map.playerStart?.z ?? 0
   return {
@@ -288,6 +312,9 @@ function initialPlayer(def: PlayerDef, map: MapDef, weapon: WeaponDef): Player {
     fireCooldown: 0,
     autoFire: true,
     ammo: weapon.magSize,
+    slot: slotOf(weapon),
+    slotAmmo: loadout.map((w) => w.magSize),
+    swapTimer: 0,
     reloadTimer: 0,
     shots: 0,
     swingTimer: 0,
@@ -345,7 +372,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.tick = 0
   world.round = initialRound()
   world.weapon = world.initialWeapon
-  world.player = initialPlayer(world.playerDef, world.map, world.weapon)
+  world.loadout = world.initialLoadout.slice()
+  world.player = initialPlayer(world.playerDef, world.map, world.weapon, world.loadout)
   for (const p of world.projectiles) clearProjectile(p)
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
@@ -387,6 +415,7 @@ export function createWorld(options: WorldOptions = {}): World {
     projectiles.push(p)
   }
   const weapon = options.weapon ?? startingWeapon
+  const loadout = makeLoadout(options.loadout ?? defaultLoadout, weapon)
   const enemies: Enemy[] = []
   for (let i = 0; i < arena.maxEnemies; i++) {
     enemies.push({
@@ -417,12 +446,14 @@ export function createWorld(options: WorldOptions = {}): World {
     map,
     playerDef: options.playerDef ?? defaultPlayer,
     weapon,
+    loadout,
+    initialLoadout: loadout.slice(),
     initialWeapon: weapon,
     enemyDef,
     spawnDef: options.spawnDef ?? defaultSpawn,
     roundsDef: options.roundsDef ?? defaultRounds,
     round: initialRound(),
-    player: initialPlayer(options.playerDef ?? defaultPlayer, map, weapon),
+    player: initialPlayer(options.playerDef ?? defaultPlayer, map, weapon, loadout),
     projectiles,
     enemies,
     activeProjectiles: 0,

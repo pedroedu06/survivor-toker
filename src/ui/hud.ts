@@ -4,6 +4,7 @@ import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
 import { strings } from './strings'
+import { createWeaponBar } from './weaponBar'
 
 /** Inventory items with a quick-use button during a round (keys 1, 2, 3 on PC). */
 export const POTIONS = ['healthPotion', 'speedPotion', 'damagePotion'] as const
@@ -22,6 +23,8 @@ export type HudCallbacks = {
   onUseItem(id: string): void
   onReload(): void
   onToggleAutoFire(): void
+  /** Switch to this loadout slot (weapon bar). */
+  onSwitchWeapon(slot: number): void
 }
 
 export type Hud = {
@@ -44,7 +47,8 @@ export function formatTime(seconds: number): string {
  * - bottom right: the action arc around the fixed aim stick (reload with the ammo count,
  *   AUTO, potions), all within reach of the right thumb;
  * - screen edges: red flash on damage, red pulse on low health;
- * - intermission card (bottom center) and the end-of-run card.
+ * - bottom center: the weapon bar (ui/weaponBar.ts);
+ * - intermission card (above the weapon bar) and the end-of-run card.
  * Health/shield/ammo also follow the player (ui/playerTag.ts).
  */
 export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
@@ -69,7 +73,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
   // ---- Action arc around the fixed aim stick (bottom right) ----
   const combat = el('div', 'hud-combat', root)
-  const weaponLabel = el('div', 'hud-weapon', combat)
   const autoButton = pressButton('hud-auto', combat, 'AUTO', () => callbacks.onToggleAutoFire())
   autoButton.dataset.key = HOTKEY_LABELS.autoFire
   autoButton.setAttribute('aria-label', strings.autoFire)
@@ -89,7 +92,10 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
     return { id, button: b, count, shown: -1 }
   })
 
-  // ---- Intermission (bottom center) ----
+  // ---- Weapon bar (bottom center) ----
+  const weaponBar = createWeaponBar(root, (slot) => callbacks.onSwitchWeapon(slot))
+
+  // ---- Intermission (bottom center, above the weapon bar) ----
   const intermission = el('div', 'hud-intermission', root)
   const clearedLabel = el('div', 'hud-cleared', intermission)
   const rewardRow = el('div', 'hud-reward', intermission)
@@ -227,6 +233,8 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         setText(coinsValue, String(world.coins))
       }
 
+      weaponBar.update(world)
+
       // Action arc.
       const w = world.weapon
       const reloading = p.reloadTimer > 0
@@ -235,7 +243,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       const ammoKey = `${w.id}|${p.ammo}|${w.magSize}|${reloading}`
       if (ammoKey !== shownAmmo) {
         shownAmmo = ammoKey
-        setText(weaponLabel, strings.weapons[w.id] ?? w.id)
         setText(ammoCount, w.kind === 'melee' ? '∞' : String(p.ammo))
         const empty = w.kind !== 'melee' && p.ammo === 0 && !reloading
         combat.classList.toggle('empty', empty)

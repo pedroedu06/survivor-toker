@@ -1,7 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 import { FIXED_DT } from '../core/loop'
 import { createWorld, resetWorld, type World, type WorldOptions } from '../core/world'
-import { assaultRifle, pistol, shotgun, sniper } from '../data/weapons'
+import {
+  assaultRifle,
+  defaultLoadout,
+  katana,
+  knife,
+  pistol,
+  SLOT_MELEE,
+  SLOT_PRIMARY,
+  SLOT_SECONDARY,
+  SWAP_TIME,
+  shotgun,
+  sniper,
+} from '../data/weapons'
 import { applyDevCommands } from './dev'
 import { updateWeapons } from './weapons'
 
@@ -141,5 +153,71 @@ describe('updateWeapons', () => {
     expect(world.player.reloadTimer).toBe(0)
     applyDevCommands(world, 'weapon:banana')
     expect(world.weapon.id).toBe('sniper')
+  })
+})
+
+describe('loadout and weapon switch', () => {
+  const step = (world: World, n: number, switchTo = -1, fire = false) => {
+    for (let i = 0; i < n; i++)
+      updateWeapons(world, FIXED_DT, false, fire, false, i === 0 ? switchTo : -1)
+  }
+
+  test('a run carries [primary, secondary, melee] and starts on the pistol slot', () => {
+    const world = createWorld()
+    expect(world.loadout.map((w) => w.id)).toEqual(defaultLoadout.map((w) => w.id))
+    expect(world.player.slot).toBe(SLOT_SECONDARY)
+    expect(world.loadout[world.player.slot]).toBe(pistol)
+  })
+
+  test('switching keeps each magazine and blocks firing for SWAP_TIME', () => {
+    const world = armed({ weapon: pistol })
+    step(world, 30) // auto-fire empties part of the pistol magazine
+    const pistolAmmo = world.player.ammo
+    expect(pistolAmmo).toBeLessThan(pistol.magSize)
+
+    step(world, 1, SLOT_PRIMARY)
+    expect(world.weapon).toBe(assaultRifle)
+    expect(world.player.ammo).toBe(assaultRifle.magSize)
+    const shots = world.player.shots
+    step(world, Math.floor(SWAP_TIME / FIXED_DT) - 2)
+    expect(world.player.shots).toBe(shots) // still switching
+    step(world, 30)
+    expect(world.player.shots).toBeGreaterThan(shots)
+
+    step(world, 1, SLOT_SECONDARY)
+    expect(world.weapon).toBe(pistol)
+    expect(world.player.ammo).toBe(pistolAmmo) // came back as it was left
+  })
+
+  test('switching cancels a reload; the same slot or an empty one does nothing', () => {
+    const world = armed({ weapon: pistol })
+    step(world, 30)
+    updateWeapons(world, FIXED_DT, true)
+    expect(world.player.reloadTimer).toBeGreaterThan(0)
+    step(world, 1, SLOT_MELEE)
+    expect(world.weapon).toBe(knife)
+    expect(world.player.reloadTimer).toBe(0)
+    expect(world.player.ammo).toBe(0)
+    step(world, 1, SLOT_MELEE)
+    expect(world.player.swapTimer).toBeLessThan(SWAP_TIME)
+    step(world, 1, 7)
+    expect(world.weapon).toBe(knife)
+  })
+
+  test('dev weapon:<id> replaces the weapon of its slot', () => {
+    const world = armed()
+    applyDevCommands(world, 'weapon:katana')
+    expect(world.loadout[SLOT_MELEE]).toBe(katana)
+    expect(world.weapon).toBe(katana)
+    applyDevCommands(world, 'weapon:shotgun')
+    expect(world.loadout.map((w) => w.id)).toEqual(['shotgun', 'pistol', 'katana'])
+  })
+
+  test('resetWorld restores the loadout of the run', () => {
+    const world = armed()
+    applyDevCommands(world, 'weapon:axe')
+    resetWorld(world, 3)
+    expect(world.loadout.map((w) => w.id)).toEqual(['assault_rifle', 'pistol', 'knife'])
+    expect(world.weapon).toBe(assaultRifle)
   })
 })

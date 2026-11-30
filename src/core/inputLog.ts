@@ -8,9 +8,9 @@ import type { InputState } from './input'
  *  - `n`: flat numbers, 6 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000,
  *    fire(0/1)] (v1-v3: 5 per change, no fire)
  *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1),
- *    toggleAutoFire(0/1)]
+ *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none)]
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
- * v1/v2 runs (before ammo) have no `reload` command.
+ * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon`.
  */
 export type RunLog = {
   v: 1 | 2 | 3 | 4
@@ -24,7 +24,7 @@ export type RunLog = {
   /** worldChecksum at `ticks`, to verify a replay. */
   checksum: string
   n: number[]
-  c: Array<[number, number, string, string, string, string, string?, number?, number?]>
+  c: Array<[number, number, string, string, string, string, string?, number?, number?, number?]>
 }
 
 const MOVE_STEP = 0.05
@@ -90,7 +90,8 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.base ||
         input.dev ||
         input.reload ||
-        input.toggleAutoFire
+        input.toggleAutoFire ||
+        input.switchWeapon >= 0
       ) {
         c.push([
           tick,
@@ -102,6 +103,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.base,
           input.reload ? 1 : 0,
           input.toggleAutoFire ? 1 : 0,
+          input.switchWeapon + 1,
         ])
       }
     },
@@ -157,6 +159,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.base = ''
       out.reload = false
       out.toggleAutoFire = false
+      out.switchWeapon = -1
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -168,6 +171,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.base = cmd[6] ?? ''
         out.reload = cmd[7] === 1
         out.toggleAutoFire = cmd[8] === 1
+        out.switchWeapon = (cmd[9] ?? 0) - 1
       }
     },
   }

@@ -425,16 +425,6 @@ button {
   display: none;
 }
 
-.hud-weapon {
-  --x: -10;
-  --y: -136;
-  font-size: calc(11 * var(--u));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0.9;
-}
-
 .hud-auto {
   --x: -10;
   --y: -104;
@@ -752,24 +742,158 @@ button {
   gap: calc(10 * var(--u));
 }
 
-/* ---------- Intermission (bottom center, clear of both thumbs) ---------- */
+/* ---------- Weapon bar (bottom center, shooter style) ---------- */
+/* Slanted dark slots: the equipped one is wide and lit; touch one to switch. */
+.wbar {
+  --swap: 1;
+  --wbar-h: calc(54 * var(--u));
+  position: absolute;
+  /* Shifted left of center so it clears the action arc on small phones. */
+  left: calc(50% - 56 * var(--u));
+  bottom: calc(var(--sb) + var(--edge));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(6 * var(--u));
+  z-index: 3;
+}
+
+.hud[data-phase="failed"] .wbar,
+.hud[data-phase="dying"] .wbar,
+.placing-turret .hud .wbar {
+  display: none;
+}
+
+.wbar-slot {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  width: calc(78 * var(--u));
+  height: calc(46 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  border: 0;
+  border-bottom: calc(2 * var(--u)) solid rgb(255 255 255 / 25%);
+  background: linear-gradient(to top, rgb(0 0 0 / 60%), rgb(0 0 0 / 35%));
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+  color: rgb(255 255 255 / 70%);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    width 120ms ease-out,
+    height 120ms ease-out;
+}
+
+.wbar-slot[hidden] {
+  display: none;
+}
+
+.wbar-icon {
+  display: block;
+  width: 100%;
+  height: calc(20 * var(--u));
+  object-fit: contain;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.wbar-ammo {
+  font:
+    800 calc(11 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wbar-reserve {
+  opacity: 0.6;
+  font-weight: 600;
+}
+
+/* Name on top of the equipped slot only (outside the clipped shape would be cut: kept inside). */
+.wbar-name {
+  display: none;
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wbar-swap {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: calc(3 * var(--u));
+  width: calc(var(--swap) * 100%);
+  background: var(--gold);
+  opacity: 0;
+}
+
+.wbar-slot.active {
+  width: calc(132 * var(--u));
+  height: var(--wbar-h);
+  border-bottom-color: var(--gold);
+  background: linear-gradient(to top, rgb(255 210 79 / 28%), rgb(0 0 0 / 45%) 70%);
+  color: #fff;
+}
+
+.wbar-slot.active .wbar-icon {
+  height: calc(22 * var(--u));
+  opacity: 1;
+  filter: drop-shadow(0 0 calc(4 * var(--u)) rgb(255 255 255 / 35%));
+}
+
+.wbar-slot.active .wbar-name {
+  display: block;
+}
+
+.wbar-slot.active .wbar-ammo {
+  font-size: calc(13 * var(--u));
+}
+
+.wbar.swapping .wbar-slot.active .wbar-swap {
+  opacity: 1;
+}
+
+.wbar.swapping .wbar-slot.active .wbar-icon {
+  opacity: calc(0.3 + 0.7 * var(--swap));
+}
+
+.wbar-slot.low .wbar-ammo b {
+  color: #ffe066;
+}
+
+.wbar-slot.empty .wbar-ammo b {
+  color: var(--red);
+}
+
+.wbar-slot.empty.active {
+  border-bottom-color: var(--red);
+}
+
+/* ---------- Intermission (bottom center, above the weapon bar) ---------- */
 .hud-intermission {
   display: none;
   position: absolute;
   /* Shifted left of center so it clears the action arc on small phones. */
   left: calc(50% - 64 * var(--u));
-  bottom: calc(var(--sb) + var(--edge));
+  bottom: calc(var(--sb) + var(--edge) + 62 * var(--u));
   transform: translateX(-50%);
-  grid-template-columns: auto auto;
+  /* One compact strip: text | countdown | buttons (keeps the player and the field visible). */
+  grid-template-columns: auto auto auto;
   grid-template-areas:
-    "cleared countdown"
-    "reward next"
-    "buttons buttons";
+    "cleared countdown buttons"
+    "reward next buttons";
   align-items: center;
-  column-gap: calc(18 * var(--u));
-  row-gap: calc(4 * var(--u));
-  padding: calc(10 * var(--u)) calc(16 * var(--u));
-  border-radius: calc(16 * var(--u));
+  column-gap: calc(12 * var(--u));
+  row-gap: calc(2 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(12 * var(--u));
   background: rgb(10 12 20 / 70%);
   white-space: nowrap;
 }
@@ -786,7 +910,7 @@ button {
 
 .hud-cleared {
   grid-area: cleared;
-  font-size: calc(16 * var(--u));
+  font-size: calc(12 * var(--u));
   font-weight: 900;
   color: #9f9;
 }
@@ -795,8 +919,8 @@ button {
   grid-area: reward;
   display: flex;
   align-items: center;
-  gap: calc(6 * var(--u));
-  font-size: calc(15 * var(--u));
+  gap: calc(4 * var(--u));
+  font-size: calc(13 * var(--u));
   font-weight: 900;
   color: #ffe066;
 }
@@ -805,7 +929,7 @@ button {
   grid-area: countdown;
   justify-self: end;
   font:
-    900 calc(28 * var(--u)) / 1 ui-monospace,
+    900 calc(20 * var(--u)) / 1 ui-monospace,
     monospace;
   color: #ffe066;
 }
@@ -813,17 +937,21 @@ button {
 .hud-next {
   grid-area: next;
   justify-self: end;
-  font-size: calc(11 * var(--u));
-  opacity: 0.8;
+  font-size: calc(9 * var(--u));
+  opacity: 0.7;
 }
 
 .hud-intermission .hud-row {
   grid-area: buttons;
-  margin-top: calc(6 * var(--u));
+  gap: calc(6 * var(--u));
 }
 
 .hud-intermission .hud-button {
-  flex: 1;
+  min-width: calc(72 * var(--u));
+  min-height: 44px;
+  padding: 0 calc(12 * var(--u));
+  border-radius: calc(10 * var(--u));
+  font-size: calc(13 * var(--u));
 }
 
 /* ---------- End of run ---------- */
@@ -1630,6 +1758,21 @@ button {
     background: rgb(0 0 0 / 25%);
     font-size: 11px;
     vertical-align: 1px;
+  }
+
+  .wbar[data-key]::before {
+    content: attr(data-key);
+    position: absolute;
+    left: -22px;
+    bottom: 4px;
+    min-width: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 85%);
+    color: var(--ink);
+    font:
+      800 11px / 1 system-ui,
+      sans-serif;
   }
 
   .hud-auto[data-key]::before,

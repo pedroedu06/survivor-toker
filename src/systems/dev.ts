@@ -19,7 +19,7 @@ import { equipWeapon } from './weapons'
  *   wallhp:<slot>:<pct>  set a base piece's life to pct% (slot id like wall_n1 or "all")
  *   breakall  destroy every wall/door      repairall  rebuild every side at full life
  *   turret:<side>        place a free turret (n/e/s/w)
- *   weapon:<id>          equip a weapon with a full magazine (assault_rifle, smg, shotgun, sniper)
+ *   weapon:<id>          put a weapon in its loadout slot (full magazine) and equip it
  * Unknown commands are ignored.
  */
 export function applyDevCommands(world: World, commands: string): void {

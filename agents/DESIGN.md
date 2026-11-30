@@ -45,8 +45,14 @@ The game launches on **phones first**, played in landscape. The UI is mobile-fir
   - **Bottom right:** the **fixed aim stick**. Around it, the **action arc**:
     - **reload** (big, shows the rounds left, progress ring, pulses red when empty);
     - **AUTO** pill;
-    - the **potions** you carry;
-    - the weapon name.
+    - the **potions** you carry.
+  - **Bottom center (slightly left):** the **weapon bar**, in the COD Mobile style. File: `ui/weaponBar.ts`.
+    - One slanted slot per loadout slot: primary, secondary, melee.
+    - Each slot has the white weapon silhouette and its magazine (`31 | ∞`, `∞` for melee).
+    - The equipped slot is wide and lit (gold underline, name on top). The others are smaller and dim.
+    - One touch switches (on pointerdown, so it works with a finger on a stick). A gold bar fills during the switch.
+    - Yellow ammo when low, red when empty.
+    - PC: **Q** = next weapon, the **mouse wheel** cycles.
   - **On the player:** shield + health bar over the head, ammo pips under the feet (a bar for magazines over 12, a filling bar while reloading). File: `ui/playerTag.ts`.
   - **Feedback:**
     - red flash on the screen edges when hit;
@@ -54,7 +60,7 @@ The game launches on **phones first**, played in landscape. The UI is mobile-fir
     - short vibrations (hit, reload done, purchase, round cleared);
     - coins pop when they go up.
   - **On PC (mouse):** the touch sticks are hidden and the buttons show their key.
-- [decided] **Intermission:** a card at the bottom (slightly left of center, clear of the action arc) with the round cleared, the reward, a big countdown and two big buttons: **Loja** and **Pular ▶**.
+- [decided] **Intermission:** a card at the bottom, above the weapon bar (slightly left of center, clear of the action arc), with the round cleared, the reward, a big countdown and two big buttons: **Loja** and **Pular ▶**.
 - [decided] **Shop: full screen.**
   - Tabs as a column on the left (Itens 🧪, Arma 🔫, Base 🧱).
   - Header with the tab name, the intermission time (red under 10 s), coins and a big ✕.
@@ -116,9 +122,16 @@ src/
 
 ### Weapons and ammo
 
-- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Switching weapons: dev panel today; later unlocked in the lobby and from the box every 10 rounds.
+- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Getting new weapons: dev panel today; later unlocked in the lobby and from the box every 10 rounds.
+- [decided] **Loadout in the run:** 3 slots, **primary** (rifle, SMG, shotgun, sniper), **secondary** (pistol) and **melee** (knife, katana, axe). Switching is through the weapon bar (Mobile UI), Q or the mouse wheel.
+  - The input command is `switchWeapon` (slot). It is in the input log as the 10th field of `c`, slot + 1; older v4 runs have none.
+  - Each slot keeps its own magazine while holstered.
+  - Switching cancels a reload or a swing in progress.
+  - There is no firing for **0.35 s** [provisional] (`SWAP_TIME`).
+  - Dev `weapon:<id>` puts the weapon in its slot and equips it.
+- [provisional] Run loadout until the lobby exists: rifle + pistol + knife, starting on the pistol (`defaultLoadout`).
 - [idea] **Tutorial** starts with the pistol only.
-- [idea] **Loadout:** outside the tutorial, the player builds a loadout before the run: one **primary**, one **secondary** and one **melee** weapon.
+- [idea] **Loadout in the lobby:** outside the tutorial, the player picks the loadout (primary, secondary, melee) before the run.
 - [idea] **Box (chest):** has **special and modified weapons**.
 - [idea] **Weapon mods in the inventory:** mods are unlocked by **leveling up the weapon** (weapon XP/level). Details open: how a weapon gains XP, which mods exist, how this fits with "meta-progression is unlocks only".
 - [decided] **Magazines + reload.** Each shot uses one round; an empty magazine stops the gun. Reload is **manual**: **R** on PC, a round button by the ammo counter on mobile. It takes the reload animation's time and always fills the magazine. You cannot shoot while reloading; you can reload while hidden.
@@ -148,7 +161,7 @@ src/
 
 ### Melee weapons (knife, katana, axe)
 
-- [decided] A melee weapon is **equipped as the current weapon** (it replaces the gun; dev panel today, loadout later). No model in the hand yet: the player swings with an empty hand (`melee` animation) and a **slash crescent** on the ground shows the cut. The user is still deciding on the models.
+- [decided] A melee weapon is **equipped as the current weapon** (it replaces the gun; it is the melee slot of the loadout). The weapon model is in the hand, with its own guard pose (`hold_<id>`) and swing (`fire_<id>`). A **slash crescent** on the ground shows the cut.
 - [decided] A swing hits **every zombie inside the arc** in front of the player (reach + opening per weapon), after a short delay that lines up with the swing's impact frame.
 - [decided] **Knockback:** a zombie that survives the hit is pushed straight away from the player and is stunned while the push is strong (no chasing, no attacking). Armored zombies (knight) get half.
 - [decided] No ammo, no reload: the reload button shows `∞`, no ammo pips over the player.

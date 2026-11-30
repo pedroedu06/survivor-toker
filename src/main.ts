@@ -121,6 +121,7 @@ const hud = createHud(ui, {
   onUseItem: (id) => input.requestUse(id),
   onReload: () => input.requestReload(),
   onToggleAutoFire: () => input.requestToggleAutoFire(),
+  onSwitchWeapon: (slot) => input.requestSwitchWeapon(slot),
 })
 const shop = createShopPanel(ui, {
   onBuy: (id) => input.requestBuy(id),
@@ -160,6 +161,10 @@ installHotkeys({
   skip: () => input.requestSkip(),
   reload: () => input.requestReload(),
   toggleAutoFire: () => input.requestToggleAutoFire(),
+  cycleWeapon: (step) => {
+    const n = world.loadout.length
+    input.requestSwitchWeapon((((world.player.slot + step) % n) + n) % n)
+  },
   usePotion: (i) => {
     const id = POTIONS[i]
     if (id) input.requestUse(id)

@@ -116,7 +116,7 @@ describe('recorder + playback', () => {
     expect(out.reload).toBe(false)
   })
 
-  test('a run with weapon swaps and reloads replays to the same state', () => {
+  test('a run with weapon swaps, slot switches and reloads replays to the same state', () => {
     const run = (playback?: ReturnType<typeof createInputPlayback>) => {
       const world = createWorld({ seed: 5 })
       world.debugGod = true
@@ -128,6 +128,7 @@ describe('recorder + playback', () => {
           botInput(world, input)
           if (t === 600) input.dev = 'weapon:shotgun'
           if (t === 1500) input.dev = 'weapon:sniper'
+          input.switchWeapon = t === 900 ? 2 : t === 1100 ? 0 : t === 1300 ? 1 : -1
         }
         quantizeInput(input)
         rec.record(t, input)
@@ -138,6 +139,7 @@ describe('recorder + playback', () => {
     const first = run()
     expect(first.world.weapon.id).toBe('sniper')
     expect(first.log.c.some((c) => c[7] === 1)).toBe(true) // the bot reloaded
+    expect(first.log.c.filter((c) => (c[9] ?? 0) > 0).length).toBe(3)
     const again = run(createInputPlayback(first.log))
     expect(worldChecksum(again.world)).toBe(first.log.checksum)
   })

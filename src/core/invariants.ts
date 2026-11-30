@@ -39,6 +39,12 @@ export function checkInvariants(world: World): string[] {
   if (!Number.isInteger(p.ammo) || p.ammo < 0 || p.ammo > world.weapon.magSize) {
     bad(`player.ammo out of range (${p.ammo}/${world.weapon.magSize})`)
   }
+  if (world.loadout[p.slot] !== world.weapon) bad(`slot ${p.slot} is not the equipped weapon`)
+  world.loadout.forEach((w, i) => {
+    const a = i === p.slot ? p.ammo : (p.slotAmmo[i] ?? -1)
+    if (!Number.isInteger(a) || a < 0 || a > w.magSize) bad(`slot ${i} ammo out of range (${a})`)
+  })
+  if (!Number.isFinite(p.swapTimer) || p.swapTimer < 0) bad(`player.swapTimer invalid`)
   if (!Number.isInteger(p.shots) || p.shots < 0) bad(`player.shots invalid (${p.shots})`)
   for (const t of [
     'hurtTimer',

@@ -4,6 +4,8 @@ export const HOTKEYS = {
   skip: 'KeyF',
   reload: 'KeyR',
   autoFire: 'KeyV',
+  /** Next weapon in the loadout (the mouse wheel also switches). */
+  nextWeapon: 'KeyQ',
   /** 1, 2, 3 = the potion quick-use buttons, in HUD order. */
   potions: ['Digit1', 'Digit2', 'Digit3'],
 } as const
@@ -14,6 +16,7 @@ export const HOTKEY_LABELS = {
   skip: 'F',
   reload: 'R',
   autoFire: 'V',
+  nextWeapon: 'Q',
   potions: ['1', '2', '3'],
 } as const
 
@@ -22,6 +25,8 @@ export type HotkeyActions = {
   skip(): void
   reload(): void
   toggleAutoFire(): void
+  /** +1 = next weapon, -1 = previous. */
+  cycleWeapon(step: number): void
   usePotion(index: number): void
   /** False while paused / typing in a text box: shortcuts are ignored. */
   enabled(): boolean
@@ -37,6 +42,7 @@ export function installHotkeys(actions: HotkeyActions): void {
     else if (e.code === HOTKEYS.skip) actions.skip()
     else if (e.code === HOTKEYS.reload) actions.reload()
     else if (e.code === HOTKEYS.autoFire) actions.toggleAutoFire()
+    else if (e.code === HOTKEYS.nextWeapon) actions.cycleWeapon(1)
     else {
       const i = (HOTKEYS.potions as readonly string[]).indexOf(e.code)
       if (i < 0) return
@@ -44,4 +50,19 @@ export function installHotkeys(actions: HotkeyActions): void {
     }
     e.preventDefault()
   })
+  // Mouse wheel over the game (not over a scrolling panel like the shop) switches weapons.
+  let lastWheel = 0
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!actions.enabled() || e.deltaY === 0) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('.shop, .pause, .dev-panel, .modal')) return
+      const now = performance.now()
+      if (now - lastWheel < 150) return // one notch = one switch
+      lastWheel = now
+      actions.cycleWeapon(e.deltaY > 0 ? 1 : -1)
+    },
+    { passive: true },
+  )
 }

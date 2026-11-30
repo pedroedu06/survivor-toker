@@ -28,6 +28,8 @@ export type InputState = {
   useItem: string
   /** One-step command: reload the weapon (R on PC, a button on mobile). */
   reload: boolean
+  /** One-step command: switch to this loadout slot (weapon bar, keys 1-3). -1 = nothing. */
+  switchWeapon: number
   /** One-step command: buy the next level of this weapon upgrade id ('' = nothing). */
   upgradeWeapon: string
   /**
@@ -52,6 +54,7 @@ export function createInputState(): InputState {
     useItem: '',
     upgradeWeapon: '',
     reload: false,
+    switchWeapon: -1,
     base: '',
     dev: '',
   }

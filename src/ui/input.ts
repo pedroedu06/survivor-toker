@@ -38,6 +38,8 @@ export type InputSource = {
   requestReload(): void
   /** Queues a one-step "switch auto-fire" command (AUTO button / V key). */
   requestToggleAutoFire(): void
+  /** Queues a one-step "switch to this loadout slot" command (weapon bar / Q / wheel). */
+  requestSwitchWeapon(slot: number): void
   /** Queues a one-step "buy this shop item" command. */
   requestBuy(id: string): void
   /** Queues a one-step "use this inventory item" command. */
@@ -77,6 +79,7 @@ export function createInputSource(
   let skipRequested = false
   let reloadRequested = false
   let toggleAutoRequested = false
+  let switchRequested = -1
   let mouseFiring = false
   let spaceFiring = false
   /** Tap burst in progress: seconds left (real time) and the shot count when it started. */
@@ -188,6 +191,8 @@ export function createInputSource(
       reloadRequested = false
       if (toggleAutoRequested) state.toggleAutoFire = true
       toggleAutoRequested = false
+      if (switchRequested >= 0) state.switchWeapon = switchRequested
+      switchRequested = -1
       if (buyRequested) state.buyItem = buyRequested
       if (useRequested) state.useItem = useRequested
       buyRequested = ''
@@ -226,10 +231,14 @@ export function createInputSource(
     requestToggleAutoFire() {
       toggleAutoRequested = true
     },
+    requestSwitchWeapon(slot) {
+      switchRequested = slot
+    },
     consumeCommands() {
       state.skipIntermission = false
       state.reload = false
       state.toggleAutoFire = false
+      state.switchWeapon = -1
       state.buyItem = ''
       state.useItem = ''
       state.upgradeWeapon = ''

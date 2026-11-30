@@ -12,6 +12,9 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import rifleUrl from '../../art/weapons/assault_rifle.glb?url'
+import axeUrl from '../../art/weapons/axe.glb?url'
+import katanaUrl from '../../art/weapons/katana.glb?url'
+import knifeUrl from '../../art/weapons/knife.glb?url'
 import pistolUrl from '../../art/weapons/pistol.glb?url'
 import shotgunUrl from '../../art/weapons/shotgun.glb?url'
 import smgUrl from '../../art/weapons/smg.glb?url'
@@ -25,16 +28,19 @@ export type WeaponTemplate = {
   clips: Map<string, AnimationClip>
 }
 
-/** Weapons with a model in the hand (melee weapons have none yet). */
+/** Weapons with a 3D model attached to `weapon.R` (guns + melee). */
 const URLS: Partial<Record<WeaponId, string>> = {
   pistol: pistolUrl,
   assault_rifle: rifleUrl,
   smg: smgUrl,
   shotgun: shotgunUrl,
   sniper: sniperUrl,
+  knife: knifeUrl,
+  katana: katanaUrl,
+  axe: axeUrl,
 }
 
-/** Loads the 4 weapon models (Lambert materials, like the map). */
+/** Loads all weapon models (Lambert materials, like the map). */
 export async function loadWeaponAssets(): Promise<Map<WeaponId, WeaponTemplate>> {
   const loader = new GLTFLoader()
   const ids = Object.keys(URLS) as WeaponId[]
