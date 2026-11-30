@@ -79,11 +79,17 @@ export function createSpawnIndicators(
     transparent: true,
     opacity: 0.8,
     depthWrite: false,
+    // Always drawn over the ground: the base floor is higher than the terrain and used to
+    // hide the arrow when the player stood inside the base.
+    depthTest: false,
     side: DoubleSide,
   })
   const arrows = points.map(() => {
     const group = new Group()
-    group.add(new Mesh(arcGeo, arrowMat), new Mesh(tipGeo, arrowMat))
+    const arc = new Mesh(arcGeo, arrowMat)
+    const head = new Mesh(tipGeo, arrowMat)
+    arc.renderOrder = head.renderOrder = 10
+    group.add(arc, head)
     group.visible = false
     scene.add(group)
     return group
