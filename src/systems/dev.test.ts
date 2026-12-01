@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { createInputState } from '../core/input'
 import { checkInvariants } from '../core/invariants'
 import { createWorld } from '../core/world'
 import { applyDevCommands } from './dev'
-import { startRound } from './rounds'
+import { startRound, updateRounds } from './rounds'
 
 function activeRound() {
   const world = createWorld()
@@ -52,5 +53,24 @@ describe('applyDevCommands', () => {
     applyDevCommands(world, 'nope; coins:abc; round:-3;')
     expect(world.coins).toBe(0)
     expect(world.round.number).toBe(1)
+  })
+})
+
+describe('freeze (infinite time)', () => {
+  test('stops the round and intermission clocks until freeze:0', () => {
+    const world = activeRound()
+    const input = createInputState()
+    applyDevCommands(world, 'freeze:1')
+    const t = world.round.timer
+    for (let i = 0; i < 120; i++) updateRounds(world, input, 1 / 60)
+    expect(world.round.timer).toBe(t)
+    world.round.phase = 'intermission'
+    world.round.timer = 5
+    for (let i = 0; i < 600; i++) updateRounds(world, input, 1 / 60)
+    expect(world.round.phase).toBe('intermission')
+    expect(world.round.timer).toBe(5)
+    applyDevCommands(world, 'freeze:0')
+    updateRounds(world, input, 1)
+    expect(world.round.timer).toBe(4)
   })
 })

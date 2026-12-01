@@ -64,7 +64,7 @@ export function updateRounds(world: World, input: InputState, dt: number): void 
         r.timer = world.roundsDef.intermission
         return
       }
-      r.timer -= dt
+      if (!world.debugFreezeTime) r.timer -= dt
       if (r.timer <= 0) {
         r.timer = 0
         r.phase = 'failed'
@@ -73,7 +73,7 @@ export function updateRounds(world: World, input: InputState, dt: number): void 
       return
 
     case 'intermission':
-      r.timer -= dt
+      if (!world.debugFreezeTime) r.timer -= dt
       if (input.skipIntermission || r.timer <= 0) startRound(world, r.number + 1)
       return
 

@@ -8,6 +8,8 @@ export type DevPanelActions = {
   dev(cmd: string): void
   setSpeed(speed: number): void
   setBot(on: boolean): void
+  /** Visual only: force night (true) / day (false), or follow the rounds (null). */
+  setNight(night: boolean | null): void
   startPerfTest(): void
   copyRun(): void
   pasteRun(): void
@@ -56,6 +58,10 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   small(roundRow, 'Fim da rodada', () => actions.dev('endRound'))
   small(roundRow, '+10 zumbis', () => actions.dev('spawn:10'))
   small(roundRow, '+50 zumbis', () => actions.dev('spawn:50'))
+  // Infinite time: the round / intermission clock stops (the game keeps running).
+  const freezeButton = small(roundRow, 'Tempo: normal', () =>
+    actions.dev(freezeOn ? 'freeze:0' : 'freeze:1'),
+  )
 
   // Player
   const playerRow = section('Jogador')
@@ -84,15 +90,35 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   const perfButton = small(toolsRow, 'Teste de desempenho', () => actions.startPerfTest())
   small(toolsRow, 'Copiar run', () => actions.copyRun())
   small(toolsRow, 'Colar run', () => actions.pasteRun())
+  // Day/night look: auto (rounds) -> night -> day -> auto.
+  const NIGHT_MODES: Array<{ label: string; value: boolean | null }> = [
+    { label: 'Céu: auto', value: null },
+    { label: 'Céu: noite', value: true },
+    { label: 'Céu: dia', value: false },
+  ]
+  let nightMode = 0
+  const nightButton = small(toolsRow, NIGHT_MODES[0]?.label ?? '', () => {
+    nightMode = (nightMode + 1) % NIGHT_MODES.length
+    const mode = NIGHT_MODES[nightMode]
+    if (!mode) return
+    nightButton.textContent = mode.label
+    actions.setNight(mode.value)
+  })
   const status = el('div', 'dev-status', panel)
 
   let godOn = false
+  let freezeOn = false
   let botOn = false
   let shownSpeed = -1
   let shownWeapon = ''
 
   return {
     update(world, state) {
+      if (world.debugFreezeTime !== freezeOn) {
+        freezeOn = world.debugFreezeTime
+        setText(freezeButton, `Tempo: ${freezeOn ? 'parado' : 'normal'}`)
+        freezeButton.classList.toggle('on', freezeOn)
+      }
       if (world.debugGod !== godOn) {
         godOn = world.debugGod
         setText(godButton, `God: ${godOn ? 'on' : 'off'}`)

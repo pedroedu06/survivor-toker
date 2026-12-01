@@ -14,6 +14,7 @@ import { equipWeapon } from './weapons'
  *
  * Commands (';'-separated in one string):
  *   coins:N   add N coins          god:1 / god:0   god mode on/off
+ *   freeze:1 / freeze:0  stop / resume the round and intermission clocks (infinite time)
  *   round:N   jump to round N      spawn:N         spawn N extra zombies now
  *   killAll   kill every zombie    heal            full HP and shield
  *   endRound  clear the current round (goes to the intermission)
@@ -37,6 +38,9 @@ export function applyDevCommands(world: World, commands: string): void {
         break
       case 'god':
         world.debugGod = arg !== '0'
+        break
+      case 'freeze':
+        world.debugFreezeTime = arg !== '0'
         break
       case 'round':
         if (Number.isFinite(n) && n >= 1) {

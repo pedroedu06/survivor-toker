@@ -36,10 +36,12 @@ import {
   type PlayerView,
   type ZombiesView,
 } from './characters'
+import { createDayNight, type DayNight } from './dayNight'
 import type { MapAssets } from './mapAssets'
 import { createMapView, type MapView } from './mapView'
 import { createMeleeTrail } from './meleeTrail'
 import { createMysteryBoxView } from './mysteryBoxView'
+import { createPropsView, type PropsView } from './propsView'
 import { createScenery } from './scenery'
 import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
@@ -103,6 +105,8 @@ export type GameRenderer = {
   stats(out: { drawCalls: number; triangles: number }): void
   /** Turret placement preview (ghosts on the free turret blocks). */
   setTurretPlacement(placement: TurretPlacement): void
+  /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
+  setNightOverride(night: boolean | null): void
   dispose(): void
 }
 
@@ -151,8 +155,10 @@ export function createGameRenderer(
 
   const assets = options.assets ?? null
   const scene = new Scene()
-  scene.background = new Color(assets ? SKY_COLOR : 0x1b1f2a)
-  if (assets) scene.fog = new Fog(SKY_COLOR, FOG_NEAR, FOG_FAR)
+  const background = new Color(assets ? SKY_COLOR : 0x1b1f2a)
+  scene.background = background
+  const fog = new Fog(SKY_COLOR, FOG_NEAR, FOG_FAR)
+  if (assets) scene.fog = fog
 
   const camera = new PerspectiveCamera(50, 1, 0.1, 200)
   const tilt = (CAMERA_TILT_DEG * Math.PI) / 180
@@ -162,13 +168,18 @@ export function createGameRenderer(
   let mapView: MapView | null = null
   let structuresView: StructuresView | null = null
   let turretsView: TurretsView | null = null
+  let dayNight: DayNight | null = null
+  let propsView: PropsView | null = null
   let placement: TurretPlacement = { active: false, selected: null }
   const sun = new DirectionalLight(0xfff1d6, assets ? 2.1 : 1.2)
   sun.position.set(5, 10, 4)
   scene.add(sun, sun.target)
   if (assets) {
     // Sky-blue from above, grass-green bounce from below: colorful even in the shade.
-    scene.add(new HemisphereLight(0xd6f0ff, 0x6f9a3c, 1.25))
+    const hemi = new HemisphereLight(0xd6f0ff, 0x6f9a3c, 1.25)
+    scene.add(hemi)
+    // Day/night: eases these lights + sky between the palettes (data/dayNight.ts).
+    dayNight = createDayNight(scene, world, { sun, hemi, fog, background })
     sun.castShadow = shadows
     const cam = sun.shadow.camera
     cam.left = -SHADOW_HALF
@@ -184,6 +195,7 @@ export function createGameRenderer(
     createScenery(scene)
     structuresView = createStructuresView(scene, world, assets)
     turretsView = createTurretsView(scene, world, assets)
+    propsView = createPropsView(scene, world)
   } else {
     scene.add(new AmbientLight(0xffffff, 0.6))
     // Ground on the (x, z) plane — game logic is 2D on this plane.
@@ -356,6 +368,8 @@ export function createGameRenderer(
       camera.position.set(focus.x, camOffsetY * zoom, focus.z + camOffsetZ * zoom)
       camera.lookAt(focus.x, 0, focus.z)
       spawnIndicators.update(world, px, pz, nowMs)
+      dayNight?.update(world, dt, px, pz)
+      propsView?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
         mapView.update(dt, px, pz)
         // The shadow box follows the player (snapped to texels to avoid shimmering).
@@ -462,6 +476,9 @@ export function createGameRenderer(
       return true
     },
     resize,
+    setNightOverride(night) {
+      dayNight?.setOverride(night)
+    },
     setTurretPlacement(next) {
       placement = next
     },

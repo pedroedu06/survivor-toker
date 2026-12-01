@@ -254,3 +254,11 @@ Clips (24 fps, each one animates every part it needs):
 In game (`src/render/mysteryBoxView.ts`): at `MapDef.box` (start_base: (0, -4.7), against the north wall inside the base, front to the south), driven by the simulated roll (`world.box`, see DESIGN.md "Mystery Box"). The exported rest pose is the **open** crate, so the code starts it closed (end of `crate_retract`). `crate_roulette` follows the roll timer; after the prize goes to the player it floats ~0.6 s (`crate_item_hover`) and `crate_retract` closes it. The light is made in code: a warm point light over the crate that follows the `ammo_crate_glow` scale when open and pulses softly when the box can be opened; beam and glow are drawn additive. Clips are split per track, because `crate_item_hover` animates only the prize position and rotation: the lid, the light and the prize scale stay where `crate_roulette` left them. Prizes are scaled to ~0.6 m (up to 3×) so the pistol and the knife read.
 
 Roulette swaps show weapons from the run's daily pool (DESIGN.md "Mystery Box"); for now that pool uses the existing weapons.
+
+## Props: camp (tents and campfire)
+
+Files: `art/props/camp.blend`, `camp_tent_a.glb` (green), `camp_tent_b.glb` (tan), `campfire.glb`, previews in `art/props/previews/` (`camp_props.png`, `campfire.gif`).
+
+- Tents: origin on the ground, **entrance toward local +Z** (the door flaps). glTF extras `collision_box` = [width x, depth z]: tent_a [1.7, 2.1], tent_b [1.9, 2.4].
+- Campfire: `campfire_loop` (flames + smoke, loop). Extras `collision_radius` 0.55. Flame/ember materials are drawn unlit in game (they glow); smoke stays see-through.
+- In game (`src/render/propsView.ts`): placed from `MapDef.props` (start_base: a camp in the north-east forest, the tents facing the fire); their collision is added to the map obstacles (`propObstacle` in `data/maps.ts`). The campfire has no real light (cheap on phones): a flickering orange glow on the ground, stronger at night.

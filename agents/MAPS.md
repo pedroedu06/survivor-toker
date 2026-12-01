@@ -96,3 +96,16 @@ The game logic is 2D on the ground, so only each obstacle's **footprint** matter
 - Mesh: Apply Modifiers on.
 - Animation: off (static map).
 - Save as `art/maps/<id>.glb`.
+
+## Camp props (map decoration) [provisional until the user approves]
+
+Files: `art/props/camp.blend` (one collection each), `camp_tent_a.glb`, `camp_tent_b.glb`, `campfire.glb`, previews `art/props/previews/` (`camp_props.png`, `campfire.gif`). Same flat style as the map, origin on the ground at the center.
+
+| Prop | Size | Tris | Notes |
+|---|---|---|---|
+| `camp_tent_a` | 1.6 × 2.0 × 1.25 m | ~0.8k | green canvas A-frame, two poles + ridge, guy ropes and pegs, front flaps tied open |
+| `camp_tent_b` | 1.8 × 2.3 × 1.35 m | ~0.8k | tan canvas, one flap closed and one half open |
+| `campfire` | Ø ~1.3 m | ~1.6k | stone ring, ash, embers, log teepee + 2 logs; flames and smoke are child objects |
+
+- Collision footprint in glTF extras on the root node: tents `collision_box` = [x, y] (m), campfire `collision_radius` = 0.55. Place them away from spawn points and from the base entrances.
+- `campfire` animation: one looping clip `campfire_loop` (72 frames = 3 s, 24 fps): flames flicker (scale/rotation) and 4 smoke puffs rise, drift and fade by shrinking, staggered so the loop is seamless. Play it in loop. A flickering point light can be added in code if wanted.

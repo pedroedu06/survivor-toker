@@ -226,6 +226,7 @@ const devPanel = DEBUG
       setBot: (on) => {
         botOn = on
       },
+      setNight: (night) => renderer.setNightOverride(night),
       startPerfTest: () => {
         // Full horde + bot + god, measured for 30 s at normal speed.
         perfGodWasOn = world.debugGod

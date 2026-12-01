@@ -233,6 +233,8 @@ export type World = {
   slashCursor: number
   /** Debug only (god mode): the player takes no damage. */
   debugGod: boolean
+  /** Debug only: the round and intermission clocks stop (infinite time to test). */
+  debugFreezeTime: boolean
   economyDef: EconomyDef
   /** In-run coins (shop currency). */
   coins: number
@@ -421,6 +423,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.weaponLevels = {}
   // Dev state too: a new run must replay from its own log alone.
   world.debugGod = false
+  world.debugFreezeTime = false
   world.keys = 0
   world.box = initialBox()
   world.slotRarity = world.loadout.map((): Rarity => 'common')
@@ -512,6 +515,7 @@ export function createWorld(options: WorldOptions = {}): World {
     })),
     slashCursor: 0,
     debugGod: false,
+    debugFreezeTime: false,
     economyDef: options.economyDef ?? defaultEconomy,
     coins: 0,
     inventory: {},

@@ -25,6 +25,24 @@ Status: **[decided]** final · **[provisional]** guess until tested · **[idea]*
 - Biggest project risk: 3D art and animation cost. Real models only come in once the game loop is already fun with placeholders.
 - [provisional] Camera distance by screen size (`render/scene.ts`): **10** on phones (short side < 500 px), 11.5 on tablets, 13 on PC. The player reads ~30% bigger on a phone.
 
+### Day and night
+
+- [decided] **10 rounds of day, 10 rounds of night**, alternating: rounds 1-10 day, 11-20 night, 21-30 day, and so on.
+- [decided] The switch happens **when a round ends**: the intermission after round 10 is already night, the one after round 20 is day again.
+- [decided] Dusk and dawn are **fast**: [provisional] 3 s (`TRANSITION_SECONDS` in `data/dayNight.ts`).
+- The rule is `isNight(round)` in `systems/dayNight.ts`: pure, derived from the round, so it is deterministic and gameplay can use it later.
+- [decided] Visual only for now (`render/dayNight.ts`):
+  - dark blue sky and fog, the sun turns into a bluish moon, darker ambient light;
+  - a warm light carried by the player (lantern);
+  - swarms of fireflies on fixed spots (open ground on the edge of bushes and trees, ~10 swarms at least 7 m apart, the same every run) plus 4 placed by hand near the base (`MapDef.fireflySpots`: south-west, north-east by the bush, east, west), each with a soft glow that lights a bit of the ground.
+  - Colors and intensities are [provisional] (`DAY` / `NIGHT` in `data/dayNight.ts`).
+- Lights for phones: the player light and the Mystery Box light are always in the scene and only change intensity (adding or removing a light would recompile the shaders).
+- DEV panel: "Céu: auto / noite / dia" forces the look (visual only, not in the replay).
+- [provisional] Camp in the north-east forest of start_base: two tents facing a campfire (decor with collision; the fire glows on the ground, more at night).
+- The debug overlay shows the player position (`pos x z`): the user can read coordinates there to place things on the map.
+- [idea] More for the night environment: the user will think of more things (e.g. glowing zombie eyes, torches on the base, stars).
+- [idea] Night effects on gameplay (e.g. different or stronger zombies at night). Not decided.
+
 ### Mobile UI
 
 The game launches on **phones first**, played in landscape. The UI is mobile-first; PC keeps working with the mouse and keyboard.
@@ -374,7 +392,7 @@ const hp = baseHp * enemyGrowth ** round
 ## Testing and debug tools (part of the game from the start)
 
 - [decided] `?debug=1` turns on an overlay: FPS (avg/min), sim and render ms, draw calls, triangles, entities, round, HP/shield/coins.
-- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run, **equip a weapon** (pistol, rifle, SMG, shotgun, sniper, knife, katana, axe). Later: give card X at tier Y.
+- [decided] **Dev panel** (`?debug=1`, "DEV" button): jump to round N, kill all, spawn zombies, god mode, heal, coins, potions, game speed (0.5x/1x/2x/5x), bot that plays by itself, performance test, copy/paste run, **equip a weapon** (pistol, rifle, SMG, shotgun, sniper, knife, katana, axe), **end the round**, **infinite time** ("Tempo: parado", `freeze:1`: the round and intermission clocks stop, the game keeps running; in the run like any dev command), sky day/night. The overlay also shows the player position (`pos x z`) to place things on the map. Later: give card X at tier Y.
 - [decided] **Everything that changes the game goes through the input** (`InputState`), dev commands included (`systems/dev.ts`). So the input log is the whole run and replays are exact.
 - [decided] **"Copy run"** (pause menu for everyone, dev panel in debug): copies a short summary + seed + input log (only changes, quantized) + build + checksum + invariant problems + recent JS errors. Pasting it in a chat reproduces the run: `bun run replay run.txt` (headless) or "Paste run" in the dev panel (in the browser).
 - [decided] **Bug hunting:** invariants (`core/invariants.ts`) checked every 30 ticks in debug (red toast + included in the run), JS error capture, and a headless soak test (`bun run soak`: bot + random commands, invariants every step, failing runs saved to `runs/`).
