@@ -458,12 +458,14 @@ export function createPlayerView(
   const face = {
     open: root.getObjectByName('head_eyes_open'),
     blink: root.getObjectByName('head_eyes_blink'),
+    winkL: root.getObjectByName('head_eye_wink_L'),
     mouth: root.getObjectByName('head_mouth_alive'),
     dead: root.getObjectByName('head_face_dead'),
   }
   const setFace = (eyesOpen: boolean) => {
     face.open?.scale.setScalar(eyesOpen ? 1 : 0)
     face.blink?.scale.setScalar(eyesOpen ? 0 : 1)
+    face.winkL?.scale.setScalar(0)
     face.mouth?.scale.setScalar(1)
     face.dead?.scale.setScalar(0)
   }
