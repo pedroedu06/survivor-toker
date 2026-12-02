@@ -215,6 +215,13 @@ export function weaponIndex(id: string): number {
   return weaponList.findIndex((w) => w.id === id)
 }
 
+/** Definition of a known weapon id (logged / saved loadouts). Throws on an unknown id. */
+export function weaponById(id: WeaponId): WeaponDef {
+  const def = getWeapon(id)
+  if (!def) throw new Error(`Unknown weapon id: ${id}`)
+  return def
+}
+
 /** Weapon the player starts a run with (others: dev panel today, lobby / box later). */
 export const startingWeapon = pistol
 

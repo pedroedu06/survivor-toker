@@ -1,6 +1,7 @@
 import { startBase } from './data/maps'
 import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
+import { equippedLoadout } from './meta/loadout'
 import { createMetaStore, indexedDbBackend } from './meta/save'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
 import { createProgress } from './render/loadProgress'
@@ -87,6 +88,8 @@ async function play() {
         assets,
         characters: c,
         onBackToLobby: () => backToLobby(),
+        // Read at every run start, so changing the Arsenal between runs takes effect.
+        loadout: () => equippedLoadout(store),
       })
     }
     lobby.hide() // disposes the lobby's 3D scene

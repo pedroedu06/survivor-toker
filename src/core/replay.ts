@@ -1,7 +1,8 @@
 import { maps } from '../data/maps'
+import { weaponById } from '../data/weapons'
 import { worldChecksum } from './checksum'
 import { createInputState } from './input'
-import { createInputPlayback, type RunLog } from './inputLog'
+import { createInputPlayback, type RunLog, runLoadout } from './inputLog'
 import { checkInvariants } from './invariants'
 import { FIXED_DT } from './loop'
 import { stepWorld } from './step'
@@ -23,7 +24,9 @@ export type ReplayResult = {
 export function replayRun(log: RunLog, checkEvery = 0): ReplayResult {
   const map = maps[log.map ?? 'testArena']
   if (!map) throw new Error(`Unknown map in run: ${log.map}`)
-  const world = createWorld({ seed: log.seed, map, boxDay: log.day ?? 0 })
+  // v1-v4 logs have no loadout: `runLoadout` falls back to `defaultLoadout`.
+  const loadout = runLoadout(log).map(weaponById)
+  const world = createWorld({ seed: log.seed, map, boxDay: log.day ?? 0, loadout })
   const playback = createInputPlayback(log)
   const input = createInputState()
   let firstProblem: ReplayResult['firstProblem'] = null

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "alethe": {
+      "commit": "b152327bccdd73cfc4fd3419f6ae8c66ba4b05d2",
+      "computedHash": "7283fcb4947fffa88e9f4348b0ee3873c99ffe00a60db9747ba46556d2a18407",
+      "skillPath": "skills/alethe/SKILL.md",
+      "source": "Kc1t/alethe-orchestrate-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -2567,3 +2567,418 @@ button {
 .lobby-mode-row .lobby-mode-text {
   text-shadow: 0 calc(1.5 * var(--u)) 0 rgb(120 70 0 / 60%);
 }
+
+/* ---------- Arsenal (loadout screen; same structure as the shop, own namespace) ---------- */
+.arsenal {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  grid-template-columns: calc(var(--sl) + 100 * var(--u)) 1fr;
+  background: rgb(14 17 28 / 96%);
+  pointer-events: auto;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+.arsenal.open {
+  display: grid;
+}
+
+/* A visible focus ring for the keyboard (not shown for taps / mouse clicks). */
+.arsenal :focus-visible {
+  outline: max(3px, calc(3 * var(--u))) solid var(--blue);
+  outline-offset: max(2px, calc(2 * var(--u)));
+}
+
+.arsenal-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  min-height: 0;
+  padding: calc(var(--st) + 10 * var(--u)) calc(8 * var(--u)) calc(var(--sb) + 10 * var(--u))
+    calc(var(--sl) + 8 * var(--u));
+  background: rgb(0 0 0 / 30%);
+}
+
+.arsenal-tab {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3 * var(--u));
+  min-height: max(48px, calc(56 * var(--u)));
+  max-height: calc(96 * var(--u));
+  padding: calc(4 * var(--u));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 6%);
+  color: rgb(255 255 255 / 80%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.arsenal-tab-slot {
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.arsenal-tab-icon {
+  width: auto;
+  max-width: 100%;
+  height: calc(24 * var(--u));
+  object-fit: contain;
+}
+
+.arsenal-tab-icon[hidden] {
+  display: none;
+}
+
+.arsenal-tab-glyph {
+  font-size: calc(22 * var(--u));
+  line-height: 1;
+}
+
+.arsenal-tab-name {
+  font:
+    800 calc(12 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.arsenal-tab.active {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+/* The silhouettes are white; on the gold tab they turn dark. */
+.arsenal-tab.active .arsenal-tab-icon {
+  filter: brightness(0);
+}
+
+.arsenal-tab--soon {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.arsenal-tab:active:not(.arsenal-tab--soon) {
+  scale: 0.96;
+}
+
+.arsenal-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--st) + 10 * var(--u)) calc(var(--sr) + 12 * var(--u))
+    calc(var(--sb) + 10 * var(--u)) calc(12 * var(--u));
+  gap: calc(8 * var(--u));
+}
+
+.arsenal-header {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.arsenal-title {
+  flex: 1;
+  margin: 0;
+  font-size: calc(22 * var(--u));
+  font-weight: 900;
+}
+
+.arsenal-balance {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(0 0 0 / 40%);
+  font:
+    900 calc(18 * var(--u)) / 1 system-ui,
+    sans-serif;
+  color: #ffe066;
+}
+
+.arsenal-close {
+  position: relative;
+  width: max(48px, calc(48 * var(--u)));
+  height: max(48px, calc(48 * var(--u)));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: calc(22 * var(--u));
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.arsenal-close:active {
+  scale: 0.94;
+}
+
+.arsenal-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+}
+
+/* One row of big cards; swipe sideways (wraps vertically on tall screens, see below). */
+.arsenal-row {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: calc(10 * var(--u));
+  /* Room for the focus ring on the first / last card. */
+  padding: max(4px, calc(4 * var(--u)));
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+.arsenal-row::-webkit-scrollbar {
+  display: none;
+}
+
+.arsenal-card {
+  position: relative;
+  flex: 0 0 calc(160 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  min-height: min(100%, calc(220 * var(--u)));
+  padding: calc(10 * var(--u));
+  border: 0;
+  border-radius: calc(16 * var(--u));
+  background: linear-gradient(var(--card-hi), var(--card));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  color: #fff;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+}
+
+.arsenal-card.equipped {
+  box-shadow: inset 0 0 0 max(2px, calc(3 * var(--u))) var(--gold);
+}
+
+.arsenal-card:active {
+  scale: 0.97;
+}
+
+.arsenal-card-icon {
+  width: 100%;
+  height: calc(56 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(2 * var(--u)) 0 rgb(0 0 0 / 35%));
+}
+
+.arsenal-card-name {
+  font-size: calc(15 * var(--u));
+  font-weight: 900;
+}
+
+.arsenal-card-badge {
+  align-self: flex-start;
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.arsenal-stats {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  width: 100%;
+  margin: 0;
+}
+
+.arsenal-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  font-size: calc(12 * var(--u));
+}
+
+.arsenal-stat-label {
+  opacity: 0.7;
+}
+
+.arsenal-stat-value {
+  margin: 0;
+  font-weight: 800;
+  color: #9fd3ff;
+}
+
+/* Bottom of the card: "Equipar" (muted) or "Equipada" (gold). */
+.arsenal-card-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: max(44px, calc(44 * var(--u)));
+  margin-top: auto;
+  border-radius: calc(12 * var(--u));
+  background: rgb(255 255 255 / 12%);
+  color: rgb(255 255 255 / 80%);
+  font:
+    900 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.arsenal-card.equipped .arsenal-card-chip {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--gold-dark);
+}
+
+/* A slot with a single option: the card is simply the equipped one, with its reason beside it. */
+.arsenal-card--only {
+  cursor: default;
+}
+
+.arsenal-card--only:active {
+  scale: 1;
+}
+
+.arsenal-note {
+  margin: 0;
+  font-size: calc(12 * var(--u));
+  opacity: 0.7;
+}
+
+.arsenal-note[hidden] {
+  display: none;
+}
+
+.arsenal-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + var(--edge));
+  transform: translate(-50%, -150%);
+  padding: calc(8 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font:
+    800 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.arsenal-toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* PC: hover states and key hints (`data-key`, like the HUD buttons). */
+@media (hover: hover) and (pointer: fine) {
+  .arsenal-tab:not(.active):not(.arsenal-tab--soon):hover {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  .arsenal-close:hover {
+    background: rgb(255 255 255 / 24%);
+  }
+
+  .arsenal-card:not(.arsenal-card--only):hover {
+    filter: brightness(1.15);
+  }
+
+  .arsenal-card:not(.equipped):not(.arsenal-card--only):hover .arsenal-card-chip {
+    background: rgb(255 255 255 / 22%);
+    color: #fff;
+  }
+
+  .arsenal-close[data-key]::after,
+  .arsenal-side[data-key]::after,
+  .arsenal-row[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    min-width: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 85%);
+    color: var(--ink);
+    font:
+      800 11px / 1 system-ui,
+      sans-serif;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .arsenal-close[data-key]::after {
+    left: -4px;
+    top: -4px;
+  }
+
+  .arsenal-side {
+    position: relative;
+  }
+
+  .arsenal-side[data-key]::after {
+    right: calc(8 * var(--u));
+    bottom: calc(var(--sb) + 2 * var(--u));
+  }
+
+  .arsenal-row[data-key]::after {
+    right: 0;
+    bottom: 0;
+  }
+}
+
+/* Tall screens (tablet / PC): cards wrap into rows instead of a long strip. */
+@media (min-height: 520px) {
+  .arsenal-row {
+    flex-wrap: wrap;
+    overflow: hidden auto;
+    scroll-snap-type: none;
+    touch-action: pan-y;
+  }
+}
+
+/* Very short screens: icons only (labels and stats go away; targets stay >= 48px). */
+@media (max-height: 379px) {
+  .arsenal-tab-slot,
+  .arsenal-tab-name,
+  .arsenal-stats,
+  .arsenal-card-badge {
+    display: none;
+  }
+
+  .arsenal-tab {
+    min-height: 48px;
+  }
+
+  .arsenal-card {
+    min-height: 0;
+  }
+}

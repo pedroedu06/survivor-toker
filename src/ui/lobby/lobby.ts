@@ -4,6 +4,7 @@ import type { MetaStore } from '../../meta/save'
 import { walletCoins } from '../../meta/wallet'
 import type { CharacterAssets } from '../../render/characters'
 import { createLobbyScene, type FreeArea, type LobbyScene } from '../../render/lobbyScene'
+import { createArsenalPanel } from '../arsenal'
 import { el, onTap, setText } from '../dom'
 import { haptics } from '../haptics'
 import { strings } from '../strings'
@@ -63,7 +64,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   tile(leftTiles, 'characters', strings.lobby.characters, () =>
     toast(strings.lobby.underConstruction),
   )
-  tile(leftTiles, 'arsenal', strings.lobby.arsenal, () => toast(strings.lobby.underConstruction))
+  tile(leftTiles, 'arsenal', strings.lobby.arsenal, () => arsenal.open())
 
   // ---- Right side ----
   const right = el('div', 'lobby-right', root)
@@ -139,6 +140,9 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   sheet.addEventListener('pointerdown', (e) => {
     if (e.target === sheet) closeModes()
   })
+
+  // ---- Arsenal (loadout screen, full screen over the lobby) ----
+  const arsenal = createArsenalPanel(root, options.store)
 
   const toastEl = el('div', 'lobby-toast', root)
   let toastTimer = 0
@@ -247,6 +251,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
     hide() {
       if (root.hidden) return
       if (document.activeElement === nameInput) nameInput.blur()
+      arsenal.close() // also drops its key listener
       root.hidden = true
       observer.disconnect()
       cancelAnimationFrame(raf)

@@ -1,0 +1,366 @@
+import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
+import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
+import type { MetaStore } from '../meta/save'
+import { walletCoins } from '../meta/wallet'
+import { button, coinIcon, el, setText } from './dom'
+import { haptics } from './haptics'
+import { strings } from './strings'
+import { weaponIconUrl } from './weaponBar'
+
+export type ArsenalPanel = {
+  readonly isOpen: boolean
+  open(): void
+  close(): void
+}
+
+type SlotTab = {
+  button: HTMLButtonElement
+  icon: HTMLImageElement
+  name: HTMLElement
+}
+
+type WeaponCard = {
+  def: WeaponDef
+  card: HTMLButtonElement
+  chip: HTMLElement
+}
+
+/** Weapons that can go in each slot. Eligibility is `slotOf` and nothing else. */
+const ELIGIBLE: readonly (readonly WeaponDef[])[] = Array.from({ length: SLOT_COUNT }, (_, slot) =>
+  weaponList.filter((w) => slotOf(w) === slot),
+)
+
+/** What the focus trap cycles through (filtered by `tabIndex >= 0`, so the roving row counts once). */
+const FOCUSABLE = 'button, [tabindex]'
+
+const num = (n: number) => String(Number(n.toFixed(2)))
+
+/** The stats a card shows, read from the definition (never hardcoded per weapon). */
+function statsOf(def: WeaponDef): [label: string, value: string][] {
+  const a = strings.arsenal
+  const common: [string, string][] = [
+    [a.statDamage, num(def.damage)],
+    [a.statFireRate, a.perSecond(num(def.fireRate))],
+  ]
+  if (def.kind === 'melee') {
+    return [
+      ...common,
+      [a.statRange, a.meters(num(def.meleeRange))],
+      [a.statArc, a.degrees(num(def.meleeArcDeg))],
+    ]
+  }
+  return [
+    ...common,
+    [a.statMagazine, a.rounds(num(def.magSize))],
+    [a.statReload, a.seconds(num(def.reloadTime))],
+  ]
+}
+
+const weaponName = (id: string) => strings.weapons[id] ?? id
+
+/**
+ * Arsenal (loadout screen), full screen, opened from the lobby. Same structure as the shop
+ * (tabs in a column on the left, header with title / wallet / close, one row of big cards) in its
+ * own `.arsenal-*` namespace. It only reads the weapon definitions and writes the equipped ids to
+ * the meta save: no `World`, nothing from `core/`.
+ *
+ * Keyboard (PC): Left/Right move inside the weapon row (roving tabindex), Up/Down change the slot,
+ * Enter/Space equip the focused weapon, Tab stays inside the panel, Escape closes it. The key
+ * listener only exists while the panel is open (see `onKeyDown`).
+ */
+export function createArsenalPanel(parent: HTMLElement, store: MetaStore): ArsenalPanel {
+  const overlay = el('div', 'arsenal', parent)
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', strings.arsenal.title)
+
+  // ---- Slot tabs (left column) ----
+  const side = el('nav', 'arsenal-side', overlay)
+  side.setAttribute('role', 'tablist')
+  side.setAttribute('aria-orientation', 'vertical')
+  side.dataset.key = strings.arsenal.keys.slot
+  const tabs: SlotTab[] = Array.from({ length: SLOT_COUNT }, (_, slot) => {
+    const b = button('arsenal-tab', side, '', () => selectSlot(slot))
+    b.setAttribute('role', 'tab')
+    el('span', 'arsenal-tab-slot', b).textContent = strings.arsenal.slots[slot] ?? ''
+    const icon = el('img', 'arsenal-tab-icon', b)
+    icon.alt = ''
+    icon.draggable = false
+    const name = el('span', 'arsenal-tab-name', b)
+    return { button: b, icon, name }
+  })
+  // CARDS: a placeholder, like the lobby's other "Em breve" entries.
+  const cardsTab = button('arsenal-tab arsenal-tab--soon', side, '', () => toast())
+  cardsTab.setAttribute('aria-disabled', 'true')
+  cardsTab.setAttribute('aria-label', `${strings.arsenal.cards} (${strings.arsenal.comingSoon})`)
+  el('span', 'arsenal-tab-slot', cardsTab).textContent = strings.arsenal.cards
+  el('span', 'arsenal-tab-glyph', cardsTab).textContent = '🃏'
+  el('span', 'arsenal-tab-name', cardsTab).textContent = strings.arsenal.comingSoon
+
+  // ---- Header ----
+  const main = el('div', 'arsenal-main', overlay)
+  const header = el('div', 'arsenal-header', main)
+  el('h2', 'arsenal-title', header).textContent = strings.arsenal.title
+  const balance = el('div', 'arsenal-balance', header)
+  balance.setAttribute('aria-label', strings.arsenal.walletCoins)
+  coinIcon(balance)
+  const balanceValue = el('span', 'arsenal-balance-value', balance)
+  const closeButton = button('arsenal-close', header, '✕', () => close())
+  closeButton.setAttribute('aria-label', strings.close)
+  closeButton.dataset.key = strings.arsenal.keys.close
+
+  // ---- Weapons of the selected slot ----
+  const content = el('div', 'arsenal-content', main)
+  const row = el('div', 'arsenal-row', content)
+  row.setAttribute('role', 'group')
+  row.dataset.key = strings.arsenal.keys.weapon
+  const note = el('p', 'arsenal-note', content)
+  note.textContent = strings.arsenal.onlyOptionNote
+  const toastEl = el('div', 'arsenal-toast', overlay)
+  toastEl.setAttribute('role', 'status')
+  let toastTimer = 0
+
+  let isOpen = false
+  let slot = 0
+  /** Index (in the current row) of the one weapon card in the tab order. */
+  let roving = 0
+  let cards: WeaponCard[] = []
+  let returnFocus: HTMLElement | null = null
+
+  function toast() {
+    haptics.tick()
+    setText(toastEl, strings.arsenal.comingSoon)
+    toastEl.classList.add('show')
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1400)
+  }
+
+  const equippedId = (s: number): WeaponId | '' => equippedLoadout(store)[s] ?? ''
+
+  function refreshTab(s: number) {
+    const tab = tabs[s]
+    if (!tab) return
+    const id = equippedId(s)
+    const label = id ? weaponName(id) : strings.arsenal.emptySlot
+    const url = id ? weaponIconUrl(id) : ''
+    if (tab.icon.getAttribute('src') !== url) {
+      if (url) tab.icon.src = url
+      else tab.icon.removeAttribute('src')
+    }
+    tab.icon.hidden = !url
+    setText(tab.name, label)
+    tab.button.setAttribute(
+      'aria-label',
+      strings.arsenal.slotLabel(strings.arsenal.slots[s] ?? '', label),
+    )
+  }
+
+  function refreshCards() {
+    const id = equippedId(slot)
+    cards.forEach((c, i) => {
+      const equipped = c.def.id === id
+      c.card.classList.toggle('equipped', equipped)
+      c.card.setAttribute('aria-pressed', String(equipped))
+      c.card.tabIndex = i === roving ? 0 : -1
+      setText(c.chip, equipped ? strings.arsenal.equipped : strings.arsenal.equip)
+    })
+  }
+
+  function renderRow() {
+    row.replaceChildren()
+    row.scrollLeft = 0
+    const eligible = ELIGIBLE[slot] ?? []
+    row.setAttribute('aria-label', strings.arsenal.slots[slot] ?? '')
+    // One option = nothing to choose: shown as equipped, with a label that says why.
+    const single = eligible.length === 1
+    note.hidden = !single
+    row.classList.toggle('arsenal-row--single', single)
+    const id = equippedId(slot)
+    roving = Math.max(
+      0,
+      eligible.findIndex((w) => w.id === id),
+    )
+    cards = eligible.map((def, i) => {
+      const card = button('arsenal-card', row, '', () => equip(def))
+      card.classList.toggle('arsenal-card--only', single)
+      card.setAttribute('aria-label', weaponName(def.id))
+      if (single) el('span', 'arsenal-card-badge', card).textContent = strings.arsenal.onlyOption
+      const icon = el('img', 'arsenal-card-icon', card)
+      icon.alt = ''
+      icon.draggable = false
+      icon.src = weaponIconUrl(def.id)
+      el('span', 'arsenal-card-name', card).textContent = weaponName(def.id)
+      const stats = el('dl', 'arsenal-stats', card)
+      for (const [label, value] of statsOf(def)) {
+        const line = el('div', 'arsenal-stat', stats)
+        el('dt', 'arsenal-stat-label', line).textContent = label
+        el('dd', 'arsenal-stat-value', line).textContent = value
+      }
+      const chip = el('span', 'arsenal-card-chip', card)
+      card.addEventListener('focus', () => {
+        roving = i
+        refreshCards()
+      })
+      return { def, card, chip }
+    })
+    refreshCards()
+  }
+
+  function selectSlot(next: number) {
+    slot = next
+    tabs.forEach((t, i) => {
+      t.button.classList.toggle('active', i === slot)
+      t.button.setAttribute('aria-selected', String(i === slot))
+    })
+    renderRow()
+  }
+
+  function equip(def: WeaponDef) {
+    // Only weapons whose slot matches are ever offered; `setEquippedSlot` throws otherwise.
+    if (equippedId(slot) === def.id) return
+    setEquippedSlot(store, slot, def.id)
+    haptics.tick()
+    refreshTab(slot)
+    refreshCards()
+    const card = cards.find((c) => c.def.id === def.id)?.card
+    card?.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }], { duration: 160 })
+  }
+
+  // ---- Keyboard and focus ----
+  const tabOrder = () =>
+    [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (n) => !n.hidden && n.tabIndex >= 0 && !(n as HTMLButtonElement).disabled,
+    )
+
+  const focusCard = (i: number) => cards[i]?.card.focus()
+  const activeCard = () => cards.findIndex((c) => c.card === document.activeElement)
+
+  function onKeyDown(e: KeyboardEvent) {
+    // The panel is modal: while it is open no other key handler (pause, shortcuts) sees keys.
+    // This runs on `window` in the CAPTURE phase, so it goes first, and `stopImmediatePropagation`
+    // keeps the event from reaching the bubble-phase listeners of `ui/pause.ts` and `hotkeys.ts`.
+    e.stopImmediatePropagation()
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+    const key = e.key
+
+    if (key === 'Escape') {
+      e.preventDefault()
+      close()
+      swallowEscapeRepeat()
+      return
+    }
+
+    const active = document.activeElement
+    const inside = !!active && overlay.contains(active)
+
+    if (key === 'Tab') {
+      // Focus trap: Tab and Shift+Tab wrap around inside the panel.
+      const order = tabOrder()
+      const first = order[0]
+      const last = order[order.length - 1]
+      if (!first || !last) return
+      if (!inside || (e.shiftKey && active === first)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+      return
+    }
+
+    if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
+      e.preventDefault()
+      const at = activeCard()
+      if (at < 0) {
+        // Focus is on a tab (or lost): the first press lands on the row.
+        focusCard(roving)
+        return
+      }
+      const last = cards.length - 1
+      const to = key === 'Home' ? 0 : key === 'End' ? last : at + (key === 'ArrowRight' ? 1 : -1)
+      focusCard(Math.min(last, Math.max(0, to)))
+      return
+    }
+
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      e.preventDefault()
+      const next = Math.min(SLOT_COUNT - 1, Math.max(0, slot + (key === 'ArrowDown' ? 1 : -1)))
+      const inRow = activeCard() >= 0
+      if (next !== slot) selectSlot(next)
+      // Focus stays where the player was: on the tab column, or in the row.
+      if (inRow) focusCard(roving)
+      else tabs[slot]?.button.focus()
+      return
+    }
+
+    if (key === 'Enter' || key === ' ') {
+      const at = activeCard()
+      if (at >= 0) {
+        e.preventDefault()
+        const card = cards[at]
+        if (card && !e.repeat) equip(card.def)
+      } else if (!inside) {
+        e.preventDefault()
+        focusCard(roving)
+      }
+      // Anything else focused inside (tabs, close) activates natively through its click.
+    }
+  }
+
+  /** Focus left the panel (script, screen reader): bring it back. */
+  const onFocusIn = (e: FocusEvent) => {
+    if (e.target instanceof Node && !overlay.contains(e.target)) (tabOrder()[0] ?? overlay).focus()
+  }
+
+  /**
+   * After Escape closes the panel the key may still auto-repeat; those repeats would otherwise
+   * land on `pause.ts` (a global Escape toggle). Swallow them until the key is released.
+   */
+  function swallowEscapeRepeat() {
+    const stop = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && e.repeat) e.stopImmediatePropagation()
+    }
+    const release = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      window.removeEventListener('keydown', stop, true)
+      window.removeEventListener('keyup', release, true)
+    }
+    window.addEventListener('keydown', stop, true)
+    window.addEventListener('keyup', release, true)
+  }
+
+  function open() {
+    if (isOpen) return
+    isOpen = true
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setText(balanceValue, String(walletCoins(store)))
+    for (let s = 0; s < SLOT_COUNT; s++) refreshTab(s)
+    selectSlot(slot)
+    overlay.classList.add('open')
+    window.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('focusin', onFocusIn)
+    // The equipped weapon of the slot gets the focus (the screen is usable at once from the keyboard).
+    ;(cards[roving]?.card ?? tabs[slot]?.button)?.focus({ preventScroll: true })
+  }
+
+  function close() {
+    if (!isOpen) return
+    isOpen = false
+    window.removeEventListener('keydown', onKeyDown, true)
+    document.removeEventListener('focusin', onFocusIn)
+    overlay.classList.remove('open')
+    window.clearTimeout(toastTimer)
+    toastEl.classList.remove('show')
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+    returnFocus = null
+  }
+
+  return {
+    get isOpen() {
+      return isOpen
+    },
+    open,
+    close,
+  }
+}

@@ -1,3 +1,11 @@
+import {
+  defaultLoadout,
+  getWeapon,
+  SLOT_COUNT,
+  slotOf,
+  type WeaponDef,
+  type WeaponId,
+} from '../data/weapons'
 import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
 
 /**
@@ -5,17 +13,38 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
   playerName: string
   /** Persistent coins (lobby wallet). Not the run coins (`world.coins`). */
   walletCoins: number
+  /** Equipped weapon ids, always 3 entries in slot order [primary, secondary, melee]. */
+  loadout: WeaponId[]
 }
 
 export function defaultSave(): MetaSave {
-  return { version: SAVE_VERSION, playerName: DEFAULT_PLAYER_NAME, walletCoins: 0 }
+  return {
+    version: SAVE_VERSION,
+    playerName: DEFAULT_PLAYER_NAME,
+    walletCoins: 0,
+    loadout: defaultLoadout.map((w) => w.id),
+  }
+}
+
+/**
+ * Validates a stored loadout slot by slot: each entry must be a known weapon id whose `slotOf`
+ * equals its index. A bad entry (or a missing one, or a non-array value) takes that slot's
+ * default; the other slots keep their value. Entries past index 2 are ignored.
+ */
+function migrateLoadout(raw: unknown): WeaponId[] {
+  const stored = Array.isArray(raw) ? (raw as unknown[]) : []
+  return Array.from({ length: SLOT_COUNT }, (_, slot) => {
+    const v = stored[slot]
+    const def = typeof v === 'string' ? getWeapon(v) : undefined
+    return def && slotOf(def) === slot ? def.id : (defaultLoadout[slot] as WeaponDef).id
+  })
 }
 
 /**
@@ -32,6 +61,8 @@ export function migrate(raw: unknown): MetaSave {
   if (typeof coins === 'number' && Number.isFinite(coins)) {
     out.walletCoins = Math.max(0, Math.floor(coins))
   }
+  // v1 -> v2: `loadout` added; a v1 save has none and gets the default.
+  out.loadout = migrateLoadout(r.loadout)
   return out
 }
 
@@ -97,6 +128,8 @@ export function indexedDbBackend(): SaveBackend {
   let dbPromise: Promise<IDBDatabase> | null = null
   const db = () => {
     dbPromise ??= new Promise((resolve, reject) => {
+      // The save is a single key, so bumping SAVE_VERSION (handled by `migrate`) is enough: the
+      // IndexedDB database version stays 1 and no schema upgrade is needed for new fields.
       const req = indexedDB.open(DB_NAME, 1)
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE)

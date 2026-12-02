@@ -1,3 +1,4 @@
+import { defaultLoadout, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
 import type { InputState } from './input'
 
 /**
@@ -11,14 +12,20 @@ import type { InputState } from './input'
  *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1)]
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
  * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
+ * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
  */
 export type RunLog = {
-  v: 1 | 2 | 3 | 4
+  v: 1 | 2 | 3 | 4 | 5
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
   /** Day index (UTC) of the run: picks the daily Mystery Box pool. Missing = 0. */
   day?: number
+  /**
+   * Weapon ids of the starting loadout, [primary, secondary, melee] (v5+).
+   * Missing (v1-v4) = `defaultLoadout`: read it with `runLoadout`, never directly.
+   */
+  loadout?: WeaponId[]
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -50,6 +57,17 @@ export function quantizeInput(input: InputState): void {
 
 const toInt = (v: number) => Math.round(v * AIM_SCALE)
 
+/** Ids of `defaultLoadout`: the loadout of every run recorded before the Arsenal (v1-v4). */
+export const DEFAULT_LOADOUT_IDS: readonly WeaponId[] = defaultLoadout.map((w) => w.id)
+
+/**
+ * Starting loadout of a logged run, as weapon ids [primary, secondary, melee].
+ * Explicit fallback: a log without `loadout` (v1-v4) was played with `defaultLoadout`.
+ */
+export function runLoadout(log: RunLog): readonly WeaponId[] {
+  return log.loadout ?? DEFAULT_LOADOUT_IDS
+}
+
 export type InputRecorder = {
   /** Call once per simulated step, with the (quantized) input that step used. */
   record(tick: number, input: InputState): void
@@ -59,6 +77,8 @@ export type InputRecorder = {
   map: string
   /** Day index of the run (written to the log). */
   day: number
+  /** Starting loadout of the run, weapon ids [primary, secondary, melee] (written to the log). */
+  loadout: WeaponId[]
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -75,6 +95,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
   return {
     map,
     day: 0,
+    loadout: DEFAULT_LOADOUT_IDS.slice(),
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -124,10 +145,11 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 4,
+        v: 5,
         seed: runSeed,
         map: this.map,
         day: this.day,
+        loadout: this.loadout.slice(),
         build,
         ticks,
         checksum,
@@ -189,7 +211,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
   }
 }
 
-const HEADER = 'SURVIVOR-RUN v4'
+const HEADER = 'SURVIVOR-RUN v5'
 
 /** Text to paste in a chat: a short human summary + the JSON log on the last line. */
 export function formatRunText(log: RunLog, summaryLines: string[]): string {
@@ -205,12 +227,23 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    ![1, 2, 3, 4].includes(log.v) ||
+    ![1, 2, 3, 4, 5].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1-v4)')
+    throw new Error('Not a valid run (v1-v5)')
+  }
+  if (log.loadout !== undefined && !isLoadout(log.loadout)) {
+    throw new Error('Not a valid run (bad loadout)')
   }
   return log
+}
+
+function isLoadout(value: unknown): value is WeaponId[] {
+  return (
+    Array.isArray(value) &&
+    value.length === SLOT_COUNT &&
+    value.every((id) => (weaponIds as readonly unknown[]).includes(id))
+  )
 }

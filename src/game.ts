@@ -6,13 +6,15 @@ import {
   type InputPlayback,
   parseRunText,
   quantizeInput,
+  runLoadout,
 } from './core/inputLog'
 import { checkInvariants } from './core/invariants'
 import { advanceClock, createFixedClock, FIXED_DT } from './core/loop'
 import { stepWorld } from './core/step'
-import { createWorld, resetWorld, setBoxDay } from './core/world'
+import { createWorld, resetWorld, setBoxDay, setInitialLoadout } from './core/world'
 import { dayIndex } from './data/box'
 import { type Side, startBase } from './data/maps'
+import { defaultLoadout, type WeaponDef, type WeaponId, weaponById } from './data/weapons'
 import { botInput } from './dev/bot'
 import { createDebugOverlay, isDebugEnabled } from './dev/debug'
 import { createDevPanel } from './dev/devPanel'
@@ -51,6 +53,11 @@ export type GameOptions = {
   characters: CharacterAssets | null
   /** "Voltar ao lobby" on the mission failed screen. */
   onBackToLobby(): void
+  /**
+   * Loadout equipped in the Arsenal, read at every run start (the player can change it between
+   * runs, and the `World` is created once). Left out in tests and tools: `defaultLoadout` then.
+   */
+  loadout?(): readonly WeaponId[]
 }
 
 export type Game = {
@@ -68,7 +75,8 @@ export type Game = {
  * The run (what main.ts used to be): world, renderer, input, HUD, shop, pause, dev tools and
  * the fixed-step loop. Created once, on the first JOGAR; between runs it is suspended (hidden,
  * loop stopped). A run started here is the same as before: `restartRun` (new seed, `day`,
- * `setBoxDay` + `resetWorld`, the recorder reset), same map, same loadout.
+ * `setBoxDay` + `setInitialLoadout` + `resetWorld`, the recorder reset) and the same map. The
+ * loadout is the one equipped in the Arsenal, re-read at every run start.
  */
 export function createGame(options: GameOptions): Game {
   const { canvas, ui, assets, characters } = options
@@ -77,7 +85,10 @@ export function createGame(options: GameOptions): Game {
 
   /** Today's daily Mystery Box pool (UTC day). Fixed for a run; a replay uses its own day. */
   const today = () => dayIndex(Date.now())
-  const world = createWorld({ seed: newSeed(), map: MAP, boxDay: today() })
+  /** Equipped loadout as definitions, or `defaultLoadout` when no Arsenal is wired in. */
+  const equipped = (): readonly WeaponDef[] =>
+    options.loadout ? options.loadout().map(weaponById) : defaultLoadout
+  const world = createWorld({ seed: newSeed(), map: MAP, boxDay: today(), loadout: equipped() })
   // Spawn markers ("portals") stay visible while testing; remove for the final game.
   const renderer = createGameRenderer(canvas, world, {
     showSpawnMarkers: true,
@@ -117,13 +128,28 @@ export function createGame(options: GameOptions): Game {
   let botOn = false
   let replay: { playback: InputPlayback; expected: string } | null = null
 
-  function restartRun(seed = newSeed(), keepAutoFire = true, day = today()) {
+  /**
+   * Starts a run. `loadout` replays a logged run: a pasted run must be rebuilt with the loadout
+   * it was recorded with, not with whatever the Arsenal currently holds, or the checksum diverges
+   * for a reason that has nothing to do with the simulation.
+   */
+  function restartRun(
+    seed = newSeed(),
+    keepAutoFire = true,
+    day = today(),
+    loadout: readonly WeaponDef[] = equipped(),
+  ) {
     // Auto-fire choice lasts for the session (settings will store it later): a new run starts
     // with AUTO on, so switch it off again on the first step if the player had it off.
     const manual = keepAutoFire && !world.player.autoFire
     setBoxDay(world, day)
+    // The Arsenal may have changed the loadout since the last run. `setInitialLoadout` only takes
+    // effect on the next `resetWorld`, so it goes first; the recorder must log the same ids, or
+    // the replay rebuilds a different world and the checksum diverges.
+    setInitialLoadout(world, loadout)
     resetWorld(world, seed)
     recorder.day = day
+    recorder.loadout = world.initialLoadout.map((w) => w.id)
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0
@@ -222,7 +248,9 @@ export function createGame(options: GameOptions): Game {
       const log = parseRunText(text)
       const runMap = log.map ?? 'testArena'
       if (runMap !== MAP.id) throw new Error(`a run é do mapa ${runMap}, o jogo está no ${MAP.id}`)
-      restartRun(log.seed, false, log.day ?? 0)
+      // The logged loadout, not the equipped one: `replayRun` does the same, so the in-game
+      // replay and `bun run replay` agree on what the recorded checksum means.
+      restartRun(log.seed, false, log.day ?? 0, runLoadout(log).map(weaponById))
       replay = { playback: createInputPlayback(log), expected: log.checksum }
       modal.close()
     } catch (e) {

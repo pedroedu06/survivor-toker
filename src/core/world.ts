@@ -437,6 +437,20 @@ export function setBoxDay(world: World, day: number): void {
   world.boxPool = dailyBoxPool(day)
 }
 
+/**
+ * Loadout of the run, [primary, secondary, melee] (Arsenal). Call before `resetWorld`, like
+ * `setBoxDay`: it only sets `initialLoadout`, and the next `resetWorld` applies it.
+ *
+ * It does NOT touch the live `world.loadout`: swapping weapons mid-run would leave
+ * `weapon`, `player.slot`, `player.slotAmmo` and `slotRarity` describing the old loadout.
+ * `resetWorld` rebuilds all of them together, so the run start (`setInitialLoadout` +
+ * `resetWorld`) gets the same state `createWorld({ loadout })` builds, which is what a
+ * replay uses. The starting weapon is put in its slot, as `createWorld` does.
+ */
+export function setInitialLoadout(world: World, loadout: readonly WeaponDef[]): void {
+  world.initialLoadout = makeLoadout(loadout, world.initialWeapon)
+}
+
 function initialBox(): BoxState {
   return { timer: 0, prize: null, opened: 0 }
 }

@@ -1,17 +1,21 @@
 import { describe, expect, test } from 'bun:test'
+import { weaponById } from '../data/weapons'
 import { botInput } from '../dev/bot'
 import { worldChecksum } from './checksum'
 import { createInputState } from './input'
 import {
   createInputPlayback,
   createInputRecorder,
+  DEFAULT_LOADOUT_IDS,
   formatRunText,
   parseRunText,
   quantizeInput,
+  runLoadout,
 } from './inputLog'
 import { FIXED_DT } from './loop'
+import { replayRun } from './replay'
 import { stepWorld } from './step'
-import { createWorld } from './world'
+import { createWorld, resetWorld, setInitialLoadout } from './world'
 
 describe('quantizeInput', () => {
   test('movement in 0.05 steps, aim as a 3-decimal unit vector', () => {
@@ -149,8 +153,84 @@ describe('recorder + playback', () => {
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
     const text = formatRunText(log, ['rodada 1', 'invariantes: ok'])
-    expect(text.startsWith('SURVIVOR-RUN v4')).toBe(true)
+    expect(text.startsWith('SURVIVOR-RUN v5')).toBe(true)
     expect(parseRunText(text)).toEqual(log)
+  })
+
+  test('v5 run text round-trips the loadout', () => {
+    const rec = createInputRecorder(42)
+    rec.loadout = ['shotgun', 'pistol', 'katana']
+    rec.record(0, { ...createInputState(), moveX: 1 })
+    const log = rec.export(10, 'deadbeef', 'test')
+    expect(log.v).toBe(5)
+    expect(log.loadout).toEqual(['shotgun', 'pistol', 'katana'])
+    const parsed = parseRunText(formatRunText(log, ['rodada 1']))
+    expect(parsed).toEqual(log)
+    expect(runLoadout(parsed)).toEqual(['shotgun', 'pistol', 'katana'])
+  })
+
+  test('a new recorder logs the default loadout', () => {
+    const log = createInputRecorder(1).export(0, '0', 'test')
+    expect(log.loadout).toEqual(['assault_rifle', 'pistol', 'knife'])
+  })
+
+  test('v4 runs (before the Arsenal) parse and fall back to the default loadout', () => {
+    const v4 = {
+      v: 4,
+      seed: 3,
+      map: 'testArena',
+      day: 0,
+      build: 'old',
+      ticks: 5,
+      checksum: '0',
+      n: [],
+      c: [],
+    }
+    const log = parseRunText(['SURVIVOR-RUN v4', 'rodada 1', JSON.stringify(v4)].join('\n'))
+    expect(log.v).toBe(4)
+    expect(log.loadout).toBeUndefined()
+    expect(runLoadout(log)).toEqual(DEFAULT_LOADOUT_IDS)
+    expect(DEFAULT_LOADOUT_IDS).toEqual(['assault_rifle', 'pistol', 'knife'])
+  })
+
+  test('a run with a bad loadout is rejected', () => {
+    const base = { v: 5, seed: 3, build: 'x', ticks: 0, checksum: '0', n: [], c: [] }
+    expect(() =>
+      parseRunText(JSON.stringify({ ...base, loadout: ['laser', 'pistol', 'knife'] })),
+    ).toThrow()
+    expect(() => parseRunText(JSON.stringify({ ...base, loadout: ['pistol'] }))).toThrow()
+  })
+
+  test('a run recorded with a non-default loadout replays to the recorded checksum', () => {
+    const ids = ['shotgun', 'pistol', 'katana'] as const
+    // The run start the game uses: setInitialLoadout + resetWorld on an existing world.
+    const world = createWorld({ seed: 11 })
+    setInitialLoadout(world, ids.map(weaponById))
+    expect(world.loadout.map((w) => w.id)).toEqual(['assault_rifle', 'pistol', 'knife'])
+    resetWorld(world, 11)
+    expect(world.loadout.map((w) => w.id)).toEqual([...ids])
+    const rec = createInputRecorder(11)
+    rec.loadout = [...ids]
+    const input = createInputState()
+    for (let t = 0; t < 60 * 30; t++) {
+      botInput(world, input)
+      if (t === 0) input.dev = 'god:1' // through the log, so the replay sees it too
+      input.switchWeapon = t === 300 ? 0 : t === 1200 ? 2 : -1
+      quantizeInput(input)
+      rec.record(t, input)
+      stepWorld(world, input, FIXED_DT)
+    }
+    expect(world.weapon.id).toBe('katana')
+    const log = rec.export(world.tick, worldChecksum(world), 'test')
+
+    const replay = replayRun(parseRunText(formatRunText(log, [])))
+    expect(replay.world.loadout.map((w) => w.id)).toEqual([...ids])
+    expect(replay.checksum).toBe(log.checksum)
+    expect(replay.matches).toBe(true)
+
+    // Without the field the replay falls back to the default loadout and diverges.
+    const { loadout: _, ...withoutLoadout } = log
+    expect(replayRun(withoutLoadout).matches).toBe(false)
   })
 
   test('garbage text is rejected', () => {
