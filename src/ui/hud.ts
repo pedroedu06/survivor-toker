@@ -21,6 +21,7 @@ const LOW_HEALTH = 0.3
 export type HudCallbacks = {
   onSkip(): void
   onPlayAgain(): void
+  onBackToLobby(): void
   onOpenShop(): void
   onUseItem(id: string): void
   onReload(): void
@@ -131,8 +132,12 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const reasonLabel = el('p', 'hud-failed-reason', failedCard)
   const reachedLabel = el('p', 'hud-stat', failedCard)
   const killsLabel = el('p', 'hud-stat', failedCard)
-  button('hud-button hud-button--primary', failedCard, strings.playAgain, () =>
+  const failedActions = el('div', 'hud-failed-actions', failedCard)
+  button('hud-button hud-button--primary', failedActions, strings.playAgain, () =>
     callbacks.onPlayAgain(),
+  )
+  button('hud-button hud-button--ghost', failedActions, strings.backToLobby, () =>
+    callbacks.onBackToLobby(),
   )
 
   // Last shown values: the DOM is only written when one changes.

@@ -26,6 +26,7 @@ import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
 import { type WeaponId, weaponList } from '../data/weapons'
 import { effectiveFireRate } from '../systems/weaponStats'
+import { loadGltfWithProgress } from './mapAssets'
 import { createWeaponView, loadWeaponAssets, type WeaponTemplate } from './weapons'
 
 /** A character ready to clone: one skinned mesh, one material, animation clips by short name. */
@@ -45,28 +46,85 @@ export type CharacterAssets = {
 /** [provisional] Same "vibrant" color push as the map. */
 const SATURATION = 1.15
 
-/** Loads the game (decimated) versions of the player and zombie models. */
-export async function loadCharacterAssets(): Promise<CharacterAssets> {
+let playerTemplateCache: Promise<CharacterTemplate> | null = null
+let characterAssetsCache: Promise<CharacterAssets> | null = null
+
+/** Loads and caches the playable Trooper template (`trooper_base_game.glb`, same .glb as in-game). */
+export function loadPlayerTemplate(
+  onProgress?: (fraction: number) => void,
+): Promise<CharacterTemplate> {
+  if (playerTemplateCache) {
+    return playerTemplateCache.then((t) => {
+      onProgress?.(1)
+      return t
+    })
+  }
   const loader = new GLTFLoader()
-  const [trooper, walker, knight, weapons] = await Promise.all([
-    loader.loadAsync(trooperUrl),
-    loader.loadAsync(walkerUrl),
-    loader.loadAsync(knightUrl),
-    loadWeaponAssets().catch((e: unknown) => {
+  playerTemplateCache = loadGltfWithProgress(loader, trooperUrl, onProgress).then((gltf) =>
+    prepare(gltf),
+  )
+  playerTemplateCache.catch(() => {
+    playerTemplateCache = null
+  })
+  return playerTemplateCache
+}
+
+/** Loads the game (decimated) versions of the player, zombie and weapon models. */
+export function loadCharacterAssets(
+  onProgress?: (fraction: number) => void,
+): Promise<CharacterAssets> {
+  if (characterAssetsCache) {
+    return characterAssetsCache.then((res) => {
+      onProgress?.(1)
+      return res
+    })
+  }
+  const loader = new GLTFLoader()
+  let pTrooper = 0
+  let pWalker = 0
+  let pKnight = 0
+  let pWeapons = 0
+  const emit = () => onProgress?.((pTrooper + pWalker + pKnight + pWeapons) / 4)
+
+  characterAssetsCache = Promise.all([
+    loadPlayerTemplate((f) => {
+      pTrooper = f
+      emit()
+    }),
+    loadGltfWithProgress(loader, walkerUrl, (f) => {
+      pWalker = f
+      emit()
+    }),
+    loadGltfWithProgress(loader, knightUrl, (f) => {
+      pKnight = f
+      emit()
+    }),
+    loadWeaponAssets((f) => {
+      pWeapons = f
+      emit()
+    }).catch((e: unknown) => {
       console.error('Weapon models failed to load', e)
+      pWeapons = 1
+      emit()
       return new Map<WeaponId, WeaponTemplate>()
     }),
-  ])
-  const byKind: Record<string, GLTF> = { walker, knight }
-  return {
-    player: prepare(trooper),
-    zombies: enemyKinds.map((k) => {
-      const gltf = byKind[k.id]
-      if (!gltf) throw new Error(`no model for zombie kind ${k.id}`)
-      return prepare(gltf)
-    }),
-    weapons,
-  }
+  ]).then(([player, walker, knight, weapons]) => {
+    const byKind: Record<string, GLTF> = { walker, knight }
+    onProgress?.(1)
+    return {
+      player,
+      zombies: enemyKinds.map((k) => {
+        const gltf = byKind[k.id]
+        if (!gltf) throw new Error(`no model for zombie kind ${k.id}`)
+        return prepare(gltf)
+      }),
+      weapons,
+    }
+  })
+  characterAssetsCache.catch(() => {
+    characterAssetsCache = null
+  })
+  return characterAssetsCache
 }
 
 const hsl = { h: 0, s: 0, l: 0 }
@@ -105,6 +163,7 @@ function prepare(gltf: GLTF): CharacterTemplate {
     return g.index ? g.toNonIndexed() : g
   })
   const merged = mergeGeometries(geos)
+  for (const g of geos) g.dispose()
   if (!merged) throw new Error('character parts could not be merged')
 
   const mesh = new SkinnedMesh(merged, new MeshLambertMaterial({ vertexColors: true }))
@@ -124,7 +183,7 @@ function prepare(gltf: GLTF): CharacterTemplate {
   return { root: gltf.scene, clips }
 }
 
-function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMesh } {
+export function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMesh } {
   const root = cloneSkinned(t.root)
   let mesh: SkinnedMesh | null = null
   root.traverse((o) => {
@@ -137,7 +196,7 @@ function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMe
 /** Bones of the upper body (shoot/hit play only there, so legs keep running). */
 const UPPER = /^(spine|head|upper_arm|forearm|hand|weapon)/
 
-function split(clip: AnimationClip, upper: boolean): AnimationClip {
+export function splitClip(clip: AnimationClip, upper: boolean): AnimationClip {
   const c = clip.clone()
   c.tracks = c.tracks.filter((t) => UPPER.test(t.name.split('.')[0] ?? '') === upper)
   c.name = `${clip.name}_${upper ? 'upper' : 'lower'}`
@@ -351,8 +410,8 @@ const boneOf = (t: KeyframeTrack) => t.name.split('.')[0] ?? ''
  * Upper-body version of a weapon clip, without face tracks. Upper bones the clip does not move
  * (reload and bolt leave the spine/head alone) get the hold pose, so cross-fades never snap.
  */
-function weaponClip(clip: AnimationClip, hold: AnimationClip): AnimationClip {
-  const c = split(clip, true)
+export function prepareWeaponClip(clip: AnimationClip, hold: AnimationClip): AnimationClip {
+  const c = splitClip(clip, true)
   c.tracks = c.tracks.filter((t) => !FACE.test(boneOf(t)))
   const have = new Set(c.tracks.map((t) => t.name))
   for (const t of hold.tracks) {
@@ -367,6 +426,50 @@ function weaponClip(clip: AnimationClip, hold: AnimationClip): AnimationClip {
     c.tracks.push(new Track(t.name, [0], Array.from(t.values.slice(0, size))))
   }
   return c
+}
+
+/**
+ * Code-driven Trooper face controller: blinks every 2–5 s (since the exported blink clip also
+ * keys `head_face_dead`; see agents/MODELS.md). Shared by in-game player and the lobby.
+ */
+export type FaceBlinker = {
+  reset(): void
+  update(dt: number): void
+}
+
+export function createFaceBlinker(root: Object3D): FaceBlinker {
+  const face = {
+    open: root.getObjectByName('head_eyes_open'),
+    blink: root.getObjectByName('head_eyes_blink'),
+    winkL: root.getObjectByName('head_eye_wink_L'),
+    mouth: root.getObjectByName('head_mouth_alive'),
+    dead: root.getObjectByName('head_face_dead'),
+  }
+  const setFace = (eyesOpen: boolean) => {
+    face.open?.scale.setScalar(eyesOpen ? 1 : 0)
+    face.blink?.scale.setScalar(eyesOpen ? 0 : 1)
+    face.winkL?.scale.setScalar(0)
+    face.mouth?.scale.setScalar(1)
+    face.dead?.scale.setScalar(0)
+  }
+  let blinkIn = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)
+  let blinkLeft = 0
+  return {
+    reset() {
+      blinkIn = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)
+      blinkLeft = 0
+      setFace(true)
+    },
+    update(dt) {
+      blinkIn -= dt
+      if (blinkIn <= 0) {
+        blinkLeft = BLINK_TIME
+        blinkIn = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)
+      }
+      blinkLeft = Math.max(0, blinkLeft - dt)
+      setFace(blinkLeft === 0)
+    },
+  }
 }
 
 type WeaponActions = {
@@ -401,8 +504,8 @@ export function createPlayerView(
   }
 
   // Lower body: idle <-> run by speed.
-  const idleLower = mixer.clipAction(split(clip('idle'), false))
-  const runLower = mixer.clipAction(split(clip('run'), false))
+  const idleLower = mixer.clipAction(splitClip(clip('idle'), false))
+  const runLower = mixer.clipAction(splitClip(clip('run'), false))
 
   // Upper body: one set of actions per weapon; exactly one action is the target at a time.
   const byWeapon = new Map<WeaponId, WeaponActions>()
@@ -416,13 +519,13 @@ export function createPlayerView(
     if (w.kind !== 'melee' && !reloadClip) continue
     const cycleName = CYCLE[id]?.character
     const cycleClip = cycleName ? t.clips.get(cycleName) : undefined
-    const holdAction = mixer.clipAction(weaponClip(holdClip, holdClip))
-    const reloadAction = reloadClip ? once(weaponClip(reloadClip, holdClip)) : holdAction
+    const holdAction = mixer.clipAction(prepareWeaponClip(holdClip, holdClip))
+    const reloadAction = reloadClip ? once(prepareWeaponClip(reloadClip, holdClip)) : holdAction
     const set: WeaponActions = {
       hold: holdAction,
-      fire: once(weaponClip(fireClip, holdClip)),
+      fire: once(prepareWeaponClip(fireClip, holdClip)),
       reload: reloadAction,
-      cycle: cycleClip ? once(weaponClip(cycleClip, holdClip)) : null,
+      cycle: cycleClip ? once(prepareWeaponClip(cycleClip, holdClip)) : null,
     }
     byWeapon.set(id, set)
     upperAll.push(set.hold, set.fire)
@@ -430,12 +533,12 @@ export function createPlayerView(
     if (set.cycle) upperAll.push(set.cycle)
   }
   // No weapon clips (old model): plain idle arms.
-  const fallbackUpper = mixer.clipAction(weaponClip(clip('idle'), clip('idle')))
+  const fallbackUpper = mixer.clipAction(prepareWeaponClip(clip('idle'), clip('idle')))
   upperAll.push(fallbackUpper)
   // Fallback for any melee weapon without dedicated `hold_<id>` / `fire_<id>` clips.
   const meleeClip = t.clips.get('melee')
   if (meleeClip) {
-    const swing = once(weaponClip(meleeClip, clip('idle')))
+    const swing = once(prepareWeaponClip(meleeClip, clip('idle')))
     let usedFallback = false
     for (const w of weaponList) {
       if (w.kind !== 'melee' || byWeapon.has(w.id)) continue
@@ -446,7 +549,7 @@ export function createPlayerView(
   }
   const upperWeight = new Map<AnimationAction, number>(upperAll.map((a) => [a, 0]))
 
-  const hitClip = split(clip('hit'), true)
+  const hitClip = splitClip(clip('hit'), true)
   hitClip.tracks = hitClip.tracks.filter((tr) => HIT_BONES.test(boneOf(tr)))
   const hit = once(hitClip)
   hit.clampWhenFinished = false
@@ -455,20 +558,7 @@ export function createPlayerView(
 
   const socket = root.getObjectByName('weaponR') ?? root.getObjectByName('weapon.R')
   const weaponView = socket && weaponTemplates ? createWeaponView(socket, weaponTemplates) : null
-  const face = {
-    open: root.getObjectByName('head_eyes_open'),
-    blink: root.getObjectByName('head_eyes_blink'),
-    winkL: root.getObjectByName('head_eye_wink_L'),
-    mouth: root.getObjectByName('head_mouth_alive'),
-    dead: root.getObjectByName('head_face_dead'),
-  }
-  const setFace = (eyesOpen: boolean) => {
-    face.open?.scale.setScalar(eyesOpen ? 1 : 0)
-    face.blink?.scale.setScalar(eyesOpen ? 0 : 1)
-    face.winkL?.scale.setScalar(0)
-    face.mouth?.scale.setScalar(1)
-    face.dead?.scale.setScalar(0)
-  }
+  const blinker = createFaceBlinker(root)
 
   let move = 0
   let lastX = Number.NaN
@@ -484,8 +574,6 @@ export function createPlayerView(
   let reloading = false
   let pendingCycle = false
   let cycleScale = 1
-  let blinkIn = BLINK_MIN
-  let blinkLeft = 0
   let needsReset = true
 
   const startUpper = (a: AnimationAction, timeScale = 1) => {
@@ -519,7 +607,7 @@ export function createPlayerView(
     corpseTimer = 0
     poofed = false
     root.visible = true
-    setFace(true)
+    blinker.reset()
   }
 
   return {
@@ -662,13 +750,7 @@ export function createPlayerView(
       weaponView?.update(dt)
 
       // Blink now and then (after the mixer, which no longer touches the face bones).
-      blinkIn -= dt
-      if (blinkIn <= 0) {
-        blinkLeft = BLINK_TIME
-        blinkIn = BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)
-      }
-      blinkLeft = Math.max(0, blinkLeft - dt)
-      setFace(blinkLeft === 0)
+      blinker.update(dt)
       return true
     },
   }

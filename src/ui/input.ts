@@ -25,7 +25,8 @@ const BURST_MAX = 0.3
 const BURST_LIMIT = 1
 
 /** Mouse clicks on these do not pull the trigger (buttons, panels, menus). */
-const UI_TARGET = 'button, input, textarea, select, a, .shop, .dev-panel, .pause, .modal'
+const UI_TARGET =
+  'button, input, textarea, select, a, .shop, .dev-panel, .pause, .modal, .lobby, .lobby-loading'
 
 export type InputSource = {
   /** Reused every frame; the simulation reads it on each fixed step. */
@@ -122,7 +123,11 @@ export function createInputSource(
   const onKey = (e: KeyboardEvent) => {
     if (e.code !== 'Space') return
     const el = e.target as Element | null
-    if (el?.closest('input, textarea')) return
+    if (el?.closest('input, textarea, .lobby, .lobby-loading')) return
+    if (document.querySelector('.lobby, .lobby-loading:not([hidden])')) {
+      spaceFiring = false
+      return
+    }
     spaceFiring = e.type === 'keydown'
     e.preventDefault()
   }

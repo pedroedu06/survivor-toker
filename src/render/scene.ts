@@ -101,6 +101,8 @@ export type GameRenderer = {
   /** Projects a world point to the screen (CSS px, relative to the canvas). */
   worldToScreen(x: number, y: number, z: number, out: { x: number; y: number }): void
   resize(): void
+  /** Restores renderer settings (shadow map, tone mapping, viewport) when entering a match. */
+  activate(): void
   /** Draw calls and triangles of the last rendered frame. */
   stats(out: { drawCalls: number; triangles: number }): void
   /** Turret placement preview (ghosts on the free turret blocks). */
@@ -108,6 +110,20 @@ export type GameRenderer = {
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
   setNightOverride(night: boolean | null): void
   dispose(): void
+}
+
+/** Creates the single shared WebGLRenderer on `#game` (DPR <= 2, neutral tone mapping). */
+export function createSharedRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_DPR))
+  // Neutral tone mapping keeps the flat colors saturated (ACES washes them out).
+  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 1.0
+  return renderer
 }
 
 /** Capsule with its base at y = 0 (origin at the feet, like the future Blender models). */
@@ -125,6 +141,8 @@ function shadowDisc(radius: number): CircleGeometry {
 }
 
 export type RendererOptions = {
+  /** Existing shared WebGLRenderer (if omitted, a new one is created and owned here). */
+  renderer?: WebGLRenderer
   /** Debug only: draw the spawn point markers on the ground (not in the final game). */
   showSpawnMarkers?: boolean
   /** The map's Blender models (null = placeholder ground and grid). */
@@ -140,15 +158,8 @@ export function createGameRenderer(
   world: World,
   options: RendererOptions = {},
 ): GameRenderer {
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_DPR))
-  // Neutral tone mapping keeps the flat colors saturated (ACES washes them out).
-  renderer.toneMapping = NeutralToneMapping
-  renderer.toneMappingExposure = 1.0
+  const ownsRenderer = !options.renderer
+  const renderer = options.renderer ?? createSharedRenderer(canvas)
   const shadows = options.shadows ?? true
   renderer.shadowMap.enabled = shadows
   renderer.shadowMap.type = PCFSoftShadowMap
@@ -476,6 +487,15 @@ export function createGameRenderer(
       return true
     },
     resize,
+    activate() {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_DPR))
+      renderer.toneMapping = NeutralToneMapping
+      renderer.toneMappingExposure = 1.0
+      renderer.shadowMap.enabled = shadows
+      renderer.shadowMap.type = PCFSoftShadowMap
+      lastRenderMs = performance.now()
+      resize()
+    },
     setNightOverride(night) {
       dayNight?.setOverride(night)
     },
@@ -487,7 +507,7 @@ export function createGameRenderer(
       out.triangles = renderer.info.render.triangles
     },
     dispose() {
-      renderer.dispose()
+      if (ownsRenderer) renderer.dispose()
     },
   }
 }

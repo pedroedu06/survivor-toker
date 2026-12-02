@@ -28,19 +28,71 @@ export function hasMapAssets(mapId: string): boolean {
   return mapId in MAP_FILES
 }
 
+/** Loads a single glTF/glb with a normalized [0, 1] progress callback. */
+export function loadGltfWithProgress(
+  loader: GLTFLoader,
+  url: string,
+  onProgress?: (fraction: number) => void,
+): Promise<GLTF> {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        onProgress?.(1)
+        resolve(gltf)
+      },
+      (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.min(1, event.loaded / event.total))
+        }
+      },
+      reject,
+    )
+  })
+}
+
+const mapCache = new Map<string, Promise<MapAssets | null>>()
+
 /** Loads the map and its prefab .glb (walls/doors tiers, damage phases, turret, debris). */
-export async function loadMapAssets(mapId: string): Promise<MapAssets | null> {
+export function loadMapAssets(
+  mapId: string,
+  onProgress?: (fraction: number) => void,
+): Promise<MapAssets | null> {
   const files = MAP_FILES[mapId]
-  if (!files) return null
+  if (!files) {
+    onProgress?.(1)
+    return Promise.resolve(null)
+  }
+  const existing = mapCache.get(mapId)
+  if (existing) {
+    return existing.then((res) => {
+      onProgress?.(1)
+      return res
+    })
+  }
   const loader = new GLTFLoader()
-  const [map, prefabs] = await Promise.all([
-    loader.loadAsync(files.map),
-    loader.loadAsync(files.prefabs),
-  ])
-  const cache = new Map<Material, Material>()
-  vibrant(map.scene, cache)
-  vibrant(prefabs.scene, cache)
-  return { map, prefabs }
+  let pMap = 0
+  let pPrefabs = 0
+  const emit = () => onProgress?.((pMap + pPrefabs) / 2)
+  const promise = Promise.all([
+    loadGltfWithProgress(loader, files.map, (f) => {
+      pMap = f
+      emit()
+    }),
+    loadGltfWithProgress(loader, files.prefabs, (f) => {
+      pPrefabs = f
+      emit()
+    }),
+  ]).then(([map, prefabs]) => {
+    const cache = new Map<Material, Material>()
+    vibrant(map.scene, cache)
+    vibrant(prefabs.scene, cache)
+    onProgress?.(1)
+    return { map, prefabs }
+  })
+  mapCache.set(mapId, promise)
+  promise.catch(() => mapCache.delete(mapId))
+  return promise
 }
 
 const hsl = { h: 0, s: 0, l: 0 }

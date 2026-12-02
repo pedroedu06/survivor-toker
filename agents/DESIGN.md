@@ -131,7 +131,7 @@ src/
 - [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Releasing the right stick keeps the last aim (fire: see the AUTO switch above). Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)
 - [decided] Each weapon has a `targeting`; cards can improve/change it.
 - [idea] Settings option to choose the aim mode: manual (twin-stick/mouse) or aim lock (`nearest`: auto-aim at the closest zombie). Details open.
-- [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed**, back to the lobby (until the lobby exists: a "mission failed" screen with "play again").
+- [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed** (a "mission failed" screen with "Jogar de novo" and "Voltar ao lobby").
 - [decided] Intermission between rounds with a **skip button**; when it ends, the next round starts. Round 1 starts right away. No zombies during the intermission.
 - [decided] Zombies get stronger the further you go, so the player needs upgrades (weapon, cards).
 - [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max 120 alive at once, the rest spawn as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
@@ -366,6 +366,38 @@ const hp = baseHp * enemyGrowth ** round
 - [decided] While hidden: the screen edges blur (green tint, center sharp), **the gun stops firing** (shooting would give you away), zombies **lose track**: each one stands still or wanders slowly around. The round timer keeps running.
 - [decided] A zombie bumping into the hidden player **finds** them; they stay found until they leave the cover. Leaving the cover: every zombie hunts again.
 - [decided] Canopies and bushes get a dithered hole around the player so they stay visible under/inside them.
+
+## Lobby
+
+Mobile-first landscape initial screen before entering a match, brought forward at the user's request.
+
+- [decided] **References:** Brawl Stars for layout position, proportions and density only (side columns of compact icon + label buttons, free center for the character, large play button bottom right); Fortnite ONLY for the flat circular platform under the center character (no glow, no lights, no copied UI/art/names/icons).
+- [decided] **Isolation:** the lobby is DOM/CSS UI plus its own lightweight Three.js scene. Nothing in the lobby touches `core/` or `InputState`.
+- [provisional] **Colors:** CSS variables defined in one place (`--lobby-bg: #8FD3FF`, `--lobby-play: #FFD23F`, `--lobby-btn: #9AA3AD`) for easy customization later. Flat saturated style, no textures, matching the rest of the game.
+- [decided] **Icons:** original simple inline SVGs centralized in one file (`ui/lobby/icons.ts`). UI copy in Portuguese; code, files and identifiers in English.
+- [decided] **Mobile-first layout rules:** touch targets >= 48 px, sizes in `N * var(--u)`, safe area respected (notch), thumbs reach buttons while the center stays clear; when height is tight, reduce spacing first (never touch targets below 48 px); screens with height < 380 px drop column button labels and show icons only. Works with mouse on PC.
+- [decided] **Left column (top to bottom):**
+  1. Editable player name (tap to type, max ~16 chars, default `"Jogador"`); [idea] emblems and profile data come later.
+  2. Loja → placeholder (`"Em construção"`; future Reward Crates and cosmetic skins).
+  3. Personagens → placeholder (`"Em construção"`; Soldier only for now).
+  4. Arsenal → placeholder (`"Em construção"`; future primary/secondary/melee loadout and weapon mods).
+- [decided] **Center:**
+  - 3D Soldier (`trooper_base_game.glb`) reusing `render/characters.ts` and `render/weapons.ts` with zero duplicated loading/animation code and no changes to template proportions, bones or animation names (`MODELS.md`).
+  - Animations: base loop `idle` (lower body) + `hold_pistol` (upper body) with the pistol in `weaponR`; code-driven blink every 2–5 s; every 6–10 s a one-shot (`fire_pistol` or `reload_pistol`) synced with the pistol's clips, then back to the loop (no projectile, muzzle flash or sound).
+  - Dedicated perspective camera (not the 55° game camera), slightly above character height, 3/4 facing the camera, centered between both columns. Lightweight lighting: `HemisphereLight` + one general `DirectionalLight`, blob shadow, DPR <= 2.
+  - Low circular platform under the feet: wide dark-grey outer rim + slightly lighter flat inner disc, flat Lambert colors only — **strictly no glow, no emissive material, no light beam/cone, no point/spot light**.
+  - [provisional] Platform dimensions derived dynamically from measuring the loaded Trooper's bounding box (`LOBBY_PLATFORM` constants): diameter ≈ 1.5× character max width, height ≈ 0.1× character height, outer rim ≈ 20% of radius. Character feet origin sits centered on the top face.
+  - Two grey circular `"+"` buttons flanking the character (visually disabled, tap shows `"Em breve"`): preparation for future multiplayer, no networking logic.
+- [decided] **Right column:**
+  - Top row: persistent wallet coins (`walletCoins`), online friends count (`0`, placeholder) and settings gear (`"Em construção"`).
+  - Stacked equal-width, right-aligned placeholders (`"Em construção"`): Amigos, Ranking, Chat.
+  - Mode selector button (current mode icon + name) opening the mode list (`data/modes.ts`).
+  - Bottom-right thumb corner: large yellow **JOGAR** button (biggest button on screen).
+- [provisional] **Modes (`data/modes.ts`):** Story, Rush (100 rounds) and Infinity. Only Infinity (current endless rounds on `start_base`) is selectable for now; Story and Rush show locked with `"Em breve"`. No difficulty selector yet.
+- [decided] **Wallet coins (`walletCoins`):** persistent meta currency saved in `meta/` (IndexedDB, versioned with migration, never `localStorage`), separate from in-run `world.coins`. Starts at 0 with no earn rule yet.
+- [open] Whether the UI will visually differentiate persistent `walletCoins` from in-run coins.
+- [decided] **Play flow & lifecycle:** **JOGAR** stops the lobby loop, disposes the lobby scene's geometries, materials, textures and skeleton resources, shows a loading screen with real asset progress (map `.glb` via `render/mapAssets.ts` and models), and starts the existing match flow (`start_base`, Soldier, `defaultLoadout`, `seed`/`day` in the input log, `resetWorld`). Returning from the mission-failed screen ("Voltar ao lobby") recreates the lobby cleanly without leaking memory or state. Pause menu stays unchanged for now.
+- [open] Final loading screen visual design (placeholder uses `--lobby-bg`, `"Carregando…"` and a real progress bar).
 
 ## Modes and rewards
 

@@ -5,6 +5,7 @@ import {
   AnimationMixer,
   IcosahedronGeometry,
   LoopOnce,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   type Object3D,
@@ -20,7 +21,7 @@ import shotgunUrl from '../../art/weapons/shotgun.glb?url'
 import smgUrl from '../../art/weapons/smg.glb?url'
 import sniperUrl from '../../art/weapons/sniper.glb?url'
 import type { WeaponId } from '../data/weapons'
-import { vibrant } from './mapAssets'
+import { loadGltfWithProgress, vibrant } from './mapAssets'
 
 /** A weapon model ready to clone, with its own clips by short name (`fire`, `reload`, ...). */
 export type WeaponTemplate = {
@@ -40,21 +41,64 @@ const URLS: Partial<Record<WeaponId, string>> = {
   axe: axeUrl,
 }
 
-/** Loads all weapon models (Lambert materials, like the map). */
-export async function loadWeaponAssets(): Promise<Map<WeaponId, WeaponTemplate>> {
+const weaponCache = new Map<WeaponId, Promise<WeaponTemplate>>()
+
+/** Loads and caches a single weapon model (Lambert materials, like the map). */
+export function loadWeaponTemplate(
+  id: WeaponId,
+  onProgress?: (fraction: number) => void,
+): Promise<WeaponTemplate | null> {
+  const url = URLS[id]
+  if (!url) {
+    onProgress?.(1)
+    return Promise.resolve(null)
+  }
+  const existing = weaponCache.get(id)
+  if (existing) {
+    return existing.then((t) => {
+      onProgress?.(1)
+      return t
+    })
+  }
   const loader = new GLTFLoader()
-  const ids = Object.keys(URLS) as WeaponId[]
-  const gltfs = await Promise.all(ids.map((id) => loader.loadAsync(URLS[id] ?? '')))
-  const out = new Map<WeaponId, WeaponTemplate>()
-  ids.forEach((id, i) => {
-    const gltf = gltfs[i]
-    if (!gltf) return
+  const promise = loadGltfWithProgress(loader, url, onProgress).then((gltf) => {
     vibrant(gltf.scene)
     const clips = new Map<string, AnimationClip>()
     // "assault_rifle_fire" -> "fire", "shotgun_pump_action" -> "pump_action"
     for (const c of gltf.animations) clips.set(c.name.slice(id.length + 1), c)
-    out.set(id, { root: gltf.scene, clips })
+    return { root: gltf.scene, clips }
   })
+  weaponCache.set(id, promise)
+  promise.catch(() => weaponCache.delete(id))
+  return promise
+}
+
+/** Loads all weapon models (Lambert materials, like the map), reusing any already cached. */
+export async function loadWeaponAssets(
+  onProgress?: (fraction: number) => void,
+): Promise<Map<WeaponId, WeaponTemplate>> {
+  const ids = Object.keys(URLS) as WeaponId[]
+  const progress = ids.map(() => 0)
+  const emit = () => {
+    if (!onProgress) return
+    let sum = 0
+    for (const p of progress) sum += p
+    onProgress(ids.length > 0 ? sum / ids.length : 1)
+  }
+  const templates = await Promise.all(
+    ids.map((id, i) =>
+      loadWeaponTemplate(id, (f) => {
+        progress[i] = f
+        emit()
+      }),
+    ),
+  )
+  const out = new Map<WeaponId, WeaponTemplate>()
+  ids.forEach((id, i) => {
+    const t = templates[i]
+    if (t) out.set(id, t)
+  })
+  onProgress?.(1)
   return out
 }
 
@@ -79,6 +123,8 @@ export type WeaponView = {
   /** Starts the muzzle flash. */
   flash(): void
   update(dt: number): void
+  /** Releases weapon mixers and flash resources owned by this instance (leaves templates intact). */
+  dispose(): void
 }
 
 /**
@@ -163,6 +209,18 @@ export function createWeaponView(
       current?.mixer.update(dt)
       flashTimer = Math.max(0, flashTimer - dt)
       flashMesh.visible = flashTimer > 0
+    },
+    dispose() {
+      for (const h of held.values()) {
+        h.mixer.stopAllAction()
+        h.mixer.uncacheRoot(h.root)
+        h.root.removeFromParent()
+      }
+      held.clear()
+      current = null
+      flashMesh.removeFromParent()
+      flashMesh.geometry.dispose()
+      ;(flashMesh.material as Material).dispose()
     },
   }
 }
