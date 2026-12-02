@@ -27,7 +27,7 @@ import {
   loadCharacterAssets,
   loadPlayerTemplate,
 } from './render/characters'
-import { createLobbyScene, type LobbyScene } from './render/lobbyScene'
+import { createLobbyScene, LOBBY_WEAPON_ID, type LobbyScene } from './render/lobbyScene'
 import { loadMapAssets, type MapAssets } from './render/mapAssets'
 import { createGameRenderer, createSharedRenderer, type GameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
@@ -93,7 +93,7 @@ let rafId = 0
 let selectedMode: ModeId = DEFAULT_MODE_ID
 let save: SaveData
 let playerTemplate: CharacterTemplate | null = null
-let pistolTemplate: WeaponTemplate | null = null
+let lobbyWeaponTemplate: WeaponTemplate | null = null
 let lobbyScene: LobbyScene | null = null
 let lobbyView: LobbyView | null = null
 let lastLobbyMs = performance.now()
@@ -535,7 +535,7 @@ function enterLobby() {
       webgl,
       canvas as HTMLCanvasElement,
       playerTemplate,
-      pistolTemplate,
+      lobbyWeaponTemplate,
     )
     if (lobbyDebugEl) lobbyDebugEl.hidden = false
   }
@@ -651,13 +651,13 @@ if (DEBUG) {
   }
 }
 
-// ---- Boot: load persistent save + lightweight lobby models (Trooper + pistol), then open Lobby ----
+// ---- Boot: load persistent save + lightweight lobby models (Trooper + lobby weapon), then open Lobby ----
 loadingScreen.show()
 let bootTrooper = 0
-let bootPistol = 0
-const emitBoot = () => loadingScreen.setProgress(bootTrooper * 0.7 + bootPistol * 0.3)
+let bootWeapon = 0
+const emitBoot = () => loadingScreen.setProgress(bootTrooper * 0.7 + bootWeapon * 0.3)
 
-const [loadedSave, loadedTrooper, loadedPistol] = await Promise.all([
+const [loadedSave, loadedTrooper, loadedLobbyWeapon] = await Promise.all([
   loadSave(),
   loadPlayerTemplate((f) => {
     bootTrooper = f
@@ -668,12 +668,12 @@ const [loadedSave, loadedTrooper, loadedPistol] = await Promise.all([
     emitBoot()
     return null
   }),
-  loadWeaponTemplate('pistol', (f) => {
-    bootPistol = f
+  loadWeaponTemplate(LOBBY_WEAPON_ID, (f) => {
+    bootWeapon = f
     emitBoot()
   }).catch((e: unknown) => {
-    console.error('Pistol model failed to load', e)
-    bootPistol = 1
+    console.error('Lobby weapon model failed to load', e)
+    bootWeapon = 1
     emitBoot()
     return null
   }),
@@ -681,6 +681,6 @@ const [loadedSave, loadedTrooper, loadedPistol] = await Promise.all([
 
 save = loadedSave
 playerTemplate = loadedTrooper
-pistolTemplate = loadedPistol
+lobbyWeaponTemplate = loadedLobbyWeapon
 loadingScreen.setProgress(1)
 enterLobby()

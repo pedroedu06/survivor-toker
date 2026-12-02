@@ -21,8 +21,7 @@ import {
   type CharacterTemplate,
   cloneCharacter,
   createFaceBlinker,
-  prepareWeaponClip,
-  splitClip,
+  type FaceBlinker,
 } from './characters'
 import { createWeaponView, type WeaponTemplate, type WeaponView } from './weapons'
 
@@ -46,15 +45,18 @@ export const LOBBY_PLATFORM = {
   segments: 48,
 } as const
 
+/** Weapon paired with the dedicated Trooper lobby animations (`lobby_idle`, `lobby_scan`, `lobby_rifle_up`). */
+export const LOBBY_WEAPON_ID: WeaponId = 'assault_rifle'
+
 const MAX_DPR = 2
 const FALLBACK_BG = '#8fd3ff'
-/** Seconds between random idle showcase one-shots (fire_pistol or reload_pistol). */
+/** Seconds between dedicated lobby one-shot showcases (`lobby_scan` / `lobby_rifle_up`). */
 const ACTION_MIN_S = 6
 const ACTION_MAX_S = 10
-/** Upper-body cross-fade speed (1/s), matching `render/characters.ts`. */
-const UPPER_FADE_SPEED = 14
-/** 3/4 hero yaw turning the Trooper toward the camera so face and pistol silhouette read clearly. */
-const TROOPER_YAW = 0.5
+/** Cross-fade duration (s) between `lobby_idle` and one-shot lobby clips. */
+const FADE_SECONDS = 0.22
+/** Subtle 3/4 yaw so `lobby_idle`, `lobby_rifle_up` and `lobby_scan` all read cleanly toward camera. */
+const TROOPER_YAW = 0.22
 /** Vertical FOV (degrees) for low-distortion character framing. */
 const CAMERA_FOV_DEG = 35
 
@@ -87,17 +89,17 @@ function readLobbyBackgroundColor(): Color {
 
 /**
  * Lightweight 3D scene for Lobby 1.0:
- * - Reuses the game's Trooper (`trooper_base_game.glb`) and pistol (`pistol.glb`) templates.
+ * - Reuses the game's Trooper (`trooper_base_game.glb`) and `assault_rifle.glb` templates.
  * - Measures the posed Trooper bounding box to size the flat circular grey platform.
- * - Plays `idle` (lower) + `hold_pistol` (upper), code blink (2–5 s), and periodic
- *   `fire_pistol` / `reload_pistol` one-shots (6–10 s) synced with the pistol clips.
+ * - Plays the dedicated full-body lobby animations (`lobby_idle` loop, plus `lobby_scan` and
+ *   `lobby_rifle_up` one-shots every 6–10 s), preserving their authored blinks and left-eye wink.
  * - General lighting only (hemisphere + one directional) + blob shadow, DPR <= 2.
  */
 export function createLobbyScene(
   renderer: WebGLRenderer,
   canvas: HTMLCanvasElement,
   playerTemplate: CharacterTemplate,
-  pistolTemplate: WeaponTemplate | null,
+  weaponTemplate: WeaponTemplate | null,
 ): LobbyScene {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_DPR))
   renderer.toneMapping = NeutralToneMapping
@@ -119,25 +121,14 @@ export function createLobbyScene(
   const { root, mesh } = cloneCharacter(playerTemplate)
   scene.add(root)
   const mixer = new AnimationMixer(root)
-  const blinker = createFaceBlinker(root)
-  blinker.reset()
 
-  const idleClip = playerTemplate.clips.get('idle')
-  if (!idleClip) throw new Error('Trooper template is missing "idle" clip')
-
-  const holdClip = playerTemplate.clips.get('hold_pistol')
-  const fireClip = playerTemplate.clips.get('fire_pistol')
-  const reloadClip = playerTemplate.clips.get('reload_pistol')
-
-  let usedIdleFallback = false
-  let upperAll: AnimationAction[] = []
-  let upperWeight = new Map<AnimationAction, number>()
-  let holdAction: AnimationAction | null = null
-  let fireAction: AnimationAction | null = null
-  let reloadAction: AnimationAction | null = null
-  let targetUpper: AnimationAction | null = null
-  let idleLower: AnimationAction | null = null
-  let fullIdle: AnimationAction | null = null
+  const lobbyIdleClip = playerTemplate.clips.get('lobby_idle')
+  const lobbyScanClip = playerTemplate.clips.get('lobby_scan')
+  const lobbyRifleUpClip = playerTemplate.clips.get('lobby_rifle_up')
+  const baseClip = lobbyIdleClip ?? playerTemplate.clips.get('idle')
+  if (!baseClip) {
+    throw new Error('Trooper template is missing both "lobby_idle" and "idle" clips')
+  }
 
   const makeOnce = (action: AnimationAction) => {
     action.setLoop(LoopOnce, 1)
@@ -145,31 +136,33 @@ export function createLobbyScene(
     return action
   }
 
-  if (holdClip) {
-    idleLower = mixer.clipAction(splitClip(idleClip, false))
-    idleLower.play()
+  let usedIdleFallback = false
+  let blinker: FaceBlinker | null = null
+  const baseAction = mixer.clipAction(baseClip)
+  const oneShots: Array<{ name: string; action: AnimationAction }> = []
 
-    holdAction = mixer.clipAction(prepareWeaponClip(holdClip, holdClip))
-    upperAll.push(holdAction)
-    if (fireClip) {
-      fireAction = makeOnce(mixer.clipAction(prepareWeaponClip(fireClip, holdClip)))
-      upperAll.push(fireAction)
+  if (lobbyIdleClip) {
+    // Dedicated lobby clips drive all 6 face bones cleanly (including natural blinks & scan wink).
+    if (lobbyScanClip)
+      oneShots.push({ name: 'lobby_scan', action: makeOnce(mixer.clipAction(lobbyScanClip)) })
+    if (lobbyRifleUpClip) {
+      oneShots.push({
+        name: 'lobby_rifle_up',
+        action: makeOnce(mixer.clipAction(lobbyRifleUpClip)),
+      })
     }
-    if (reloadClip) {
-      reloadAction = makeOnce(mixer.clipAction(prepareWeaponClip(reloadClip, holdClip)))
-      upperAll.push(reloadAction)
-    }
-    upperWeight = new Map(upperAll.map((a) => [a, a === holdAction ? 1 : 0]))
-    targetUpper = holdAction
-    holdAction.setEffectiveWeight(1).play()
   } else {
     usedIdleFallback = true
-    console.warn('Lobby Trooper: missing hold_pistol clip, falling back to full idle')
-    fullIdle = mixer.clipAction(idleClip)
-    fullIdle.play()
+    console.warn('Lobby Trooper: missing lobby_idle clip, falling back to generic idle')
+    blinker = createFaceBlinker(root)
+    blinker.reset()
   }
 
-  // Evaluate pose at t = 0 BEFORE attaching the pistol so we measure the character itself.
+  baseAction.play()
+  let activeAction: AnimationAction = baseAction
+  let activeOneShot: AnimationAction | null = null
+
+  // Evaluate pose at t = 0 BEFORE attaching the weapon so we measure the character itself.
   mixer.update(0)
   root.updateMatrixWorld(true)
   mesh.computeBoundingBox()
@@ -226,13 +219,13 @@ export function createLobbyScene(
   root.position.set(0, PLATFORM_TOP_Y, 0)
   root.rotation.y = TROOPER_YAW
 
-  // Attach the starting pistol to `weaponR` using the shared game `WeaponView`.
+  // Attach the rifle to `weaponR` using the shared game `WeaponView`.
   let weaponView: WeaponView | null = null
   const socket = root.getObjectByName('weaponR') ?? root.getObjectByName('weapon.R')
-  if (socket && pistolTemplate) {
-    const pistolMap = new Map<WeaponId, WeaponTemplate>([['pistol', pistolTemplate]])
-    weaponView = createWeaponView(socket, pistolMap)
-    weaponView.equip('pistol')
+  if (socket && weaponTemplate) {
+    const weaponMap = new Map<WeaponId, WeaponTemplate>([[LOBBY_WEAPON_ID, weaponTemplate]])
+    weaponView = createWeaponView(socket, weaponMap)
+    weaponView.equip(LOBBY_WEAPON_ID)
   }
 
   // Dedicated lobby camera: perspective, slightly above character mid-height, framed proportionally.
@@ -259,35 +252,26 @@ export function createLobbyScene(
   }
   updateCamera()
 
-  // Periodic showcase one-shot (fire_pistol or reload_pistol every 6–10 s, no shot/flash/sound).
+  // Periodic lobby one-shots (`lobby_scan` or `lobby_rifle_up` every 6–10 s).
   const nextActionDelay = () => ACTION_MIN_S + Math.random() * (ACTION_MAX_S - ACTION_MIN_S)
   let nextActionIn = nextActionDelay()
-  let lastActionKind: 'fire' | 'reload' | null = null
+  let lastOneShotName: string | null = null
 
-  const startUpper = (action: AnimationAction) => {
-    action.reset()
-    action.timeScale = 1
-    action.setEffectiveWeight(upperWeight.get(action) ?? 0)
-    action.play()
-    targetUpper = action
-  }
   const finished = (a: AnimationAction) => a.paused || a.time >= a.getClip().duration - 1e-4
 
   const triggerShowcaseAction = () => {
-    if (!holdAction || usedIdleFallback) return
-    const choices: Array<{ kind: 'fire' | 'reload'; action: AnimationAction }> = []
-    if (fireAction) choices.push({ kind: 'fire', action: fireAction })
-    if (reloadAction) choices.push({ kind: 'reload', action: reloadAction })
-    if (choices.length === 0) return
-    // Pick randomly, with slight preference to vary when both exist.
-    let pick = choices[Math.floor(Math.random() * choices.length)] as (typeof choices)[number]
-    if (choices.length > 1 && pick.kind === lastActionKind && Math.random() < 0.65) {
-      pick = choices.find((c) => c.kind !== lastActionKind) ?? pick
+    if (oneShots.length === 0) return
+    let pick = oneShots[Math.floor(Math.random() * oneShots.length)] as (typeof oneShots)[number]
+    if (oneShots.length > 1 && pick.name === lastOneShotName && Math.random() < 0.7) {
+      pick = oneShots.find((c) => c.name !== lastOneShotName) ?? pick
     }
-    lastActionKind = pick.kind
-    startUpper(pick.action)
-    // Sync weapon moving parts (pistol slide / mag) without calling weaponView.flash().
-    weaponView?.play(pick.kind, 1)
+    lastOneShotName = pick.name
+    pick.action.reset()
+    pick.action.setEffectiveWeight(1)
+    pick.action.play()
+    activeAction.crossFadeTo(pick.action, FADE_SECONDS, false)
+    activeAction = pick.action
+    activeOneShot = pick.action
   }
 
   let disposed = false
@@ -306,36 +290,26 @@ export function createLobbyScene(
       if (disposed) return
       const stepDt = Math.min(0.1, Math.max(0, dt))
 
-      if (holdAction && targetUpper) {
-        if (targetUpper === holdAction) {
-          nextActionIn -= stepDt
-          if (nextActionIn <= 0) {
-            triggerShowcaseAction()
-            nextActionIn = nextActionDelay()
-          }
-        } else if (finished(targetUpper)) {
-          startUpper(holdAction)
+      if (activeOneShot) {
+        if (finished(activeOneShot)) {
+          baseAction.reset()
+          baseAction.setEffectiveWeight(1)
+          baseAction.play()
+          activeOneShot.crossFadeTo(baseAction, FADE_SECONDS, false)
+          activeAction = baseAction
+          activeOneShot = null
+          nextActionIn = nextActionDelay()
         }
-
-        const fk = Math.min(1, stepDt * UPPER_FADE_SPEED)
-        for (const a of upperAll) {
-          const cur = upperWeight.get(a) ?? 0
-          const goal = a === targetUpper ? 1 : 0
-          const next = cur + (goal - cur) * fk
-          const wgt = goal === 0 && next < 0.01 ? 0 : next
-          upperWeight.set(a, wgt)
-          if (wgt === 0) {
-            if (a.isRunning() || a.paused) a.stop()
-          } else {
-            if (!a.isRunning() && !a.paused) a.play()
-            a.setEffectiveWeight(wgt)
-          }
+      } else if (oneShots.length > 0) {
+        nextActionIn -= stepDt
+        if (nextActionIn <= 0) {
+          triggerShowcaseAction()
         }
       }
 
       mixer.update(stepDt)
       weaponView?.update(stepDt)
-      blinker.update(stepDt)
+      blinker?.update(stepDt)
       renderer.render(scene, camera)
     },
     resize() {
@@ -346,8 +320,6 @@ export function createLobbyScene(
     dispose() {
       if (disposed) return
       disposed = true
-      idleLower?.stop()
-      fullIdle?.stop()
       mixer.stopAllAction()
       mixer.uncacheRoot(root)
       weaponView?.dispose()
@@ -362,8 +334,6 @@ export function createLobbyScene(
       shadowGeo.dispose()
       shadowMat.dispose()
       scene.clear()
-      upperAll = []
-      upperWeight.clear()
     },
   }
 }
