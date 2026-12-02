@@ -88,6 +88,31 @@ The game launches on **phones first**, played in landscape. The UI is mobile-fir
 - [decided] **Turret placement:** Cancelar and Confirmar at the two ends (under the thumbs), the sides in the middle. The action arc and the aim stick hide while choosing.
 - [open] Custom HUD layout (move and resize buttons, left-handed mode, UI scale): in the settings, when they exist.
 
+### Lobby
+
+The first screen, before a run (Lobby 1.0, brought forward at the user's request). Landscape, phones first, Brawl Stars-like layout (position, proportion and density only; no icons, names or art from other games). Files: `ui/lobby/` (DOM/CSS), `render/lobbyScene.ts` (its own Three.js scene), `main.ts` (switches lobby ↔ run).
+
+- [decided] **Not part of the simulation:** the lobby never touches `core/` or `InputState`. A run started from it is the same run as before (`start_base`, the soldier, `defaultLoadout`, seed and `day` in the input log, `resetWorld`).
+- [decided] **Style:** flat, saturated, no textures. Light blue background; JOGAR and every other button yellow with white icons (changed from grey at the user's request, for a livelier lobby). The "+" party slots are see-through squares with a white "+". Colors in CSS variables in one place: `--lobby-bg`, `--lobby-play`, `--lobby-btn` [provisional: #8FD3FF, #FFD23F, #FFD23F]. Icons are our own simple inline SVGs, all in `ui/lobby/icons.ts`.
+- [decided] **Mobile rules:** targets >= 48 px; sizes in `N * var(--u)`; safe area; the center stays free. Side-column buttons are compact (icon with a small label under it). When height is short, gaps shrink first, never a target under 48 px. Under 380 px of height the labels go away (icons only). Works with the mouse on PC.
+- [decided] **Left column** (top to bottom): **player name** (tap to type, up to 16 characters, default "Jogador"; emblems and other profile data later), **Loja**, **Personagens**, **Arsenal**.
+- [decided] **Center:** the soldier in 3D on a low round **platform** (dark wider outer rim, flat slightly lighter inner disc, flat greys).
+  - **No platform light:** no glow, no emissive material, no light ring, no beam or cone from above, no own point/spot light.
+  - [provisional] The platform is derived from the **measured** character (bounding box of the loaded Trooper), never a fixed size: diameter ≈ 1.5 × the character's max width, height ≈ 0.1 × its height, rim ≈ 20% of the radius (`LOBBY_PLATFORM` in `data/lobby.ts`). The feet (model origin) are centered on its top.
+  - A grey **"+"** button on each side of the character, disabled, shows "Em breve": room for the future multiplayer party (no network logic).
+- [decided] **Character in the lobby:** the same Trooper `.glb`, weapon socket and face code as the run (`render/characters.ts`, `createLobbyCharacterView`), playing the **lobby clips the user made in the template**: the assault rifle in `weaponR`, `lobby_idle` in a loop and, every 6-10 s, a one-shot (`lobby_rifle_up` = rifle up on the shoulder, `lobby_scan` = looks around with a wink), taking turns, then back to the loop (`LOBBY_ANIMATION` in `data/lobby.ts`). Blink in code during the loop (every 2-5 s); the one-shots play their own face. No shot, flash or sound. New animations go into the template first (see `MODELS.md`).
+- [decided] **Lobby camera:** its own perspective camera (not the 55° game camera), almost at the character's height (slightly from above), the character in 3/4 toward it, centered between the two columns. Light scene: hemisphere + one directional light, blob shadow, DPR <= 2.
+- [decided] **Right side:** top row with the **wallet coins**, **friends online** (count 0, placeholder) and **settings** gear (placeholder). Under it, one column of same-width buttons aligned right: **Amigos**, **Ranking**, **Chat** (placeholders). Then the **mode selector** (icon + current mode name; opens the list of modes) and, in the thumb corner, **JOGAR**, the biggest button.
+- [decided] **Placeholders:** Loja (future: Reward Crates and cosmetic skins), Personagens (only the Soldier exists), Arsenal (future: pick the loadout primary/secondary/melee and weapon mods), Amigos, Ranking, Chat, settings → "Em construção". "+" buttons, locked modes → "Em breve". No logic behind them.
+- [decided] **Wallet:** the top coins are the **persistent wallet** (`meta/wallet.ts`, `walletCoins` in code), not the run coins (`world.coins`, which only exist inside a run, see "Shop"). Starts at 0; no earning rule yet (comes with the modes and the Reward Crate). Only shown and saved.
+  - [open] Whether the UI shows the two coin types differently (icon, color, name).
+- [provisional] **Modes** (`data/modes.ts`): Story, Rush (100 rounds) and Infinity. Today the game only has endless rounds on `start_base`, which is Infinity without the difficulty choice, so only **Infinito** can be picked (selected by default). Story and Rush show locked ("Em breve"). No difficulty selector yet.
+- [decided] **JOGAR:** a loading screen, then the run starts through the existing flow. [open] Final loading screen design; for now a placeholder: lobby background, "Carregando…" and a real progress bar (map and model `.glb` downloads).
+- [decided] **Lobby ↔ run:** entering a run stops the lobby loop and disposes its scene (geometries, materials, textures, its renderer and canvas). Going back rebuilds it. Nothing may leak (memory or state). The run's renderer is created on the first JOGAR and kept, hidden, while in the lobby.
+- [decided] **Back to the lobby:** the mission failed screen (died or time up) has **"Voltar ao lobby"** next to "Jogar de novo", and the pause menu has **"Voltar ao lobby"** too (leaves the run; the next JOGAR starts a new one).
+- [decided] **Saving:** `meta/` keeps `playerName` and `walletCoins` in **IndexedDB** (works in the browser and in the Capacitor WebView; never localStorage). The save has a `version` field and a migration step (`meta/save.ts`).
+- Out of scope in 1.0: working shop, characters and arsenal, friends, ranking, chat, settings, multiplayer, difficulty choice, earning coins, final loading screen.
+
 ## Stack and commands
 
 - [decided] Bun + Vite + TypeScript + **Three.js** + Capacitor (Android). (Replaces PixiJS from the initial 2D idea.)
@@ -131,7 +156,7 @@ src/
 - [provisional] Manual aim, twin-stick, for testing: right virtual joystick aims on mobile, mouse aims on PC. Releasing the right stick keeps the last aim (fire: see the AUTO switch above). Movement does not change the aim. (Replaces "shoot where you move", which made fleeing shoot away from the horde and felt too hard.)
 - [decided] Each weapon has a `targeting`; cards can improve/change it.
 - [idea] Settings option to choose the aim mode: manual (twin-stick/mouse) or aim lock (`nearest`: auto-aim at the closest zombie). Details open.
-- [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed**, back to the lobby (until the lobby exists: a "mission failed" screen with "play again").
+- [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed**: a "mission failed" screen with "Jogar de novo" and "Voltar ao lobby" (see "Lobby").
 - [decided] Intermission between rounds with a **skip button**; when it ends, the next round starts. Round 1 starts right away. No zombies during the intermission.
 - [decided] Zombies get stronger the further you go, so the player needs upgrades (weapon, cards).
 - [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max 120 alive at once, the rest spawn as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
@@ -147,7 +172,7 @@ src/
   - Switching cancels a reload or a swing in progress.
   - There is no firing for **0.35 s** [provisional] (`SWAP_TIME`).
   - Dev `weapon:<id>` puts the weapon in its slot and equips it.
-- [provisional] Run loadout until the lobby exists: rifle + pistol + knife, starting on the pistol (`defaultLoadout`).
+- [provisional] Run loadout until the Arsenal (lobby) works: rifle + pistol + knife, starting on the pistol (`defaultLoadout`).
 - [idea] **Tutorial** starts with the pistol only.
 - [idea] **Loadout in the lobby:** outside the tutorial, the player picks the loadout (primary, secondary, melee) before the run.
 - [idea] **Box (chest):** has **special and modified weapons**.

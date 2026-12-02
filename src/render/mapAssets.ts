@@ -9,6 +9,7 @@ import {
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import startBaseUrl from '../../art/maps/start_base.glb?url'
 import startBasePrefabsUrl from '../../art/maps/start_base_prefabs.glb?url'
+import { type FileProgress, onFile } from './loadProgress'
 
 /** Blender files of each map (by `MapDef.id`). */
 const MAP_FILES: Record<string, { map: string; prefabs: string }> = {
@@ -28,14 +29,23 @@ export function hasMapAssets(mapId: string): boolean {
   return mapId in MAP_FILES
 }
 
+/** Files a map downloads (for a loading bar). */
+export function mapUrls(mapId: string): string[] {
+  const files = MAP_FILES[mapId]
+  return files ? [files.map, files.prefabs] : []
+}
+
 /** Loads the map and its prefab .glb (walls/doors tiers, damage phases, turret, debris). */
-export async function loadMapAssets(mapId: string): Promise<MapAssets | null> {
+export async function loadMapAssets(
+  mapId: string,
+  progress?: FileProgress,
+): Promise<MapAssets | null> {
   const files = MAP_FILES[mapId]
   if (!files) return null
   const loader = new GLTFLoader()
   const [map, prefabs] = await Promise.all([
-    loader.loadAsync(files.map),
-    loader.loadAsync(files.prefabs),
+    loader.loadAsync(files.map, onFile(progress, files.map)),
+    loader.loadAsync(files.prefabs, onFile(progress, files.prefabs)),
   ])
   const cache = new Map<Material, Material>()
   vibrant(map.scene, cache)

@@ -20,6 +20,7 @@ import shotgunUrl from '../../art/weapons/shotgun.glb?url'
 import smgUrl from '../../art/weapons/smg.glb?url'
 import sniperUrl from '../../art/weapons/sniper.glb?url'
 import type { WeaponId } from '../data/weapons'
+import { type FileProgress, onFile } from './loadProgress'
 import { vibrant } from './mapAssets'
 
 /** A weapon model ready to clone, with its own clips by short name (`fire`, `reload`, ...). */
@@ -40,11 +41,21 @@ const URLS: Partial<Record<WeaponId, string>> = {
   axe: axeUrl,
 }
 
+/** Files the weapon models download (for a loading bar). */
+export const WEAPON_URLS: readonly string[] = Object.values(URLS)
+
 /** Loads all weapon models (Lambert materials, like the map). */
-export async function loadWeaponAssets(): Promise<Map<WeaponId, WeaponTemplate>> {
+export async function loadWeaponAssets(
+  progress?: FileProgress,
+): Promise<Map<WeaponId, WeaponTemplate>> {
   const loader = new GLTFLoader()
   const ids = Object.keys(URLS) as WeaponId[]
-  const gltfs = await Promise.all(ids.map((id) => loader.loadAsync(URLS[id] ?? '')))
+  const gltfs = await Promise.all(
+    ids.map((id) => {
+      const url = URLS[id] ?? ''
+      return loader.loadAsync(url, onFile(progress, url))
+    }),
+  )
   const out = new Map<WeaponId, WeaponTemplate>()
   ids.forEach((id, i) => {
     const gltf = gltfs[i]
@@ -79,6 +90,8 @@ export type WeaponView = {
   /** Starts the muzzle flash. */
   flash(): void
   update(dt: number): void
+  /** Frees what this view created (flash mesh, mixers); the weapon clones go with the socket. */
+  dispose(): void
 }
 
 /**
@@ -163,6 +176,16 @@ export function createWeaponView(
       current?.mixer.update(dt)
       flashTimer = Math.max(0, flashTimer - dt)
       flashMesh.visible = flashTimer > 0
+    },
+    dispose() {
+      for (const h of held.values()) {
+        h.mixer.stopAllAction()
+        h.mixer.uncacheRoot(h.root)
+        h.root.removeFromParent()
+      }
+      flashMesh.removeFromParent()
+      flashMesh.geometry.dispose()
+      ;(flashMesh.material as MeshBasicMaterial).dispose()
     },
   }
 }

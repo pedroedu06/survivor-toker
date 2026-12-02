@@ -4,6 +4,8 @@ import { strings } from './strings'
 export type PauseCallbacks = {
   onRestart(): void
   onCopyRun(): void
+  /** Leaves the run and goes back to the lobby. */
+  onBackToLobby(): void
 }
 
 export type PauseMenu = {
@@ -35,6 +37,10 @@ export function createPauseMenu(
     callbacks.onRestart()
   })
   button('hud-button hud-button--ghost', buttons, strings.copyRun, () => callbacks.onCopyRun())
+  button('hud-button hud-button--ghost', buttons, strings.backToLobby, () => {
+    menu.resume()
+    callbacks.onBackToLobby()
+  })
   el('p', 'pause-hint', card).textContent = strings.copyRunHint
 
   let paused = false

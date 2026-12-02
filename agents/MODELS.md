@@ -108,6 +108,8 @@ Known issue: the trooper's `blink` clip also keys `head_face_dead` at scale 1. T
   - reload: `timeScale = clip length / reload time`.
 - Upper bones that a weapon clip does not key (reload and bolt leave the spine and head alone) are filled with the hold pose at load time.
 - Face bone tracks are removed from every clip except `death`. Code blinks the trooper every 2–5 s.
+- **Lobby clips** (whole body, assault rifle in `weapon.R`): `lobby_idle` (2.67 s, loop), `lobby_rifle_up` (3.0 s, one-shot: rifle up on the shoulder), `lobby_scan` (4.0 s, one-shot: looks around with a wink). Used by the lobby (`createLobbyCharacterView`, `LOBBY_ANIMATION` in `data/lobby.ts`): loop + a one-shot every 6–10 s, cross-faded.
+- **Known export issue:** `head_eye_open_L` has **location** keyframes with bad values (metres away from the head) in `idle`, `death`, `lobby_idle` and `lobby_scan`, so an eye flies off when those face tracks play. The code keeps only the **scale** tracks of the face nodes when a clip plays its face (`death`, the lobby one-shots); in the `lobby_idle` loop the code drives the face (blink), like in the run, and it also resets `head_eye_open_L` (clips scale it to 0 for the wink). Fix in Blender: clear the location keys of the face nodes (only scale should be keyed).
 
 Game usage (Three.js): `AnimationMixer`; `idle`/`run` cross-fade by speed; `shoot` should be layered on the upper body (arms/spine) over `run`; `hit` is a short additive/one-shot; `death` clamps on the last frame (`clampWhenFinished = true`, `LoopOnce`).
 

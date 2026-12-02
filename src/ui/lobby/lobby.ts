@@ -1,0 +1,287 @@
+import { DEFAULT_MODE, getMode, type ModeId, modes } from '../../data/modes'
+import { PLAYER_NAME_MAX, sanitizePlayerName } from '../../meta/profile'
+import type { MetaStore } from '../../meta/save'
+import { walletCoins } from '../../meta/wallet'
+import type { CharacterAssets } from '../../render/characters'
+import { createLobbyScene, type FreeArea, type LobbyScene } from '../../render/lobbyScene'
+import { el, onTap, setText } from '../dom'
+import { haptics } from '../haptics'
+import { strings } from '../strings'
+import { type LobbyIcon, lobbyIcons } from './icons'
+
+export type LobbyOptions = {
+  store: MetaStore
+  onPlay(mode: ModeId): void
+}
+
+export type Lobby = {
+  /** Shows the lobby and builds its 3D scene. */
+  show(): void
+  /** Hides it and disposes the 3D scene (nothing of it stays in memory). */
+  hide(): void
+  /** The character models arrived (boot loads them while the lobby is already up). */
+  setCharacters(c: CharacterAssets | null): void
+  readonly visible: boolean
+  /** Debug: the 3D scene's renderer numbers and the measured character / platform. */
+  debug(): unknown
+  /** Debug: play a lobby one-shot now. */
+  playOneShot(name: string): boolean
+}
+
+const MODE_ICON: Record<ModeId, LobbyIcon> = { story: 'story', rush: 'rush', infinity: 'infinity' }
+
+/** How long a placeholder toast stays (ms). */
+const TOAST_MS = 1400
+
+/**
+ * Lobby 1.0 (see "Lobby" in DESIGN.md), Brawl Stars-like landscape layout:
+ * - left column: player name (tap to type), Loja, Personagens, Arsenal;
+ * - center: the 3D soldier on its platform (render/lobbyScene.ts) and two "+" party slots;
+ * - right: wallet coins, friends online and settings on top; Amigos, Ranking, Chat; the mode
+ *   selector and JOGAR (the biggest button) in the thumb corner.
+ * Everything that is not built yet shows "Em construção" / "Em breve". UI only: it never
+ * touches the simulation or the input state.
+ */
+export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
+  const root = el('div', 'lobby', parent)
+  root.hidden = true
+  const stage = el('div', 'lobby-stage', root)
+
+  // ---- Left column ----
+  const left = el('div', 'lobby-left', root)
+  const nameBox = el('label', 'lobby-name', left)
+  el('span', 'lobby-name-icon', nameBox).innerHTML = lobbyIcons.profile
+  const nameInput = el('input', 'lobby-name-input', nameBox)
+  nameInput.type = 'text'
+  nameInput.maxLength = PLAYER_NAME_MAX
+  nameInput.autocomplete = 'off'
+  nameInput.spellcheck = false
+  nameInput.enterKeyHint = 'done'
+  nameInput.setAttribute('aria-label', strings.lobby.playerName)
+  const leftTiles = el('div', 'lobby-tiles', left)
+  tile(leftTiles, 'shop', strings.lobby.shop, () => toast(strings.lobby.underConstruction))
+  tile(leftTiles, 'characters', strings.lobby.characters, () =>
+    toast(strings.lobby.underConstruction),
+  )
+  tile(leftTiles, 'arsenal', strings.lobby.arsenal, () => toast(strings.lobby.underConstruction))
+
+  // ---- Right side ----
+  const right = el('div', 'lobby-right', root)
+  const top = el('div', 'lobby-top', right)
+  const coins = el('div', 'lobby-pill lobby-coins', top)
+  coins.setAttribute('aria-label', strings.lobby.walletCoins)
+  el('span', 'lobby-pill-icon', coins).innerHTML = lobbyIcons.coin
+  const coinsValue = el('span', 'lobby-pill-value', coins)
+  const friendsOnline = button(top, 'lobby-pill lobby-online', () =>
+    toast(strings.lobby.underConstruction),
+  )
+  friendsOnline.setAttribute('aria-label', strings.lobby.friendsOnline)
+  el('span', 'lobby-pill-icon', friendsOnline).innerHTML = lobbyIcons.friends
+  el('span', 'lobby-pill-value', friendsOnline).textContent = '0'
+  const gear = button(top, 'lobby-icon-btn', () => toast(strings.lobby.underConstruction))
+  gear.setAttribute('aria-label', strings.lobby.settings)
+  gear.innerHTML = lobbyIcons.settings
+
+  const rightTiles = el('div', 'lobby-tiles lobby-tiles--right', right)
+  tile(rightTiles, 'friends', strings.lobby.friends, () => toast(strings.lobby.underConstruction))
+  tile(rightTiles, 'ranking', strings.lobby.ranking, () => toast(strings.lobby.underConstruction))
+  tile(rightTiles, 'chat', strings.lobby.chat, () => toast(strings.lobby.underConstruction))
+
+  const bottom = el('div', 'lobby-bottom', right)
+  let mode: ModeId = DEFAULT_MODE
+  const modeButton = button(bottom, 'lobby-mode', () => openModes())
+  const modeIcon = el('span', 'lobby-mode-icon', modeButton)
+  const modeText = el('span', 'lobby-mode-text', modeButton)
+  el('span', 'lobby-mode-caption', modeText).textContent = strings.lobby.mode
+  const modeName = el('span', 'lobby-mode-name', modeText)
+  el('span', 'lobby-mode-chevron', modeButton).innerHTML = lobbyIcons.chevron
+  const play = button(bottom, 'lobby-play', () => {
+    haptics.tick()
+    options.onPlay(mode)
+  })
+  el('span', 'lobby-play-icon', play).innerHTML = lobbyIcons.play
+  el('span', 'lobby-play-label', play).textContent = strings.lobby.play
+
+  // ---- Party slots ("+", disabled: future multiplayer) ----
+  const plusLeft = button(root, 'lobby-plus', () => toast(strings.lobby.comingSoon))
+  const plusRight = button(root, 'lobby-plus', () => toast(strings.lobby.comingSoon))
+  for (const b of [plusLeft, plusRight]) {
+    b.innerHTML = lobbyIcons.plus
+    b.setAttribute('aria-disabled', 'true')
+    b.setAttribute('aria-label', strings.lobby.invite)
+  }
+
+  // ---- Mode list (sheet) ----
+  const sheet = el('div', 'lobby-sheet', root)
+  sheet.hidden = true
+  const sheetCard = el('div', 'lobby-sheet-card', sheet)
+  el('h2', 'lobby-sheet-title', sheetCard).textContent = strings.lobby.modesTitle
+  const modeRows = modes.map((m) => {
+    const row = button(sheetCard, 'lobby-mode-row', () => {
+      if (!m.available) {
+        toast(strings.lobby.comingSoon)
+        return
+      }
+      mode = m.id
+      showMode()
+      closeModes()
+    })
+    row.classList.toggle('locked', !m.available)
+    el('span', 'lobby-mode-icon', row).innerHTML = lobbyIcons[MODE_ICON[m.id]]
+    const text = el('span', 'lobby-mode-text', row)
+    el('span', 'lobby-mode-name', text).textContent = m.name
+    el('span', 'lobby-mode-caption', text).textContent = m.available
+      ? m.detail
+      : `${m.detail} · ${strings.lobby.comingSoon}`
+    const mark = el('span', 'lobby-mode-mark', row)
+    return { m, row, mark }
+  })
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.target === sheet) closeModes()
+  })
+
+  const toastEl = el('div', 'lobby-toast', root)
+  let toastTimer = 0
+
+  function toast(text: string) {
+    haptics.tick()
+    setText(toastEl, text)
+    toastEl.classList.add('show')
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), TOAST_MS)
+  }
+
+  function showMode() {
+    const m = getMode(mode)
+    modeIcon.innerHTML = lobbyIcons[MODE_ICON[m.id]]
+    setText(modeName, m.name)
+    for (const r of modeRows) {
+      const selected = r.m.id === mode
+      r.row.classList.toggle('selected', selected)
+      r.mark.innerHTML = selected ? lobbyIcons.check : r.m.available ? '' : lobbyIcons.lock
+    }
+  }
+
+  function openModes() {
+    showMode()
+    sheet.hidden = false
+  }
+
+  function closeModes() {
+    sheet.hidden = true
+  }
+
+  // ---- Name: saved when the field loses focus or on Enter ----
+  const commitName = () => {
+    const name = sanitizePlayerName(nameInput.value)
+    nameInput.value = name
+    if (name !== options.store.data.playerName) void options.store.save({ playerName: name })
+  }
+  nameInput.addEventListener('focus', () => nameInput.select())
+  nameInput.addEventListener('blur', commitName)
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') nameInput.blur()
+    e.stopPropagation() // typing a name never reaches game shortcuts
+  })
+
+  // ---- 3D scene: created on show, disposed on hide ----
+  let characters: CharacterAssets | null = null
+  let scene: LobbyScene | null = null
+  let raf = 0
+  const anchors = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } }
+
+  const freeArea = (): FreeArea => {
+    const host = root.getBoundingClientRect()
+    const l = left.getBoundingClientRect()
+    const r = rightTiles.getBoundingClientRect()
+    const t = top.getBoundingClientRect()
+    return {
+      left: l.right - host.left,
+      right: r.left - host.left,
+      top: t.bottom - host.top,
+      bottom: host.height,
+    }
+  }
+
+  const layout = () => {
+    if (!scene) return
+    scene.resize(freeArea())
+    scene.plusAnchors(anchors)
+    placePlus(plusLeft, anchors.left)
+    placePlus(plusRight, anchors.right)
+  }
+
+  const buildScene = () => {
+    scene?.dispose()
+    scene = createLobbyScene(stage, characters)
+    layout()
+  }
+
+  const observer = new ResizeObserver(() => layout())
+  // Keep the "+" buttons on the character even while the layout settles (fonts, safe area).
+  const tick = () => {
+    raf = requestAnimationFrame(tick)
+    if (!scene) return
+    scene.plusAnchors(anchors)
+    placePlus(plusLeft, anchors.left)
+    placePlus(plusRight, anchors.right)
+  }
+
+  return {
+    get visible() {
+      return !root.hidden
+    },
+    show() {
+      if (!root.hidden) return
+      root.hidden = false
+      nameInput.value = options.store.data.playerName
+      setText(coinsValue, String(walletCoins(options.store)))
+      closeModes()
+      showMode()
+      buildScene()
+      observer.observe(root)
+      observer.observe(left)
+      observer.observe(right)
+      raf = requestAnimationFrame(tick)
+    },
+    hide() {
+      if (root.hidden) return
+      if (document.activeElement === nameInput) nameInput.blur()
+      root.hidden = true
+      observer.disconnect()
+      cancelAnimationFrame(raf)
+      scene?.dispose()
+      scene = null
+    },
+    setCharacters(c) {
+      characters = c
+      if (!root.hidden) buildScene()
+    },
+    playOneShot: (name) => scene?.playOneShot(name) ?? false,
+    debug() {
+      return { renderer: scene?.info() ?? null, measures: scene?.measures() ?? null }
+    },
+  }
+}
+
+function placePlus(b: HTMLElement, p: { x: number; y: number }) {
+  const off = p.x < -100
+  b.hidden = off
+  if (!off)
+    b.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`
+}
+
+function button(parent: HTMLElement, className: string, fn: () => void): HTMLButtonElement {
+  const b = el('button', className, parent)
+  b.type = 'button'
+  onTap(b, fn)
+  return b
+}
+
+function tile(parent: HTMLElement, icon: LobbyIcon, label: string, fn: () => void) {
+  const b = button(parent, 'lobby-tile', fn)
+  b.setAttribute('aria-label', label)
+  el('span', 'lobby-tile-icon', b).innerHTML = lobbyIcons[icon]
+  el('span', 'lobby-tile-label', b).textContent = label
+  return b
+}
