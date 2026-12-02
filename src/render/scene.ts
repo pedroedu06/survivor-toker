@@ -103,6 +103,8 @@ export type GameRenderer = {
   resize(): void
   /** Draw calls and triangles of the last rendered frame. */
   stats(out: { drawCalls: number; triangles: number }): void
+  /** GPU memory held by this renderer (debug: lobby ↔ run must not leak). */
+  info(): { geometries: number; textures: number }
   /** Turret placement preview (ghosts on the free turret blocks). */
   setTurretPlacement(placement: TurretPlacement): void
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
@@ -485,6 +487,12 @@ export function createGameRenderer(
     stats(out) {
       out.drawCalls = renderer.info.render.calls
       out.triangles = renderer.info.render.triangles
+    },
+    info() {
+      return {
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      }
     },
     dispose() {
       renderer.dispose()
