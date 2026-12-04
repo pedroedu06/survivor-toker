@@ -260,6 +260,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
     },
     setCharacters(c) {
       characters = c
+      arsenal.setWeaponModels(c?.weapons ?? null)
       if (!root.hidden) buildScene()
     },
     playOneShot: (name) => scene?.playOneShot(name) ?? false,

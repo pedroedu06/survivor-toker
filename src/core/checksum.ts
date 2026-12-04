@@ -1,5 +1,5 @@
 import { RARITY_ORDER } from '../data/box'
-import { weaponIndex } from '../data/weapons'
+import { weaponIds, weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
 /**
@@ -26,6 +26,7 @@ export function worldChecksum(world: World): string {
   mix(p.shield)
   mix(world.coins)
   mix(world.kills)
+  for (const id of weaponIds) mix(world.weaponKills[id])
   mix(world.round.number)
   mix(world.round.killed)
   mix(world.round.spawned)

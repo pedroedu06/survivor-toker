@@ -3,6 +3,7 @@ import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
 import { equippedLoadout } from './meta/loadout'
 import { createMetaStore, indexedDbBackend } from './meta/save'
+import { addWeaponXp } from './meta/weaponXp'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
 import { createProgress } from './render/loadProgress'
 import { loadMapAssets, type MapAssets, mapUrls } from './render/mapAssets'
@@ -90,6 +91,7 @@ async function play() {
         onBackToLobby: () => backToLobby(),
         // Read at every run start, so changing the Arsenal between runs takes effect.
         loadout: () => equippedLoadout(store),
+        addXp: (id, amount) => addWeaponXp(store, id, amount),
       })
     }
     lobby.hide() // disposes the lobby's 3D scene

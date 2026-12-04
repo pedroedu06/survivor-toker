@@ -8,7 +8,15 @@ import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
-import { defaultLoadout, SLOT_COUNT, slotOf, startingWeapon, type WeaponDef } from '../data/weapons'
+import {
+  defaultLoadout,
+  SLOT_COUNT,
+  slotOf,
+  startingWeapon,
+  type WeaponDef,
+  type WeaponId,
+  weaponIds,
+} from '../data/weapons'
 import { dailyBoxPool } from './boxPool'
 import { createNavGrid, type NavGrid } from './navGrid'
 import { createRng, type Rng } from './rng'
@@ -217,6 +225,14 @@ export type World = {
   /** Monotonic counter for `Enemy.spawnId`. */
   nextEnemyId: number
   kills: number
+  /**
+   * Kills per weapon id (every entry in `weaponIds`, initialized to 0). This is the per-weapon
+   * XP source for the Arsenal, read directly at run end. Credited in `damageEnemy` to the weapon
+   * HELD at the moment of the kill (`loadout[player.slot]`), so a mid-run swap into that slot
+   * cannot move earlier kills (provisional: a turret or an in-flight projectile still credits
+   * the currently held weapon). Allocated once, zeroed in place by `resetWorld`.
+   */
+  weaponKills: Record<WeaponId, number>
   /** Seconds until the next spawn. */
   spawnTimer: number
   /** Broad phase of active enemies, rebuilt every step. */
@@ -416,6 +432,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.activeEnemies = 0
   world.nextEnemyId = 0
   world.kills = 0
+  for (const id of weaponIds) world.weaponKills[id] = 0
   world.spawnTimer = 0
   world.enemyHash.clear()
   world.coins = 0
@@ -449,6 +466,12 @@ export function setBoxDay(world: World, day: number): void {
  */
 export function setInitialLoadout(world: World, loadout: readonly WeaponDef[]): void {
   world.initialLoadout = makeLoadout(loadout, world.initialWeapon)
+}
+
+function createWeaponKills(): Record<WeaponId, number> {
+  const kills = {} as Record<WeaponId, number>
+  for (const id of weaponIds) kills[id] = 0
+  return kills
 }
 
 function initialBox(): BoxState {
@@ -512,6 +535,7 @@ export function createWorld(options: WorldOptions = {}): World {
     activeEnemies: 0,
     nextEnemyId: 0,
     kills: 0,
+    weaponKills: createWeaponKills(),
     spawnTimer: 0,
     enemyHash: createSpatialHash(arena.halfSize, HASH_CELL_SIZE, arena.maxEnemies),
     queryBuffer: new Int32Array(arena.maxEnemies),

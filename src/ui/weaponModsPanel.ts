@@ -1,0 +1,488 @@
+import {
+  levelProgress,
+  MAX_WEAPON_LEVEL,
+  type WeaponLevelReward,
+  weaponLevel,
+  weaponRewardTrack,
+} from '../data/weaponMods'
+import type { WeaponDef, WeaponId } from '../data/weapons'
+import type { MetaStore } from '../meta/save'
+import { weaponXp } from '../meta/weaponXp'
+import { createWeaponShowcase, type WeaponShowcase } from '../render/weaponShowcase'
+import type { WeaponTemplate } from '../render/weapons'
+import { button, el, setText } from './dom'
+import { haptics } from './haptics'
+import { strings } from './strings'
+import { weaponIconUrl } from './weaponBar'
+
+export type WeaponModsPanel = {
+  readonly root: HTMLElement
+  readonly isOpen: boolean
+  open(def: WeaponDef): void
+  close(): void
+  /** Supplies loaded 3D weapon templates; swaps 2D fallback for 3D immediately if open. */
+  setWeaponModels(models: Map<WeaponId, WeaponTemplate> | null): void
+  /** Called by the Arsenal's capture-phase key listener while this view is open. */
+  handleKeyDown(e: KeyboardEvent, tabOrder: () => HTMLElement[]): void
+}
+
+type NodeState = 'reached' | 'current' | 'locked'
+
+type ShowcaseSlot = {
+  entry: WeaponLevelReward
+  button: HTMLButtonElement
+  iconEl: HTMLElement
+  levelEl: HTMLElement
+  badgeEl: HTMLElement
+  titleEl: HTMLElement
+}
+
+type TrackNode = {
+  entry: WeaponLevelReward
+  button: HTMLButtonElement
+  slot: HTMLElement
+  stateEl: HTMLElement
+  iconEl: HTMLElement
+  titleEl: HTMLElement
+  subEl: HTMLElement
+}
+
+const svg = (body: string) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`
+
+/** Simple flat inline SVGs (24x24, `currentColor`) matching the lobby icon style. */
+export const modIcons = {
+  wrench: svg(
+    '<path d="M21 7.2a5.5 5.5 0 0 1-7.4 5.1l-6.9 6.9a2.1 2.1 0 1 1-3-3l6.9-6.9A5.5 5.5 0 0 1 16.8 3l-3 3 2.2 2.2 3-3A5.5 5.5 0 0 1 21 7.2z" fill="currentColor"/>',
+  ),
+  back: svg(
+    '<path d="M15.5 5 8.5 12l7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  lock: svg(
+    '<rect x="5" y="10.5" width="14" height="10.5" rx="2" fill="currentColor"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="2.2" fill="none"/>',
+  ),
+} as const
+
+/** How many levels PageUp / PageDown jump along the track. */
+const PAGE_STEP = 5
+
+/** How long the placeholder toast stays visible (ms). */
+const TOAST_MS = 1400
+
+const weaponName = (id: string) => strings.weapons[id] ?? id
+
+/**
+ * Populates one reward slot from its track entry. Real rewards will add new `entry.status`
+ * branches here without restructuring the node DOM or the track layout.
+ */
+function renderRewardSlot(node: TrackNode, state: NodeState): string {
+  const { entry, slot, iconEl, titleEl, subEl } = node
+  const m = strings.arsenal.mods
+  slot.dataset.status = entry.status
+  if (entry.status === 'under_construction') {
+    iconEl.innerHTML = state === 'locked' ? modIcons.lock : modIcons.wrench
+    setText(titleEl, m.underConstruction)
+    setText(subEl, m.comingSoon)
+    return m.underConstruction
+  }
+  return ''
+}
+
+/**
+ * Battle-pass style weapon progression track ("MODIFICAR" view inside the Arsenal).
+ * Built once over `weaponRewardTrack` (length = `MAX_WEAPON_LEVEL`) and refreshed for whichever
+ * weapon is opened. Owns no global key listener: the Arsenal forwards key events to `handleKeyDown`.
+ */
+export function createWeaponModsPanel(
+  parent: HTMLElement,
+  store: MetaStore,
+  onClose: () => void,
+): WeaponModsPanel {
+  const m = strings.arsenal.mods
+  const root = el('div', 'wmod', parent)
+  root.hidden = true
+  root.setAttribute('role', 'region')
+  root.setAttribute('aria-label', m.title)
+
+  // ---- Header: Back, weapon identity and equipped mods counter ----
+  const header = el('div', 'wmod-header', root)
+  const backButton = button('wmod-back', header, '', onClose)
+  backButton.setAttribute('aria-label', m.back)
+  backButton.dataset.key = m.keys.back
+  const backIcon = el('span', 'wmod-back-icon', backButton)
+  backIcon.innerHTML = modIcons.back
+  backIcon.setAttribute('aria-hidden', 'true')
+  el('span', 'wmod-back-label', backButton).textContent = m.back
+
+  const weaponBox = el('div', 'wmod-weapon', header)
+  const weaponIcon = el('img', 'wmod-weapon-icon', weaponBox)
+  weaponIcon.alt = ''
+  weaponIcon.draggable = false
+  const weaponTitle = el('h2', 'wmod-weapon-name', weaponBox)
+
+  const counterBadge = el('div', 'wmod-showcase-count', header)
+  const counterIcon = el('span', 'wmod-showcase-count-icon', counterBadge)
+  counterIcon.innerHTML = modIcons.wrench
+  counterIcon.setAttribute('aria-hidden', 'true')
+  const counterText = el('span', 'wmod-showcase-count-text', counterBadge)
+
+  // ---- Showcase: 3D weapon model (or 2D fallback) surrounded by placeholder mod slots ----
+  const showcaseEl = el('section', 'wmod-showcase', root)
+  const showcaseBg = el('div', 'wmod-showcase-bg', showcaseEl)
+  showcaseBg.setAttribute('aria-hidden', 'true')
+  el('div', 'wmod-showcase-grid', showcaseBg)
+  const rings = el('div', 'wmod-showcase-rings', showcaseBg)
+  el('span', 'wmod-showcase-ring wmod-showcase-ring--outer', rings)
+  el('span', 'wmod-showcase-ring wmod-showcase-ring--inner', rings)
+
+  const stageEl = el('div', 'wmod-showcase-stage', showcaseEl)
+  const viewportEl = el('div', 'wmod-showcase-viewport', stageEl)
+  const fallbackImg = el('img', 'wmod-showcase-fallback', stageEl)
+  fallbackImg.alt = ''
+  fallbackImg.draggable = false
+
+  const slotsWrap = el('div', 'wmod-showcase-slots', showcaseEl)
+  const leftCol = el('div', 'wmod-showcase-col wmod-showcase-col--left', slotsWrap)
+  const rightCol = el('div', 'wmod-showcase-col wmod-showcase-col--right', slotsWrap)
+  const half = Math.ceil(weaponRewardTrack.length / 2)
+
+  // ---- XP progress bar (between showcase and track) ----
+  const progressBox = el('div', 'wmod-progress', root)
+  const progressMeta = el('div', 'wmod-progress-meta', progressBox)
+  const levelText = el('span', 'wmod-level', progressMeta)
+  const xpText = el('span', 'wmod-xp-text', progressMeta)
+  const xpBar = el('div', 'wmod-xpbar', progressBox)
+  xpBar.setAttribute('role', 'progressbar')
+  xpBar.setAttribute('aria-valuemin', '0')
+  const xpFill = el('div', 'wmod-xpbar-fill', xpBar)
+
+  // ---- Horizontal scrollable battle-pass track ----
+  const trackWrap = el('div', 'wmod-track-wrap', root)
+  trackWrap.dataset.key = m.keys.track
+  const track = el('div', 'wmod-track', trackWrap)
+  track.setAttribute('role', 'group')
+
+  track.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      if (track.scrollWidth <= track.clientWidth) return
+      e.preventDefault()
+      track.scrollLeft += e.deltaY
+    },
+    { passive: false },
+  )
+
+  const toastEl = el('div', 'wmod-toast', root)
+  toastEl.setAttribute('role', 'status')
+  let toastTimer = 0
+
+  let isOpen = false
+  /** Index into `nodes` of the one track item currently in the tab order. */
+  let roving = 0
+  let scrollRaf = 0
+  let currentWeapon: WeaponDef | null = null
+  let weaponModels: Map<WeaponId, WeaponTemplate> | null = null
+  let showcase: WeaponShowcase | null = null
+
+  function disposeShowcase() {
+    showcase?.dispose()
+    showcase = null
+    fallbackImg.hidden = false
+    stageEl.classList.remove('wmod-showcase-stage--3d')
+  }
+
+  function syncShowcase() {
+    if (!isOpen || !currentWeapon) return
+    const id = currentWeapon.id
+    const url = weaponIconUrl(id)
+    if (fallbackImg.getAttribute('src') !== url) fallbackImg.src = url
+
+    if (!weaponModels?.has(id)) {
+      disposeShowcase()
+      return
+    }
+
+    if (!showcase) {
+      try {
+        showcase = createWeaponShowcase(viewportEl)
+      } catch {
+        showcase = null
+      }
+    }
+
+    const shown3d = showcase ? showcase.show(id, weaponModels) : false
+    fallbackImg.hidden = shown3d
+    stageEl.classList.toggle('wmod-showcase-stage--3d', shown3d)
+  }
+
+  function showToast(text: string) {
+    haptics.tick()
+    setText(toastEl, text)
+    toastEl.classList.add('show')
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), TOAST_MS)
+  }
+
+  function setRoving(index: number) {
+    if (nodes.length === 0) return
+    roving = Math.min(nodes.length - 1, Math.max(0, index))
+    nodes.forEach((n, i) => {
+      n.button.tabIndex = i === roving ? 0 : -1
+    })
+  }
+
+  function scrollNodeIntoView(index: number, behavior: ScrollBehavior) {
+    const node = nodes[index]?.button
+    if (!node) return
+    const target = node.offsetLeft + node.offsetWidth / 2 - track.clientWidth / 2
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+    const left = Math.min(maxScroll, Math.max(0, target))
+    if (typeof track.scrollTo === 'function') {
+      track.scrollTo({ left, behavior })
+    } else {
+      track.scrollLeft = left
+    }
+  }
+
+  function focusNode(index: number, behavior: ScrollBehavior = 'smooth') {
+    const clamped = Math.min(nodes.length - 1, Math.max(0, index))
+    const node = nodes[clamped]?.button
+    if (!node) return
+    setRoving(clamped)
+    node.focus({ preventScroll: true })
+    scrollNodeIntoView(clamped, behavior)
+  }
+
+  const activeNode = () => nodes.findIndex((n) => n.button === document.activeElement)
+
+  function activateNode(index: number) {
+    setRoving(index)
+    const node = nodes[index]
+    if (!node) return
+    if (node.entry.status === 'under_construction') {
+      showToast(m.underConstruction)
+    }
+  }
+
+  function activateShowcaseSlot(index: number) {
+    setRoving(index)
+    scrollNodeIntoView(index, 'smooth')
+    const slot = showcaseSlots[index]
+    if (!slot) return
+    if (slot.entry.status === 'under_construction') {
+      showToast(m.underConstruction)
+    }
+  }
+
+  // Build one showcase mod slot per entry in `weaponRewardTrack` (left 1..5, right 6..10).
+  const showcaseSlots: ShowcaseSlot[] = weaponRewardTrack.map((entry, i) => {
+    const col = i < half ? leftCol : rightCol
+    const slotBtn = button('wmod-showcase-slot', col, '', () => activateShowcaseSlot(i))
+    slotBtn.tabIndex = -1
+    slotBtn.dataset.level = String(entry.level)
+
+    const iconEl = el('span', 'wmod-showcase-slot-icon', slotBtn)
+    iconEl.setAttribute('aria-hidden', 'true')
+    const body = el('span', 'wmod-showcase-slot-body', slotBtn)
+    const topRow = el('span', 'wmod-showcase-slot-top', body)
+    const levelEl = el('span', 'wmod-showcase-slot-lvl', topRow)
+    const badgeEl = el('span', 'wmod-showcase-slot-badge', topRow)
+    const titleEl = el('span', 'wmod-showcase-slot-title', body)
+    return { entry, button: slotBtn, iconEl, levelEl, badgeEl, titleEl }
+  })
+
+  // Build one node per entry in `weaponRewardTrack` (length = MAX_WEAPON_LEVEL).
+  const nodes: TrackNode[] = weaponRewardTrack.map((entry, i) => {
+    const nodeBtn = button('wmod-node', track, '', () => activateNode(i))
+    nodeBtn.dataset.level = String(entry.level)
+
+    const rail = el('span', 'wmod-rail', nodeBtn)
+    rail.setAttribute('aria-hidden', 'true')
+    el('span', 'wmod-rail-line wmod-rail-line--left', rail)
+    el('span', 'wmod-tier', rail).textContent = String(entry.level)
+    el('span', 'wmod-rail-line wmod-rail-line--right', rail)
+
+    const slot = el('span', 'wmod-slot', nodeBtn)
+    const stateEl = el('span', 'wmod-slot-state', slot)
+    const iconEl = el('span', 'wmod-slot-icon', slot)
+    iconEl.setAttribute('aria-hidden', 'true')
+    const titleEl = el('span', 'wmod-slot-title', slot)
+    const subEl = el('span', 'wmod-slot-sub', slot)
+
+    nodeBtn.addEventListener('focus', () => setRoving(i))
+    return { entry, button: nodeBtn, slot, stateEl, iconEl, titleEl, subEl }
+  })
+
+  function open(def: WeaponDef) {
+    const name = weaponName(def.id)
+    const xp = weaponXp(store, def.id)
+    const level = weaponLevel(xp)
+    const progress = levelProgress(xp)
+
+    // Header: weapon icon and name; XP progress bar below the showcase.
+    const url = weaponIconUrl(def.id)
+    if (weaponIcon.getAttribute('src') !== url) weaponIcon.src = url
+    setText(weaponTitle, name)
+    showcaseEl.setAttribute('aria-label', m.showcaseLabel(name))
+    setText(levelText, m.levelOf(level, MAX_WEAPON_LEVEL))
+    setText(
+      xpText,
+      progress.maxed ? m.maxLevel : m.xpProgress(progress.xpIntoLevel, progress.xpForNext),
+    )
+
+    // Showcase slots: reached levels are auto-equipped placeholders until real mods exist.
+    let equippedCount = 0
+    for (const slot of showcaseSlots) {
+      const equipped = slot.entry.level <= level
+      if (equipped) equippedCount++
+      slot.button.dataset.state = equipped ? 'equipped' : 'locked'
+      slot.button.classList.toggle('wmod-showcase-slot--equipped', equipped)
+      slot.button.classList.toggle('wmod-showcase-slot--locked', !equipped)
+      slot.iconEl.innerHTML = equipped ? modIcons.wrench : modIcons.lock
+      setText(
+        slot.levelEl,
+        equipped ? m.levelShort(slot.entry.level) : m.levelNumber(slot.entry.level),
+      )
+      setText(slot.badgeEl, equipped ? m.equipped : m.locked)
+      setText(slot.titleEl, m.underConstruction)
+      slot.button.setAttribute(
+        'aria-label',
+        equipped
+          ? m.slotEquippedLabel(slot.entry.level, m.underConstruction)
+          : m.slotLockedLabel(slot.entry.level, m.underConstruction),
+      )
+    }
+    setText(counterText, m.equippedCount(equippedCount, showcaseSlots.length))
+
+    const fillFraction = progress.maxed ? 1 : Math.min(1, Math.max(0, progress.fraction))
+    xpFill.style.setProperty('--p', String(fillFraction))
+    xpBar.classList.toggle('wmod-xpbar--maxed', progress.maxed)
+    xpBar.setAttribute('aria-valuemax', String(progress.xpForNext))
+    xpBar.setAttribute('aria-valuenow', String(progress.xpIntoLevel))
+    xpBar.setAttribute('aria-label', m.xpBarLabel(name, level, MAX_WEAPON_LEVEL))
+    track.setAttribute('aria-label', m.trackLabel(name))
+
+    // Track nodes: distinguish reached, current and locked levels.
+    for (const node of nodes) {
+      const state: NodeState =
+        node.entry.level < level ? 'reached' : node.entry.level === level ? 'current' : 'locked'
+      node.button.dataset.state = state
+      node.button.classList.toggle('wmod-node--reached', state === 'reached')
+      node.button.classList.toggle('wmod-node--current', state === 'current')
+      node.button.classList.toggle('wmod-node--locked', state === 'locked')
+      if (state === 'current') node.button.setAttribute('aria-current', 'step')
+      else node.button.removeAttribute('aria-current')
+
+      const stateLabel =
+        state === 'current' ? m.currentLevel : state === 'reached' ? m.reached : m.locked
+      setText(node.stateEl, stateLabel)
+      const rewardStatus = renderRewardSlot(node, state)
+      node.button.setAttribute(
+        'aria-label',
+        m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
+      )
+    }
+
+    const currentIndex = Math.min(nodes.length - 1, Math.max(0, level - 1))
+    setRoving(currentIndex)
+    currentWeapon = def
+    isOpen = true
+    root.hidden = false
+    window.clearTimeout(toastTimer)
+    toastEl.classList.remove('show')
+    syncShowcase()
+
+    nodes[roving]?.button.focus({ preventScroll: true })
+    cancelAnimationFrame(scrollRaf)
+    scrollRaf = requestAnimationFrame(() => scrollNodeIntoView(roving, 'auto'))
+  }
+
+  function close() {
+    if (!isOpen) return
+    isOpen = false
+    currentWeapon = null
+    disposeShowcase()
+    root.hidden = true
+    cancelAnimationFrame(scrollRaf)
+    window.clearTimeout(toastTimer)
+    toastEl.classList.remove('show')
+  }
+
+  function setWeaponModels(models: Map<WeaponId, WeaponTemplate> | null) {
+    weaponModels = models
+    if (isOpen) syncShowcase()
+  }
+
+  function handleKeyDown(e: KeyboardEvent, tabOrder: () => HTMLElement[]) {
+    const key = e.key
+
+    if (key === 'Escape') {
+      e.preventDefault()
+      if (!e.repeat) onClose()
+      return
+    }
+
+    const active = document.activeElement
+    const inside = !!active && root.contains(active)
+
+    if (key === 'Tab') {
+      const order = tabOrder()
+      const first = order[0]
+      const last = order[order.length - 1]
+      if (!first || !last) return
+      if (!inside || (e.shiftKey && active === first)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+      return
+    }
+
+    if (
+      key === 'ArrowLeft' ||
+      key === 'ArrowRight' ||
+      key === 'ArrowUp' ||
+      key === 'ArrowDown' ||
+      key === 'Home' ||
+      key === 'End' ||
+      key === 'PageUp' ||
+      key === 'PageDown'
+    ) {
+      e.preventDefault()
+      const at = activeNode()
+      if (at < 0) {
+        focusNode(roving, 'smooth')
+        return
+      }
+      const last = nodes.length - 1
+      let to = at
+      if (key === 'Home') to = 0
+      else if (key === 'End') to = last
+      else if (key === 'ArrowRight' || key === 'ArrowDown') to = at + 1
+      else if (key === 'ArrowLeft' || key === 'ArrowUp') to = at - 1
+      else if (key === 'PageDown') to = at + PAGE_STEP
+      else if (key === 'PageUp') to = at - PAGE_STEP
+      focusNode(Math.min(last, Math.max(0, to)), 'smooth')
+      return
+    }
+
+    if ((key === 'Enter' || key === ' ') && !inside) {
+      e.preventDefault()
+      focusNode(roving, 'smooth')
+    }
+  }
+
+  return {
+    root,
+    get isOpen() {
+      return isOpen
+    },
+    open,
+    close,
+    setWeaponModels,
+    handleKeyDown,
+  }
+}

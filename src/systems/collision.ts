@@ -57,6 +57,9 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
     e.active = false
     world.activeEnemies--
     world.kills++
+    // Per-weapon XP source: credit the weapon held right now (see `World.weaponKills`).
+    const held = world.loadout[world.player.slot]
+    if (held) world.weaponKills[held.id]++
     world.round.killed++
   }
 }

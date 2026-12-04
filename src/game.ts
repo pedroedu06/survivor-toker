@@ -14,7 +14,14 @@ import { stepWorld } from './core/step'
 import { createWorld, resetWorld, setBoxDay, setInitialLoadout } from './core/world'
 import { dayIndex } from './data/box'
 import { type Side, startBase } from './data/maps'
-import { defaultLoadout, type WeaponDef, type WeaponId, weaponById } from './data/weapons'
+import { XP_PER_KILL } from './data/weaponMods'
+import {
+  defaultLoadout,
+  type WeaponDef,
+  type WeaponId,
+  weaponById,
+  weaponIds,
+} from './data/weapons'
 import { botInput } from './dev/bot'
 import { createDebugOverlay, isDebugEnabled } from './dev/debug'
 import { createDevPanel } from './dev/devPanel'
@@ -58,6 +65,11 @@ export type GameOptions = {
    * runs, and the `World` is created once). Left out in tests and tools: `defaultLoadout` then.
    */
   loadout?(): readonly WeaponId[]
+  /**
+   * Banks weapon XP when a run ends (see "Weapon mods" in DESIGN.md). Left out in tests and
+   * tools, which then earn no XP.
+   */
+  addXp?(id: WeaponId, amount: number): void
 }
 
 export type Game = {
@@ -127,6 +139,25 @@ export function createGame(options: GameOptions): Game {
   let speed = 1
   let botOn = false
   let replay: { playback: InputPlayback; expected: string } | null = null
+  /** True once the current run's kills became weapon XP, so no exit banks them twice. */
+  let banked = false
+
+  /**
+   * Turns the finished run's per-weapon kills into weapon XP and writes it to the save. Called when
+   * a run ends: starting another one (which resets `weaponKills`) or going back to the lobby.
+   *
+   * `banked` is what makes this safe, and it covers two separate cases: both exits can run for the
+   * same run (back to the lobby, then JOGAR) while `weaponKills` is only cleared by `resetWorld`,
+   * and a replayed run is marked banked up front in `startReplay` so it can never award XP.
+   */
+  function bankWeaponXp() {
+    if (banked || replay || !options.addXp) return
+    banked = true
+    for (const id of weaponIds) {
+      const kills = world.weaponKills[id]
+      if (kills > 0) options.addXp(id, kills * XP_PER_KILL)
+    }
+  }
 
   /**
    * Starts a run. `loadout` replays a logged run: a pasted run must be rebuilt with the loadout
@@ -139,6 +170,8 @@ export function createGame(options: GameOptions): Game {
     day = today(),
     loadout: readonly WeaponDef[] = equipped(),
   ) {
+    // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
+    bankWeaponXp()
     // Auto-fire choice lasts for the session (settings will store it later): a new run starts
     // with AUTO on, so switch it off again on the first step if the player had it off.
     const manual = keepAutoFire && !world.player.autoFire
@@ -154,6 +187,7 @@ export function createGame(options: GameOptions): Game {
     recorder.reset(seed)
     steps = 0
     replay = null
+    banked = false
     errors.clear()
   }
 
@@ -251,6 +285,10 @@ export function createGame(options: GameOptions): Game {
       // The logged loadout, not the equipped one: `replayRun` does the same, so the in-game
       // replay and `bun run replay` agree on what the recorded checksum means.
       restartRun(log.seed, false, log.day ?? 0, runLoadout(log).map(weaponById))
+      // A replayed run must never award XP. Checking `replay` is not enough: `step` clears it the
+      // moment playback finishes, and the next exit would then bank the replayed kills (pasting
+      // the same run again and again would farm XP). Marking the run banked up front closes that.
+      banked = true
       replay = { playback: createInputPlayback(log), expected: log.checksum }
       modal.close()
     } catch (e) {
@@ -480,6 +518,8 @@ export function createGame(options: GameOptions): Game {
       raf = requestAnimationFrame(frame)
     },
     suspend() {
+      // Leaving to the lobby ends the run, so its kills become weapon XP here too.
+      bankWeaponXp()
       active = false
       cancelAnimationFrame(raf)
       pause.resume()

@@ -4,6 +4,7 @@ import { equippedLoadout, setEquippedSlot } from './loadout'
 import { DEFAULT_PLAYER_NAME, PLAYER_NAME_MAX, sanitizePlayerName } from './profile'
 import { createMetaStore, defaultSave, memoryBackend, migrate, SAVE_VERSION } from './save'
 import { setWalletCoins, walletCoins } from './wallet'
+import { addWeaponXp, allWeaponXp, weaponXp } from './weaponXp'
 
 describe('meta save migration', () => {
   test('nothing / garbage -> defaults', () => {
@@ -17,6 +18,7 @@ describe('meta save migration', () => {
       playerName: 'Pedro',
       walletCoins: 120,
       loadout: ['assault_rifle', 'pistol', 'knife'] as WeaponId[],
+      weaponXp: {},
     })
   })
 
@@ -37,7 +39,7 @@ describe('loadout migration', () => {
     const s = migrate({ version: 1, playerName: 'Ana', walletCoins: 5 })
     expect(s.loadout).toEqual(DEFAULT)
     expect(s.playerName).toBe('Ana')
-    expect(s.version).toBe(2)
+    expect(s.version).toBe(SAVE_VERSION)
   })
 
   test('valid loadout round-trips', () => {
@@ -92,6 +94,67 @@ describe('loadout migration', () => {
     const b = createMetaStore(backend)
     await b.load()
     expect(equippedLoadout(b)).toEqual(['sniper', 'pistol', 'axe'])
+  })
+})
+
+describe('weapon XP migration', () => {
+  test('v1 and v2 saves migrate to zero XP', () => {
+    expect(migrate({ version: 1, playerName: 'Ana' }).weaponXp).toEqual({})
+    const v2 = migrate({ version: 2, loadout: ['shotgun', 'pistol', 'katana'] })
+    expect(v2.weaponXp).toEqual({})
+    expect(v2.version).toBe(3)
+    expect(v2.loadout).toEqual(['shotgun', 'pistol', 'katana'])
+  })
+
+  test('valid XP map round-trips', () => {
+    const weaponXp = { shotgun: 120, knife: 5.5 }
+    const s = migrate({ version: 3, weaponXp })
+    expect(s.weaponXp).toEqual(weaponXp)
+    expect(migrate(s)).toEqual(s)
+  })
+
+  test('unknown id is dropped without losing the others', () => {
+    expect(migrate({ weaponXp: { nope: 10, shotgun: 7 } }).weaponXp).toEqual({ shotgun: 7 })
+  })
+
+  test('bad value becomes 0 without losing the others', () => {
+    const bad = {
+      shotgun: -1,
+      knife: Number.NaN,
+      axe: '5',
+      smg: Number.POSITIVE_INFINITY,
+      sniper: null,
+      pistol: 40,
+    }
+    expect(migrate({ weaponXp: bad }).weaponXp).toEqual({
+      shotgun: 0,
+      knife: 0,
+      axe: 0,
+      smg: 0,
+      sniper: 0,
+      pistol: 40,
+    })
+  })
+
+  test('non-object weaponXp gives an empty map', () => {
+    for (const v of [7, 'x', null, [1, 2]]) expect(migrate({ weaponXp: v }).weaponXp).toEqual({})
+  })
+
+  test('addWeaponXp accumulates, persists and ignores bad amounts', async () => {
+    const backend = memoryBackend()
+    const a = createMetaStore(backend)
+    await a.load()
+    addWeaponXp(a, 'shotgun', 10)
+    addWeaponXp(a, 'shotgun', 5)
+    addWeaponXp(a, 'knife', 1)
+    for (const bad of [0, -3, Number.NaN, Number.POSITIVE_INFINITY]) addWeaponXp(a, 'axe', bad)
+    expect(weaponXp(a, 'shotgun')).toBe(15)
+    expect(weaponXp(a, 'axe')).toBe(0)
+    expect(allWeaponXp(a)).toEqual({ shotgun: 15, knife: 1 })
+    await a.save({})
+    const b = createMetaStore(backend)
+    await b.load()
+    expect(allWeaponXp(b)).toEqual({ shotgun: 15, knife: 1 })
   })
 })
 

@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
+import { shotgun, type WeaponId, weaponIds } from '../data/weapons'
+import { botInput } from '../dev/bot'
+import { equipWeapon } from '../systems/weapons'
+import { worldChecksum } from './checksum'
 import { createInputState } from './input'
+import { createInputRecorder, quantizeInput } from './inputLog'
 import { FIXED_DT } from './loop'
+import { replayRun } from './replay'
 import { stepWorld } from './step'
 import { createWorld, resetWorld } from './world'
 
@@ -61,5 +67,97 @@ describe('resetWorld dev state', () => {
     world.debugGod = true
     resetWorld(world)
     expect(world.debugGod).toBe(false)
+  })
+})
+
+describe('weaponKills (per-weapon XP source)', () => {
+  const SEGMENT = 60 * 40 // 40 s holding each slot
+
+  test('kills are credited to the held weapon, reset on play again, and replay identically', () => {
+    const seed = 11
+    const world = createWorld({ seed })
+    const recorder = createInputRecorder(seed)
+    const input = createInputState()
+    const order = [0, 1, 2, 1]
+    const ticks = SEGMENT * order.length
+    const killsAtSegmentEnd: Record<WeaponId, number>[] = []
+
+    for (let t = 0; t < ticks; t++) {
+      botInput(world, input)
+      input.switchWeapon = t % SEGMENT === 0 ? (order[t / SEGMENT] as number) : -1
+      input.dev = t === 0 ? 'god:1' : ''
+      quantizeInput(input)
+      recorder.record(t, input)
+      stepWorld(world, input, FIXED_DT)
+      if ((t + 1) % SEGMENT === 0) killsAtSegmentEnd.push({ ...world.weaponKills })
+    }
+
+    // Every weapon id is tracked and every kill is credited to exactly one weapon.
+    expect(Object.keys(world.weaponKills)).toEqual([...weaponIds])
+    expect(weaponIds.reduce((sum, id) => sum + world.weaponKills[id], 0)).toBe(world.kills)
+    // Per segment, only the weapon held during that segment gained kills.
+    let prev = Object.fromEntries(weaponIds.map((id) => [id, 0])) as Record<WeaponId, number>
+    killsAtSegmentEnd.forEach((now, i) => {
+      const heldId = world.loadout[order[i] as number]?.id
+      for (const id of weaponIds) {
+        if (id !== heldId) expect(now[id]).toBe(prev[id])
+      }
+      prev = now
+    })
+    expect(world.weaponKills.assault_rifle).toBeGreaterThan(0)
+    expect(world.weaponKills.pistol).toBeGreaterThan(0)
+    expect(world.weaponKills.shotgun).toBe(0)
+
+    // A replay recomputes the same per-weapon kills, and the checksum covers them.
+    const log = recorder.export(ticks, worldChecksum(world), 'test')
+    const replay = replayRun(log)
+    expect(replay.matches).toBe(true)
+    expect(replay.world.weaponKills).toEqual(world.weaponKills)
+
+    // Play again zeroes them in place (same record, no allocation).
+    const counts = world.weaponKills
+    const before = worldChecksum(world)
+    resetWorld(world)
+    expect(world.weaponKills).toBe(counts)
+    for (const id of weaponIds) expect(world.weaponKills[id]).toBe(0)
+    expect(worldChecksum(world)).not.toBe(before)
+  })
+
+  test('mid-run equipWeapon swap into the same slot keeps earlier kills on the first weapon', () => {
+    const world = createWorld({ seed: 11 })
+    const input = createInputState()
+
+    // Kill zombies with assault_rifle in slot 0.
+    for (let t = 0; t < SEGMENT; t++) {
+      botInput(world, input)
+      input.switchWeapon = t === 0 ? 0 : -1
+      input.dev = t === 0 ? 'god:1' : ''
+      quantizeInput(input)
+      stepWorld(world, input, FIXED_DT)
+    }
+
+    const rifleKills = world.weaponKills.assault_rifle
+    expect(rifleKills).toBeGreaterThan(0)
+    expect(world.weaponKills.shotgun).toBe(0)
+
+    // Mid-run swap (like the Mystery Box) replaces slot 0 with shotgun.
+    equipWeapon(world, shotgun)
+    expect(world.loadout[0]?.id).toBe('shotgun')
+    expect(world.player.slot).toBe(0)
+    expect(world.weaponKills.assault_rifle).toBe(rifleKills)
+    expect(world.weaponKills.shotgun).toBe(0)
+
+    // Subsequent kills go to shotgun while assault_rifle keeps its earlier kills.
+    for (let t = 0; t < SEGMENT; t++) {
+      botInput(world, input)
+      input.switchWeapon = -1
+      input.dev = ''
+      quantizeInput(input)
+      stepWorld(world, input, FIXED_DT)
+    }
+
+    expect(world.weaponKills.assault_rifle).toBe(rifleKills)
+    expect(world.weaponKills.shotgun).toBeGreaterThan(0)
+    expect(weaponIds.reduce((sum, id) => sum + world.weaponKills[id], 0)).toBe(world.kills)
   })
 })

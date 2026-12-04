@@ -2982,3 +2982,1088 @@ button {
     min-height: 0;
   }
 }
+
+/* ---------- Weapon mods (Arsenal "MODIFICAR" screen, own namespace) ---------- */
+.wmod-card-lvl {
+  position: absolute;
+  top: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  padding: calc(3 * var(--u)) calc(7 * var(--u));
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  color: var(--gold);
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.wmod-selected:not(.equipped) {
+  box-shadow: inset 0 0 0 max(2px, calc(2 * var(--u))) var(--blue);
+}
+
+.wmod-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(10 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 6%);
+}
+
+.wmod-bar[hidden] {
+  display: none;
+}
+
+.wmod-bar-info {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-width: 0;
+}
+
+.wmod-bar-icon {
+  flex: none;
+  width: auto;
+  max-width: calc(64 * var(--u));
+  height: calc(32 * var(--u));
+  object-fit: contain;
+}
+
+.wmod-bar-text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  min-width: 0;
+}
+
+.wmod-bar-name {
+  font:
+    900 calc(15 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wmod-bar-level {
+  font:
+    800 calc(12 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.wmod-open {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  min-width: max(48px, calc(48 * var(--u)));
+  min-height: max(48px, calc(48 * var(--u)));
+  padding: 0 calc(18 * var(--u));
+  border: 0;
+  border-radius: calc(12 * var(--u));
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 calc(3 * var(--u)) 0 var(--gold-dark);
+  font:
+    900 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wmod-open:active {
+  scale: 0.96;
+}
+
+.wmod-open-icon {
+  display: inline-flex;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.wmod-open-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Full-screen MODIFICAR subview inside the Arsenal dialog ---- */
+.wmod {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+  padding: calc(var(--st) + 10 * var(--u)) calc(var(--sr) + 12 * var(--u))
+    calc(var(--sb) + 10 * var(--u)) calc(var(--sl) + 12 * var(--u));
+  background: rgb(14 17 28 / 98%);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+.wmod[hidden] {
+  display: none;
+}
+
+.wmod-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+
+.wmod-back {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  min-width: max(48px, calc(48 * var(--u)));
+  min-height: max(48px, calc(48 * var(--u)));
+  padding: 0 calc(14 * var(--u));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font:
+    900 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wmod-back:active {
+  scale: 0.95;
+}
+
+.wmod-back-icon {
+  display: inline-flex;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.wmod-back-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wmod-weapon {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.wmod-weapon-icon {
+  flex: none;
+  width: auto;
+  max-width: calc(80 * var(--u));
+  height: calc(40 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(2 * var(--u)) 0 rgb(0 0 0 / 35%));
+}
+
+.wmod-weapon-name {
+  margin: 0;
+  font:
+    900 calc(20 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wmod-progress {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5 * var(--u));
+  flex: 1 1 calc(180 * var(--u));
+  min-width: calc(130 * var(--u));
+  max-width: calc(360 * var(--u));
+  margin-left: auto;
+}
+
+.wmod-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+}
+
+.wmod-level {
+  font:
+    900 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wmod-xp-text {
+  font:
+    800 calc(12 * var(--u)) / 1 system-ui,
+    sans-serif;
+  color: rgb(255 255 255 / 78%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wmod-xpbar {
+  width: 100%;
+  height: calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.wmod-xpbar-fill {
+  width: calc(var(--p, 0) * 100%);
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-dark), var(--gold));
+  transition: width 160ms ease-out;
+}
+
+.wmod-xpbar--maxed .wmod-xpbar-fill {
+  background: linear-gradient(90deg, var(--gold), #fff0a8);
+}
+
+/* ---- Battle-pass progression track ---- */
+.wmod-track-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.wmod-track {
+  display: flex;
+  align-items: stretch;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  padding: calc(12 * var(--u)) calc(8 * var(--u));
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 22%) transparent;
+}
+
+.wmod-node {
+  flex: 0 0 calc(134 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(8 * var(--u));
+  min-width: 48px;
+  min-height: max(48px, calc(168 * var(--u)));
+  padding: calc(4 * var(--u)) calc(5 * var(--u));
+  border: 0;
+  border-radius: calc(14 * var(--u));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  scroll-snap-align: center;
+  touch-action: pan-x;
+}
+
+.wmod-rail {
+  display: flex;
+  align-items: center;
+  width: calc(100% + 10 * var(--u));
+  margin: 0 calc(-5 * var(--u));
+}
+
+.wmod-rail-line {
+  flex: 1;
+  height: calc(4 * var(--u));
+  background: rgb(255 255 255 / 14%);
+}
+
+.wmod-node--reached .wmod-rail-line,
+.wmod-node--current .wmod-rail-line--left {
+  background: var(--gold);
+}
+
+.wmod-node:first-child .wmod-rail-line--left,
+.wmod-node:last-child .wmod-rail-line--right {
+  background: transparent;
+}
+
+.wmod-tier {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  color: rgb(255 255 255 / 65%);
+  font:
+    900 calc(13 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.wmod-node--reached .wmod-tier {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.wmod-node--current .wmod-tier {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 calc(3 * var(--u)) rgb(255 210 79 / 35%),
+    0 calc(2 * var(--u)) calc(10 * var(--u)) rgb(255 210 79 / 40%);
+}
+
+.wmod-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  padding: calc(10 * var(--u)) calc(8 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: linear-gradient(var(--card-hi), var(--card));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  transition:
+    filter 100ms ease-out,
+    scale 80ms ease-out;
+}
+
+.wmod-node--reached .wmod-slot {
+  box-shadow: inset 0 0 0 max(2px, calc(2 * var(--u))) rgb(91 209 106 / 55%);
+}
+
+.wmod-node--current .wmod-slot {
+  background: linear-gradient(#424e82, var(--card));
+  box-shadow:
+    inset 0 0 0 max(2px, calc(3 * var(--u))) var(--gold),
+    0 calc(4 * var(--u)) calc(16 * var(--u)) rgb(255 210 79 / 22%);
+}
+
+.wmod-node--locked .wmod-slot {
+  opacity: 0.55;
+  background: linear-gradient(rgb(44 52 80 / 65%), rgb(32 38 58 / 65%));
+}
+
+.wmod-node:active .wmod-slot {
+  scale: 0.96;
+}
+
+.wmod-slot-state {
+  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: rgb(255 255 255 / 72%);
+  font:
+    800 calc(9 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.wmod-node--reached .wmod-slot-state {
+  background: rgb(91 209 106 / 20%);
+  color: var(--green);
+}
+
+.wmod-node--current .wmod-slot-state {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.wmod-slot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  color: rgb(255 255 255 / 80%);
+}
+
+.wmod-slot-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wmod-node--current .wmod-slot-icon {
+  color: var(--gold);
+}
+
+.wmod-node--locked .wmod-slot-icon {
+  color: rgb(255 255 255 / 55%);
+}
+
+.wmod-slot-title {
+  font:
+    800 calc(12 * var(--u)) / 1.15 system-ui,
+    sans-serif;
+  color: #fff;
+}
+
+.wmod-slot-sub {
+  font:
+    700 calc(10 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  color: rgb(255 255 255 / 60%);
+}
+
+.wmod-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + var(--edge));
+  transform: translate(-50%, -150%);
+  padding: calc(8 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font:
+    800 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+  z-index: 3;
+}
+
+.wmod-toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* PC: hover states and key hints (`data-key`), matching the Arsenal pattern. */
+@media (hover: hover) and (pointer: fine) {
+  .wmod-open:hover {
+    filter: brightness(1.08);
+  }
+
+  .wmod-back:hover {
+    background: rgb(255 255 255 / 24%);
+  }
+
+  .wmod-node:hover .wmod-slot {
+    filter: brightness(1.14);
+  }
+
+  .wmod-open[data-key]::after,
+  .wmod-back[data-key]::after,
+  .wmod-track-wrap[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    min-width: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 85%);
+    color: var(--ink);
+    font:
+      800 11px / 1 system-ui,
+      sans-serif;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .wmod-open[data-key]::after,
+  .wmod-back[data-key]::after {
+    left: -4px;
+    top: -4px;
+  }
+
+  .wmod-track-wrap[data-key]::after {
+    right: 0;
+    bottom: 0;
+  }
+}
+
+/* Very short screens: labels give way to icons; touch targets stay >= 48px. */
+@media (max-height: 379px) {
+  .wmod-card-lvl,
+  .wmod-open-label,
+  .wmod-back-label,
+  .wmod-slot-state,
+  .wmod-slot-title,
+  .wmod-slot-sub {
+    display: none;
+  }
+
+  .wmod-bar {
+    padding: calc(4 * var(--u)) calc(8 * var(--u));
+  }
+
+  .wmod-open,
+  .wmod-back {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+  }
+
+  .wmod-node {
+    flex: 0 0 calc(96 * var(--u));
+    min-height: max(48px, calc(118 * var(--u)));
+  }
+}
+
+/* ---- Weapon mods showcase (3D weapon + 10 mod slots above XP bar and track) ---- */
+.wmod > .wmod-progress {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin-left: 0;
+}
+
+.wmod > .wmod-track-wrap {
+  flex: none;
+}
+
+.wmod-showcase-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  margin-left: auto;
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 210 79 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(255 210 79 / 35%);
+  color: var(--gold);
+  font:
+    800 calc(12 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wmod-showcase-count-icon {
+  display: inline-flex;
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+}
+
+.wmod-showcase-count-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wmod-showcase {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: radial-gradient(
+    ellipse 70% 70% at 50% 44%,
+    rgb(32 48 82 / 92%),
+    rgb(14 19 32 / 96%) 78%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 10%),
+    inset 0 0 calc(40 * var(--u)) rgb(0 0 0 / 45%);
+  overflow: hidden;
+}
+
+.wmod-showcase-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wmod-showcase-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 52% 58% at 50% 48%,
+    rgb(91 184 255 / 24%),
+    rgb(255 210 79 / 9%) 42%,
+    transparent 74%
+  );
+}
+
+.wmod-showcase-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: calc(24 * var(--u)) calc(24 * var(--u));
+  -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 18%, transparent 82%);
+  mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 18%, transparent 82%);
+}
+
+.wmod-showcase-rings {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(72%, calc(300 * var(--u)));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+.wmod-showcase-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.wmod-showcase-ring--outer {
+  border: 1px dashed rgb(255 210 79 / 18%);
+}
+
+.wmod-showcase-ring--inner {
+  inset: 16%;
+  border: 1px solid rgb(91 184 255 / 22%);
+  box-shadow: 0 0 calc(20 * var(--u)) rgb(91 184 255 / 12%);
+}
+
+.wmod-showcase-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-height: calc(116 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wmod-showcase-viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.wmod-showcase-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wmod-showcase-fallback {
+  position: relative;
+  z-index: 1;
+  max-width: 78%;
+  max-height: 74%;
+  object-fit: contain;
+  filter: drop-shadow(0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 55%))
+    drop-shadow(0 0 calc(12 * var(--u)) rgb(91 184 255 / 24%));
+}
+
+.wmod-showcase-fallback[hidden] {
+  display: none;
+}
+
+/* Mobile-first (narrow / portrait): all 10 mod slots in one horizontal row under the weapon. */
+.wmod-showcase-slots {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  gap: calc(6 * var(--u));
+  padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.wmod-showcase-slots::-webkit-scrollbar {
+  display: none;
+}
+
+.wmod-showcase-col {
+  display: contents;
+}
+
+.wmod-showcase-slot {
+  position: relative;
+  flex: 0 0 calc(148 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  min-width: 44px;
+  min-height: max(48px, calc(52 * var(--u)));
+  padding: calc(6 * var(--u)) calc(8 * var(--u));
+  border: 0;
+  border-radius: calc(11 * var(--u));
+  background: rgb(24 31 50 / 78%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-x;
+  transition:
+    filter 100ms ease-out,
+    scale 80ms ease-out;
+}
+
+.wmod-showcase-slot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1.5px;
+  height: calc(8 * var(--u));
+  transform: translateX(-50%);
+  background: rgb(255 255 255 / 20%);
+  pointer-events: none;
+}
+
+.wmod-showcase-slot--equipped {
+  background: linear-gradient(135deg, rgb(56 68 108 / 90%), rgb(34 42 68 / 90%));
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 210 79 / 68%),
+    0 0 calc(12 * var(--u)) rgb(255 210 79 / 14%);
+}
+
+.wmod-showcase-slot--equipped::before {
+  background: rgb(255 210 79 / 60%);
+}
+
+.wmod-showcase-slot--locked {
+  opacity: 0.68;
+  background: rgb(18 23 38 / 72%);
+}
+
+.wmod-showcase-slot:active {
+  scale: 0.96;
+}
+
+.wmod-showcase-slot-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  padding: calc(4 * var(--u));
+  border-radius: calc(7 * var(--u));
+  background: rgb(255 255 255 / 8%);
+  color: rgb(255 255 255 / 62%);
+}
+
+.wmod-showcase-slot-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.wmod-showcase-slot--equipped .wmod-showcase-slot-icon {
+  background: rgb(255 210 79 / 18%);
+  color: var(--gold);
+}
+
+.wmod-showcase-slot-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+
+.wmod-showcase-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--u));
+  min-width: 0;
+}
+
+.wmod-showcase-slot-lvl {
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  color: rgb(255 255 255 / 78%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wmod-showcase-slot--equipped .wmod-showcase-slot-lvl {
+  color: var(--gold);
+}
+
+.wmod-showcase-slot-badge {
+  padding: calc(2 * var(--u)) calc(5 * var(--u));
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: rgb(255 255 255 / 65%);
+  font:
+    800 calc(8.5 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.wmod-showcase-slot--equipped .wmod-showcase-slot-badge {
+  background: rgb(91 209 106 / 22%);
+  color: var(--green);
+}
+
+.wmod-showcase-slot-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    700 calc(10.5 * var(--u)) / 1.15 system-ui,
+    sans-serif;
+  color: rgb(255 255 255 / 88%);
+}
+
+.wmod-showcase-slot--locked .wmod-showcase-slot-title {
+  color: rgb(255 255 255 / 52%);
+}
+
+/* Narrow portrait phones: keep header clean so the weapon name and counter never crowd. */
+@media (max-width: 460px) {
+  .wmod-weapon-icon,
+  .wmod-back-label {
+    display: none;
+  }
+
+  .wmod-back {
+    padding: 0;
+  }
+
+  .wmod-showcase-count {
+    padding: calc(5 * var(--u)) calc(9 * var(--u));
+    font-size: calc(11 * var(--u));
+  }
+}
+
+/* Wide screens (tablet, desktop, landscape phones): left & right columns around the weapon. */
+@media (min-width: 600px) {
+  .wmod-showcase {
+    display: grid;
+    grid-template-columns:
+      minmax(140px, calc(220 * var(--u)))
+      minmax(160px, 1fr)
+      minmax(140px, calc(220 * var(--u)));
+    align-items: center;
+    gap: clamp(10px, 2vw, calc(18 * var(--u)));
+    padding: calc(10 * var(--u)) calc(12 * var(--u));
+  }
+
+  .wmod-showcase-slots {
+    display: contents;
+  }
+
+  .wmod-showcase-col {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(6 * var(--u));
+    min-width: 0;
+  }
+
+  .wmod-showcase-col--left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .wmod-showcase-stage {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .wmod-showcase-col--right {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .wmod-showcase-slot {
+    flex: none;
+    width: 100%;
+    min-height: 44px;
+    padding-block: calc(4 * var(--u));
+    touch-action: manipulation;
+  }
+
+  /* Every slot says "Em construção" for now; the track below already shows it, and dropping it
+     lets five slots per side fit the showcase height on a 720p desktop. */
+  .wmod-showcase-slot-title {
+    display: none;
+  }
+
+  /* Replace portrait top stems with horizontal HUD connector lines toward the center weapon. */
+  .wmod-showcase-col--left .wmod-showcase-slot::before {
+    content: none;
+  }
+
+  .wmod-showcase-col--left .wmod-showcase-slot::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: clamp(10px, 2vw, calc(18 * var(--u)));
+    height: 1.5px;
+    transform: translateY(-50%);
+    background: linear-gradient(to right, rgb(255 255 255 / 26%), rgb(255 255 255 / 6%));
+    pointer-events: none;
+  }
+
+  .wmod-showcase-col--left .wmod-showcase-slot--equipped::after {
+    background: linear-gradient(to right, rgb(255 210 79 / 75%), rgb(91 184 255 / 25%));
+  }
+
+  .wmod-showcase-col--right .wmod-showcase-slot::before {
+    left: auto;
+    right: 100%;
+    bottom: auto;
+    top: 50%;
+    width: clamp(10px, 2vw, calc(18 * var(--u)));
+    height: 1.5px;
+    transform: translateY(-50%);
+    background: linear-gradient(to left, rgb(255 255 255 / 26%), rgb(255 255 255 / 6%));
+  }
+
+  .wmod-showcase-col--right .wmod-showcase-slot--equipped::before {
+    background: linear-gradient(to left, rgb(255 210 79 / 75%), rgb(91 184 255 / 25%));
+  }
+}
+
+/* Landscape phones (e.g. 740x360): compact 2-col grids per side so every target stays >= 44px. */
+@media (min-width: 600px) and (max-height: 519px) {
+  .wmod {
+    gap: calc(5 * var(--u));
+    padding-top: calc(var(--st) + 6 * var(--u));
+    padding-bottom: calc(var(--sb) + 6 * var(--u));
+  }
+
+  .wmod-header {
+    gap: calc(8 * var(--u));
+  }
+
+  .wmod-weapon-icon {
+    height: calc(30 * var(--u));
+  }
+
+  .wmod-weapon-name {
+    font-size: calc(17 * var(--u));
+  }
+
+  .wmod-showcase {
+    grid-template-columns:
+      minmax(150px, calc(210 * var(--u)))
+      minmax(140px, 1fr)
+      minmax(150px, calc(210 * var(--u)));
+    gap: calc(8 * var(--u));
+    padding: calc(6 * var(--u)) calc(8 * var(--u));
+  }
+
+  .wmod-showcase-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(4 * var(--u));
+    align-content: center;
+  }
+
+  .wmod-showcase-slot {
+    min-height: 44px;
+    padding: calc(4 * var(--u)) calc(6 * var(--u));
+    gap: calc(5 * var(--u));
+  }
+
+  .wmod-showcase-col--left .wmod-showcase-slot::after,
+  .wmod-showcase-col--right .wmod-showcase-slot::before {
+    content: none;
+  }
+
+  .wmod-showcase-slot-icon {
+    width: calc(20 * var(--u));
+    height: calc(20 * var(--u));
+    padding: calc(3 * var(--u));
+  }
+
+  .wmod-showcase-slot-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(2 * var(--u));
+  }
+
+  .wmod-showcase-slot-title,
+  .wmod-showcase-slot--locked .wmod-showcase-slot-badge {
+    display: none;
+  }
+
+  .wmod > .wmod-progress {
+    gap: calc(3 * var(--u));
+  }
+
+  .wmod-xpbar {
+    height: calc(8 * var(--u));
+  }
+
+  .wmod-track {
+    padding: calc(4 * var(--u)) calc(6 * var(--u));
+  }
+
+  .wmod-node {
+    flex: 0 0 calc(92 * var(--u));
+    min-height: max(48px, calc(82 * var(--u)));
+    gap: calc(4 * var(--u));
+    padding: calc(2 * var(--u)) calc(4 * var(--u));
+  }
+
+  .wmod-tier {
+    min-width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+    font-size: calc(11 * var(--u));
+  }
+
+  .wmod-slot {
+    padding: calc(6 * var(--u)) calc(6 * var(--u));
+    gap: calc(3 * var(--u));
+  }
+
+  .wmod-slot-icon {
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wmod-showcase-slot:hover {
+    filter: brightness(1.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wmod-showcase-slot,
+  .wmod-xpbar-fill {
+    transition: none;
+  }
+}

@@ -13,7 +13,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -22,6 +22,8 @@ export type MetaSave = {
   walletCoins: number
   /** Equipped weapon ids, always 3 entries in slot order [primary, secondary, melee]. */
   loadout: WeaponId[]
+  /** Total accumulated XP per weapon id (plain numbers; the level is derived, never stored). */
+  weaponXp: Partial<Record<WeaponId, number>>
 }
 
 export function defaultSave(): MetaSave {
@@ -30,6 +32,7 @@ export function defaultSave(): MetaSave {
     playerName: DEFAULT_PLAYER_NAME,
     walletCoins: 0,
     loadout: defaultLoadout.map((w) => w.id),
+    weaponXp: {},
   }
 }
 
@@ -48,6 +51,22 @@ function migrateLoadout(raw: unknown): WeaponId[] {
 }
 
 /**
+ * Validates stored weapon XP entry by entry: an unknown weapon id is dropped, a value that is not
+ * a finite number >= 0 becomes 0. One bad entry never discards the others; a non-object value
+ * gives an empty map.
+ */
+function migrateWeaponXp(raw: unknown): Partial<Record<WeaponId, number>> {
+  const out: Partial<Record<WeaponId, number>> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    const def = getWeapon(key)
+    if (!def) continue
+    out[def.id] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0
+  }
+  return out
+}
+
+/**
  * Any stored value -> a valid current save. Missing / wrong fields get the defaults. Old
  * versions are upgraded step by step here (v0 = saves without `version`, same fields).
  */
@@ -63,6 +82,9 @@ export function migrate(raw: unknown): MetaSave {
   }
   // v1 -> v2: `loadout` added; a v1 save has none and gets the default.
   out.loadout = migrateLoadout(r.loadout)
+  // v2 -> v3: `weaponXp` added; a v1 or v2 save has none and gets an empty map. Still one
+  // IndexedDB key, so the database version does not change.
+  out.weaponXp = migrateWeaponXp(r.weaponXp)
   return out
 }
 

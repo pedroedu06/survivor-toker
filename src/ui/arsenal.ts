@@ -1,16 +1,22 @@
+import { MAX_WEAPON_LEVEL, weaponLevel } from '../data/weaponMods'
 import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
 import type { MetaStore } from '../meta/save'
 import { walletCoins } from '../meta/wallet'
+import { weaponXp } from '../meta/weaponXp'
+import type { WeaponTemplate } from '../render/weapons'
 import { button, coinIcon, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
 import { weaponIconUrl } from './weaponBar'
+import { createWeaponModsPanel, modIcons } from './weaponModsPanel'
 
 export type ArsenalPanel = {
   readonly isOpen: boolean
   open(): void
   close(): void
+  /** Forwards loaded 3D weapon models to the MODIFICAR showcase. */
+  setWeaponModels(models: Map<WeaponId, WeaponTemplate> | null): void
 }
 
 type SlotTab = {
@@ -116,6 +122,24 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
   row.dataset.key = strings.arsenal.keys.weapon
   const note = el('p', 'arsenal-note', content)
   note.textContent = strings.arsenal.onlyOptionNote
+
+  // ---- Selected weapon bar + MODIFICAR trigger ----
+  const modBar = el('div', 'wmod-bar', content)
+  const modBarInfo = el('div', 'wmod-bar-info', modBar)
+  const modBarIcon = el('img', 'wmod-bar-icon', modBarInfo)
+  modBarIcon.alt = ''
+  modBarIcon.draggable = false
+  const modBarText = el('div', 'wmod-bar-text', modBarInfo)
+  const modBarName = el('span', 'wmod-bar-name', modBarText)
+  const modBarLevel = el('span', 'wmod-bar-level', modBarText)
+  const modButton = button('wmod-open', modBar, '', () => openSelectedMods())
+  modButton.dataset.key = strings.arsenal.mods.keys.open
+  const modBtnIcon = el('span', 'wmod-open-icon', modButton)
+  modBtnIcon.innerHTML = modIcons.wrench
+  modBtnIcon.setAttribute('aria-hidden', 'true')
+  el('span', 'wmod-open-label', modButton).textContent = strings.arsenal.mods.button
+
+  const mods = createWeaponModsPanel(overlay, store, () => closeMods())
   const toastEl = el('div', 'arsenal-toast', overlay)
   toastEl.setAttribute('role', 'status')
   let toastTimer = 0
@@ -155,15 +179,31 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     )
   }
 
+  function refreshModBar() {
+    const selected = cards[roving]?.def
+    modBar.hidden = !selected
+    modButton.disabled = !selected
+    if (!selected) return
+    const name = weaponName(selected.id)
+    const url = weaponIconUrl(selected.id)
+    const lvl = weaponLevel(weaponXp(store, selected.id))
+    if (modBarIcon.getAttribute('src') !== url) modBarIcon.src = url
+    setText(modBarName, name)
+    setText(modBarLevel, strings.arsenal.mods.levelOf(lvl, MAX_WEAPON_LEVEL))
+    modButton.setAttribute('aria-label', strings.arsenal.mods.openLabel(name))
+  }
+
   function refreshCards() {
     const id = equippedId(slot)
     cards.forEach((c, i) => {
       const equipped = c.def.id === id
       c.card.classList.toggle('equipped', equipped)
+      c.card.classList.toggle('wmod-selected', i === roving)
       c.card.setAttribute('aria-pressed', String(equipped))
       c.card.tabIndex = i === roving ? 0 : -1
       setText(c.chip, equipped ? strings.arsenal.equipped : strings.arsenal.equip)
     })
+    refreshModBar()
   }
 
   function renderRow() {
@@ -181,10 +221,16 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
       eligible.findIndex((w) => w.id === id),
     )
     cards = eligible.map((def, i) => {
-      const card = button('arsenal-card', row, '', () => equip(def))
+      const card = button('arsenal-card', row, '', () => {
+        roving = i
+        equip(def)
+        refreshCards()
+      })
       card.classList.toggle('arsenal-card--only', single)
       card.setAttribute('aria-label', weaponName(def.id))
       if (single) el('span', 'arsenal-card-badge', card).textContent = strings.arsenal.onlyOption
+      const lvl = weaponLevel(weaponXp(store, def.id))
+      el('span', 'wmod-card-lvl', card).textContent = strings.arsenal.mods.levelShort(lvl)
       const icon = el('img', 'arsenal-card-icon', card)
       icon.alt = ''
       icon.draggable = false
@@ -226,10 +272,35 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     card?.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }], { duration: 160 })
   }
 
+  function openSelectedMods() {
+    const selected = cards[roving]?.def
+    if (!selected || mods.isOpen) return
+    haptics.tick()
+    side.setAttribute('aria-hidden', 'true')
+    main.setAttribute('aria-hidden', 'true')
+    mods.open(selected)
+  }
+
+  function closeMods(restoreFocus = true) {
+    if (!mods.isOpen) return
+    mods.close()
+    side.removeAttribute('aria-hidden')
+    main.removeAttribute('aria-hidden')
+    refreshCards()
+    if (restoreFocus && isOpen) {
+      ;(cards[roving]?.card ?? tabs[slot]?.button)?.focus({ preventScroll: true })
+    }
+  }
+
   // ---- Keyboard and focus ----
+  const activeScope = () => (mods.isOpen ? mods.root : overlay)
   const tabOrder = () =>
-    [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (n) => !n.hidden && n.tabIndex >= 0 && !(n as HTMLButtonElement).disabled,
+    [...activeScope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (n) =>
+        !n.hidden &&
+        !n.closest('[hidden]') &&
+        n.tabIndex >= 0 &&
+        !(n as HTMLButtonElement).disabled,
     )
 
   const focusCard = (i: number) => cards[i]?.card.focus()
@@ -241,12 +312,24 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     // keeps the event from reaching the bubble-phase listeners of `ui/pause.ts` and `hotkeys.ts`.
     e.stopImmediatePropagation()
     if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+
+    if (mods.isOpen) {
+      mods.handleKeyDown(e, tabOrder)
+      return
+    }
+
     const key = e.key
 
     if (key === 'Escape') {
       e.preventDefault()
+      if (e.repeat) return
       close()
-      swallowEscapeRepeat()
+      return
+    }
+
+    if (key === 'm' || key === 'M') {
+      e.preventDefault()
+      if (!e.repeat) openSelectedMods()
       return
     }
 
@@ -308,27 +391,18 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     }
   }
 
-  /** Focus left the panel (script, screen reader): bring it back. */
+  /** Focus left the active panel view (script, screen reader): bring it back. */
   const onFocusIn = (e: FocusEvent) => {
-    if (e.target instanceof Node && !overlay.contains(e.target)) (tabOrder()[0] ?? overlay).focus()
+    const scope = activeScope()
+    if (e.target instanceof Node && !scope.contains(e.target)) (tabOrder()[0] ?? scope).focus()
   }
 
-  /**
-   * After Escape closes the panel the key may still auto-repeat; those repeats would otherwise
-   * land on `pause.ts` (a global Escape toggle). Swallow them until the key is released.
-   */
-  function swallowEscapeRepeat() {
-    const stop = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && e.repeat) e.stopImmediatePropagation()
-    }
-    const release = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      window.removeEventListener('keydown', stop, true)
-      window.removeEventListener('keyup', release, true)
-    }
-    window.addEventListener('keydown', stop, true)
-    window.addEventListener('keyup', release, true)
-  }
+  // There is deliberately no "swallow the Escape auto-repeat after closing" helper here. It would
+  // guard against repeats reaching `pause.ts`, but the Arsenal only opens from the lobby, where
+  // `pause.ts` ignores Escape anyway (its `canPause` requires a run on screen). The helper that
+  // used to live here only removed its two capture-phase `window` listeners on an Escape `keyup`,
+  // so losing window focus with the key held leaked them for good, and each close stacked another
+  // pair. Redundant code that leaks is worse than no code.
 
   function open() {
     if (isOpen) return
@@ -346,6 +420,7 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
 
   function close() {
     if (!isOpen) return
+    closeMods(false)
     isOpen = false
     window.removeEventListener('keydown', onKeyDown, true)
     document.removeEventListener('focusin', onFocusIn)
@@ -362,5 +437,6 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     },
     open,
     close,
+    setWeaponModels: (models) => mods.setWeaponModels(models),
   }
 }
