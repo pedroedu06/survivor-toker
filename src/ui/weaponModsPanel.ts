@@ -63,7 +63,7 @@ export const modIcons = {
   ),
 } as const
 
-/** How many levels PageUp / PageDown jump along the track. */
+/** How many mod slots PageUp / PageDown jump along the track. */
 const PAGE_STEP = 5
 
 /** How long the placeholder toast stays visible (ms). */
@@ -90,7 +90,7 @@ function renderRewardSlot(node: TrackNode, state: NodeState): string {
 
 /**
  * Battle-pass style weapon progression track ("MODIFICAR" view inside the Arsenal).
- * Built once over `weaponRewardTrack` (length = `MAX_WEAPON_LEVEL`) and refreshed for whichever
+ * Built once over `weaponRewardTrack` (one node per mod slot, `MOD_SLOT_COUNT`) and refreshed for whichever
  * weapon is opened. Owns no global key listener: the Arsenal forwards key events to `handleKeyDown`.
  */
 export function createWeaponModsPanel(
@@ -292,7 +292,7 @@ export function createWeaponModsPanel(
     return { entry, button: slotBtn, iconEl, levelEl, badgeEl, titleEl }
   })
 
-  // Build one node per entry in `weaponRewardTrack` (length = MAX_WEAPON_LEVEL).
+  // Build one node per entry in `weaponRewardTrack` (one per mod slot, levels 5..50).
   const nodes: TrackNode[] = weaponRewardTrack.map((entry, i) => {
     const nodeBtn = button('wmod-node', track, '', () => activateNode(i))
     nodeBtn.dataset.level = String(entry.level)
@@ -363,10 +363,12 @@ export function createWeaponModsPanel(
     xpBar.setAttribute('aria-label', m.xpBarLabel(name, level, MAX_WEAPON_LEVEL))
     track.setAttribute('aria-label', m.trackLabel(name))
 
-    // Track nodes: distinguish reached, current and locked levels.
-    for (const node of nodes) {
+    // Track nodes (one per mod slot): unlocked slots are reached, the next one to unlock is
+    // current, the rest are locked. At max level every slot is reached.
+    const nextIndex = nodes.findIndex((n) => n.entry.level > level)
+    nodes.forEach((node, i) => {
       const state: NodeState =
-        node.entry.level < level ? 'reached' : node.entry.level === level ? 'current' : 'locked'
+        i === nextIndex ? 'current' : node.entry.level <= level ? 'reached' : 'locked'
       node.button.dataset.state = state
       node.button.classList.toggle('wmod-node--reached', state === 'reached')
       node.button.classList.toggle('wmod-node--current', state === 'current')
@@ -382,9 +384,9 @@ export function createWeaponModsPanel(
         'aria-label',
         m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
       )
-    }
+    })
 
-    const currentIndex = Math.min(nodes.length - 1, Math.max(0, level - 1))
+    const currentIndex = nextIndex === -1 ? nodes.length - 1 : nextIndex
     setRoving(currentIndex)
     currentWeapon = def
     isOpen = true

@@ -1,41 +1,59 @@
 /**
- * Weapon level track (Arsenal "MODIFICAR" screen): using a weapon earns XP on it, up to level 10.
+ * Weapon level track (Arsenal "MODIFICAR" screen): using a weapon earns XP on it, up to level 50.
+ * Along those 50 levels sit 10 mod slots, one every `LEVELS_PER_MOD` levels.
  * Only total XP is persisted; the level is always derived from it here, so retuning the curve
  * can never leave a save inconsistent.
  */
-export const MAX_WEAPON_LEVEL = 10
+export const MAX_WEAPON_LEVEL = 50
 
-// --- XP curve [provisional]: the user has not decided these numbers. ---
-/** [provisional] XP to go from level 1 to level 2. */
-export const XP_FIRST_LEVEL = 100
-/** [provisional] Each following level costs this much more than the previous one. */
-export const XP_STEP_GROWTH = 20
+/** How many mod slots (rewards) the track has. */
+export const MOD_SLOT_COUNT = 10
+
+/** [provisional] A mod slot unlocks every this many levels (5, 10, ..., 50). */
+export const LEVELS_PER_MOD = MAX_WEAPON_LEVEL / MOD_SLOT_COUNT
+
+// --- XP curve [decided]: XP to go from level L to L + 1 is 60 + 6 * L^1.5 (rounded). ---
+/** Flat part of the per-level cost. */
+export const XP_BASE = 60
+/** Multiplier of the growing part of the per-level cost. */
+export const XP_SCALE = 6
+/** Exponent of the growing part: early levels are cheap, later ones get steeper. */
+export const XP_EXPONENT = 1.5
+
 /**
- * [provisional] XP a weapon earns per kill made while it is held. Tuned so progress is visible
- * while testing: level 2 lands at 4 kills and level 10 (max) at about 65.
- * The real rule waits on the mods the user is still deciding.
+ * [decided] XP a weapon earns per kill made while it is held. Flat on purpose (chosen by the user
+ * for more grind): an 8-round match (~120 kills) gives ~600 XP, about level 6.
  */
-export const XP_PER_KILL = 25
+export const XP_PER_KILL = 5
 
-/** XP needed to go from `level` to `level + 1` (1-based; level 1 -> 2 costs `XP_FIRST_LEVEL`). */
+/** XP needed to go from `level` to `level + 1` (1-based): round(60 + 6 * level^1.5). */
 export function xpToNextLevel(level: number): number {
-  return XP_FIRST_LEVEL + XP_STEP_GROWTH * (level - 1)
+  const l = Math.max(1, Math.floor(level))
+  return Math.round(XP_BASE + XP_SCALE * l ** XP_EXPONENT)
 }
 
-/**
- * Total XP at which `level` is reached (level 1 = 0 XP). Closed form of the sum of
- * `xpToNextLevel`: with the provisional numbers, level 10 needs 1620 XP in total.
- */
+/** Total XP to reach each level; index = level - 1 (level 1 = 0 XP). */
+const CUMULATIVE_XP: readonly number[] = (() => {
+  const table = [0]
+  let total = 0
+  for (let l = 1; l < MAX_WEAPON_LEVEL; l++) {
+    total += xpToNextLevel(l)
+    table.push(total)
+  }
+  return table
+})()
+
+/** Total XP at which `level` is reached (level 1 = 0 XP), clamped to 1..MAX_WEAPON_LEVEL. */
 export function xpForLevel(level: number): number {
-  const n = Math.min(Math.max(Math.floor(level), 1), MAX_WEAPON_LEVEL) - 1
-  return XP_FIRST_LEVEL * n + (XP_STEP_GROWTH * n * (n - 1)) / 2
+  const l = Math.min(Math.max(Math.floor(level), 1), MAX_WEAPON_LEVEL)
+  return CUMULATIVE_XP[l - 1] ?? 0
 }
 
 /** Level (1..MAX_WEAPON_LEVEL) for a total XP. Non-finite or negative XP counts as 0. */
 export function weaponLevel(xp: number): number {
   const total = Number.isFinite(xp) && xp > 0 ? xp : 0
   let level = 1
-  while (level < MAX_WEAPON_LEVEL && total >= xpForLevel(level + 1)) level++
+  while (level < MAX_WEAPON_LEVEL && total >= (CUMULATIVE_XP[level] ?? Infinity)) level++
   return level
 }
 
@@ -68,6 +86,7 @@ export function levelProgress(xp: number): LevelProgress {
  * fields on `reward` without changing consumers that only read `level` and `status`.
  */
 export type WeaponLevelReward = {
+  /** Weapon level that unlocks this mod slot. */
   level: number
   /** 'under_construction' = placeholder; the user is still deciding the rewards. */
   status: 'under_construction'
@@ -75,8 +94,8 @@ export type WeaponLevelReward = {
   reward: null
 }
 
-/** One entry per level 1..MAX_WEAPON_LEVEL, index = level - 1. All placeholders. */
+/** One entry per mod slot, at levels 5, 10, ..., 50. All placeholders. */
 export const weaponRewardTrack: readonly WeaponLevelReward[] = Array.from(
-  { length: MAX_WEAPON_LEVEL },
-  (_, i) => ({ level: i + 1, status: 'under_construction', reward: null }),
+  { length: MOD_SLOT_COUNT },
+  (_, i) => ({ level: (i + 1) * LEVELS_PER_MOD, status: 'under_construction', reward: null }),
 )

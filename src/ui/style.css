@@ -2608,6 +2608,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: calc(3 * var(--u));
+  min-width: 0;
   min-height: max(48px, calc(56 * var(--u)));
   max-height: calc(96 * var(--u));
   padding: calc(4 * var(--u));
@@ -2646,9 +2647,14 @@ button {
 
 .arsenal-tab-name {
   font:
-    800 calc(12 * var(--u)) / 1 system-ui,
+    800 calc(12 * var(--u)) / 1.2 system-ui,
     sans-serif;
   text-align: center;
+  /* Long names (Submetralhadora) end in "…" inside the tab instead of spilling out. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .arsenal-tab.active {

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  LEVELS_PER_MOD,
   levelProgress,
   MAX_WEAPON_LEVEL,
+  MOD_SLOT_COUNT,
   weaponLevel,
   weaponRewardTrack,
   xpForLevel,
@@ -21,8 +23,17 @@ describe('weapon level curve', () => {
       expect(weaponLevel(need)).toBe(level)
       expect(weaponLevel(need - 1)).toBe(level - 1)
     }
-    expect(MAX_WEAPON_LEVEL).toBe(10)
-    expect(xpForLevel(MAX_WEAPON_LEVEL)).toBe(1620)
+    expect(MAX_WEAPON_LEVEL).toBe(50)
+  })
+
+  test('per-level cost follows 60 + 6 * L^1.5, rounded', () => {
+    expect(xpToNextLevel(1)).toBe(66)
+    expect(xpToNextLevel(4)).toBe(108)
+    expect(xpToNextLevel(10)).toBe(250)
+    expect(xpToNextLevel(49)).toBe(2118)
+    for (let l = 1; l < MAX_WEAPON_LEVEL - 1; l++) {
+      expect(xpToNextLevel(l + 1)).toBeGreaterThan(xpToNextLevel(l))
+    }
   })
 
   test('xpForLevel is strictly increasing and matches the per-level cost', () => {
@@ -70,10 +81,12 @@ describe('levelProgress', () => {
 })
 
 describe('weaponRewardTrack', () => {
-  test('one placeholder per level, up to the maximum', () => {
-    expect(weaponRewardTrack.length).toBe(MAX_WEAPON_LEVEL)
+  test('10 placeholders spread over 50 levels, the last at the maximum', () => {
+    expect(MOD_SLOT_COUNT).toBe(10)
+    expect(weaponRewardTrack.length).toBe(MOD_SLOT_COUNT)
+    expect(weaponRewardTrack.at(-1)?.level).toBe(MAX_WEAPON_LEVEL)
     weaponRewardTrack.forEach((r, i) => {
-      expect(r.level).toBe(i + 1)
+      expect(r.level).toBe((i + 1) * LEVELS_PER_MOD)
       expect(r.status).toBe('under_construction')
       expect(r.reward).toBeNull()
     })

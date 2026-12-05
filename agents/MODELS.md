@@ -235,6 +235,22 @@ Zombie animations (24 fps, actions `Zombie_<anim>`; in game match by suffix):
 Pick `idle_a` / `idle_b` at random per zombie so the horde does not move in sync (also randomize the start time).
 
 
+## Bosses [idea: sizes proposed, not modeled yet]
+
+Three bosses to start (they drop the Mystery Box keys; see DESIGN.md "Mystery Box"). Sizes are relative to the measured Trooper: **1.02 m tall, 0.70 m max width, collision radius ~0.45 m**. Same style as the Trooper (round head, flat colors), 1 unit = 1 m, origin at the feet, facing -Y in Blender.
+
+| Boss | Height | Width | Collision radius | Notes |
+|---|---|---|---|---|
+| **Brute** ("bombadão") | ~2.0 m | ~1.6 m | ~0.85 m | 2× taller, ~2.3× wider than the soldier. Small head, huge shoulders and arms, short legs: the "big" read comes from width. Slowest. |
+| **Werewolf** | ~1.9 m hunched (~2.1 m upright) | ~1.2 m | ~0.7 m | Same height as the brute but lean, leaning forward, long arms: a long silhouette from above (not square). Fast. |
+| **Mage** | ~1.0 m body (~1.25 m with the hat) | cloud ~1.2 m | ~0.6 m (the cloud) | **Normal character size** (user's call), built on the Trooper template + a tall hat. **Rides a small cloud** that does the flying: cloud ~1.2 m wide, ~0.35 m thick, its top ~0.5 m above the ground (bob ~0.1 m); the mage stands on it with the Trooper animations. Separate objects: `mage` (Trooper rig) parented to a `cloud` with its own float/bob clip, so the character needs no new flying animation. The blob shadow stays on the ground under the cloud. Top reaches ~1.75 m. |
+
+Why these numbers:
+- At the phone camera (distance 10, 55°) a 2 m boss fills ~20–25% of the screen height: big without hiding the action. Over ~2.5 m it starts to cover zombies and the player.
+- The base doors are ~2.5 m wide: a radius up to ~0.85 m (1.7 m across) still fits through a broken door.
+- Flying is visual only: in the simulation the mage stays on the (x, z) plane like everything else. [open] whether it may pass over low obstacles.
+- The brute and the werewolf change proportions too much for the Trooper rig: they get their own rig (same bone names where possible). The mage reuses the Trooper template and rig as is (the cloud makes it fly). Health, speed, attacks and which key each one drops are decided when bosses are implemented.
+
 ## Props: ammo crate / Mystery Box [provisional until the user approves]
 
 Files: `art/props/ammo_crate.blend` / `.glb`, previews `art/props/previews/` (`ammo_crate_roulette.gif`). Old WWI-style wooden ammo crate placed in the map; it is the Mystery Box.
