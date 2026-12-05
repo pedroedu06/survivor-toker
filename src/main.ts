@@ -1,6 +1,7 @@
 import { startBase } from './data/maps'
 import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
+import { selectedCharacter } from './meta/character'
 import { equippedDeck } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
 import { createMetaStore, indexedDbBackend } from './meta/save'
@@ -93,6 +94,7 @@ async function play() {
         // Read at every run start, so changing the Arsenal between runs takes effect.
         loadout: () => equippedLoadout(store),
         deck: () => equippedDeck(store),
+        character: () => selectedCharacter(store),
         addXp: (id, amount) => addWeaponXp(store, id, amount),
       })
     }

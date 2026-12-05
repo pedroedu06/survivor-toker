@@ -18,7 +18,13 @@ function cardMultiplier(world: World, stat: 'damage' | 'blastDamage' | 'fireRate
   return 1 + deckIncreased(world.deck, stat, world.weapon)
 }
 
-/** Damage per hit: base x weapon upgrade x deck cards x damage potion (while active). */
+/** 1 + the character special's damage bonus if the held weapon matches (1 = none). */
+export function characterMultiplier(world: World): number {
+  const bonus = world.character?.special?.damageBonus
+  return bonus?.weapons.includes(world.weapon.id) ? 1 + bonus.increased : 1
+}
+
+/** Damage per hit: base x weapon upgrade x deck cards x character special x damage potion (while active). */
 export function effectiveDamage(world: World): number {
   const p = world.player
   const potion = p.damageBoostTimer > 0 ? p.damageBoostMultiplier : 1
@@ -26,6 +32,7 @@ export function effectiveDamage(world: World): number {
     world.weapon.damage *
     upgradeMultiplier(world, 'damage') *
     cardMultiplier(world, 'damage') *
+    characterMultiplier(world) *
     potion
   )
 }

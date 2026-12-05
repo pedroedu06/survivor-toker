@@ -1,5 +1,13 @@
-import { CHARACTERS, DEFAULT_CHARACTER } from '../data/characters'
+import {
+  CHARACTER_STAT_MAX,
+  CHARACTERS,
+  type CharacterDef,
+  type CharacterId,
+} from '../data/characters'
+import { selectCharacter, selectedCharacter } from '../meta/character'
+import type { MetaStore } from '../meta/save'
 import { type CharacterPortraits, renderCharacterPortraits } from '../render/characterPortraits'
+import { type CharacterShowcase, createCharacterShowcase } from '../render/characterShowcase'
 import type { CharacterAssets } from '../render/characters'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
@@ -16,6 +24,7 @@ const t = () => strings.characters
 
 /** How long the "Em breve" toast stays visible (ms). */
 const TOAST_MS = 1400
+const STAT_SEGMENTS = 5
 
 /** Simple round head shown until the 3D portrait is rendered (or if WebGL fails). */
 const HEAD_FALLBACK =
@@ -24,17 +33,32 @@ const HEAD_FALLBACK =
 const LOCK_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10.5" rx="2" fill="currentColor"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>'
 
+const HEART_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z"/></svg>'
+
+const SPEED_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 2 4 13.5h6.5L9.5 22 20 10.5h-6.5z"/></svg>'
+
+const STAR_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>'
+
 type PortraitSlot = {
   node: HTMLElement
   kind: 'soldier' | 'locked'
 }
 
+type CardEntry = {
+  def: CharacterDef
+  card: HTMLButtonElement
+  tag: HTMLSpanElement
+}
+
 /**
  * Lobby Personagens tab, full screen over the lobby: square character cards with head-only
- * portraits rendered from the real 3D models (`render/characterPortraits.ts`).
- * Currently only Soldado is available (selected by default); the 5 locked slots show "Em breve".
+ * portraits rendered from the real 3D models (`render/characterPortraits.ts`), plus a full-screen
+ * Character Detail view with a live 3D showcase (`render/characterShowcase.ts`), stats and special.
  */
-export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
+export function createCharactersPanel(parent: HTMLElement, store: MetaStore): CharactersPanel {
   const overlay = el('div', 'chars', parent)
   overlay.setAttribute('role', 'dialog')
   overlay.setAttribute('aria-modal', 'true')
@@ -43,23 +67,85 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
 
   // ---- Header: back + title ----
   const header = el('div', 'chars-header', overlay)
-  const back = button('chars-back', header, '', () => close())
+  const back = button('chars-back', header, '', () => {
+    if (detailChar) closeDetail()
+    else close()
+  })
   back.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 3 6.5 12l9 9 2.8-2.8L12.1 12l6.2-6.2z"/></svg>'
   back.setAttribute('aria-label', strings.close)
   back.dataset.key = t().keys.close
-  el('h2', 'chars-title', header).textContent = t().title
+  const titleEl = el('h2', 'chars-title', header)
+  titleEl.textContent = t().title
 
-  // ---- Body: grid of square character cards ----
+  // ---- Body: grid + detail ----
   const body = el('div', 'chars-body', overlay)
   const grid = el('div', 'chars-grid', body)
 
+  // ---- Detail view (hidden while browsing the grid) ----
+  const detail = el('div', 'chars-detail', body)
+  detail.hidden = true
+
+  // Left column: name, role, description, select button
+  const infoCol = el('div', 'chars-info', detail)
+  const detailName = el('h3', 'chars-detail-name', infoCol)
+  const detailRole = el('div', 'chars-detail-role', infoCol)
+  const detailDesc = el('p', 'chars-detail-desc', infoCol)
+  const selectBtn = button('chars-select', infoCol, '', () => {
+    if (!detailChar) return
+    if (selectedCharacter(store) === detailChar.id) return
+    if (selectCharacter(store, detailChar.id)) {
+      haptics.tick()
+      syncSelection()
+    }
+  })
+
+  // Center column: 3D showcase (or portrait fallback)
+  const stage = el('div', 'chars-stage', detail)
+
+  // Right column: stats + special
+  const statsCol = el('div', 'chars-stats', detail)
+  const statsBox = el('div', 'chars-stats-box', statsCol)
+  el('div', 'chars-stats-heading', statsBox).textContent = t().stats
+
+  function makeStatRow(iconSvg: string, label: string, colorClass: string) {
+    const row = el('div', `chars-stat ${colorClass}`, statsBox)
+    const icon = el('span', 'chars-stat-icon', row)
+    icon.innerHTML = iconSvg
+    const content = el('div', 'chars-stat-content', row)
+    const top = el('div', 'chars-stat-top', content)
+    el('span', 'chars-stat-label', top).textContent = label
+    const value = el('span', 'chars-stat-value', top)
+    const bar = el('div', 'chars-stat-bar', content)
+    const segs: HTMLSpanElement[] = []
+    for (let i = 0; i < STAT_SEGMENTS; i++) {
+      segs.push(el('span', 'chars-stat-seg', bar))
+    }
+    return { value, segs }
+  }
+
+  const hpRow = makeStatRow(HEART_ICON, t().hp, 'chars-stat--hp')
+  const speedRow = makeStatRow(SPEED_ICON, t().speed, 'chars-stat--speed')
+
+  const specialBox = el('div', 'chars-special', statsCol)
+  const specialHead = el('div', 'chars-special-head', specialBox)
+  const specialIcon = el('span', 'chars-special-icon', specialHead)
+  specialIcon.innerHTML = STAR_ICON
+  el('span', 'chars-special-heading', specialHead).textContent = t().special
+  const specialName = el('div', 'chars-special-name', specialBox)
+  const specialDesc = el('p', 'chars-special-desc', specialBox)
+
+  // ---- Grid cards ----
   const slots: PortraitSlot[] = []
+  const cardEntries: CardEntry[] = []
   let assets: CharacterAssets | null = null
   const portraits: CharacterPortraits = { soldier: null, locked: null }
   let hasOpened = false
   let rendering = false
   let needsRetry = false
+  let detailChar: CharacterDef | null = null
+  let detailReturnCard: HTMLButtonElement | null = null
+  let showcase: CharacterShowcase | null = null
 
   function paint(slot: PortraitSlot) {
     const url = slot.kind === 'soldier' ? portraits.soldier : portraits.locked
@@ -80,34 +166,149 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
     }
   }
 
+  function paintStageFallback() {
+    if (showcase) return
+    const url = portraits.soldier
+    if (url) {
+      const existing = stage.querySelector('img')
+      if (existing) {
+        if (existing.getAttribute('src') !== url) existing.src = url
+        return
+      }
+      const pic = document.createElement('img')
+      pic.className = 'chars-stage-fallback'
+      pic.alt = ''
+      pic.draggable = false
+      pic.src = url
+      stage.replaceChildren(pic)
+    } else {
+      stage.innerHTML = HEAD_FALLBACK
+    }
+  }
+
+  function mountShowcase() {
+    if (showcase || !detailChar) return
+    if (assets) {
+      stage.replaceChildren()
+      try {
+        showcase = createCharacterShowcase(stage, assets)
+        return
+      } catch (e) {
+        console.warn('Character showcase could not be created', e)
+        showcase = null
+      }
+    }
+    paintStageFallback()
+  }
+
+  function disposeShowcase() {
+    if (!showcase) return
+    showcase.dispose()
+    showcase = null
+  }
+
+  function syncSelectButton() {
+    if (!detailChar) return
+    const isSel = selectedCharacter(store) === detailChar.id
+    setText(selectBtn, isSel ? t().selectedBtn : t().select)
+    selectBtn.classList.toggle('done', isSel)
+    selectBtn.setAttribute('aria-disabled', isSel ? 'true' : 'false')
+  }
+
+  function syncGridSelection() {
+    const sel: CharacterId = selectedCharacter(store)
+    for (const entry of cardEntries) {
+      const { def, card, tag } = entry
+      const isSelected = def.available && def.id === sel
+      const isLocked = !def.available
+      card.classList.toggle('selected', isSelected)
+      tag.hidden = !isSelected
+      const stateLabel = isSelected ? t().selected : isLocked ? t().locked : ''
+      card.setAttribute('aria-label', stateLabel ? `${def.name}, ${stateLabel}` : def.name)
+    }
+  }
+
+  function syncSelection() {
+    syncGridSelection()
+    syncSelectButton()
+  }
+
+  function setStat(row: { value: HTMLElement; segs: HTMLSpanElement[] }, val: number, max: number) {
+    setText(row.value, String(val))
+    const filled = Math.min(STAT_SEGMENTS, Math.max(0, Math.round((val / max) * STAT_SEGMENTS)))
+    for (let i = 0; i < row.segs.length; i++) {
+      row.segs[i]?.classList.toggle('filled', i < filled)
+    }
+  }
+
+  function openDetail(def: CharacterDef, sourceCard: HTMLButtonElement) {
+    haptics.tick()
+    detailChar = def
+    detailReturnCard = sourceCard
+    grid.hidden = true
+    detail.hidden = false
+    overlay.classList.add('in-detail')
+    setText(titleEl, def.name)
+    setText(detailName, def.name)
+    setText(detailRole, def.role)
+    setText(detailDesc, def.description)
+    setStat(hpRow, def.playerDef.maxHp, CHARACTER_STAT_MAX.maxHp)
+    setStat(speedRow, def.playerDef.speed, CHARACTER_STAT_MAX.speed)
+    if (def.special) {
+      specialBox.hidden = false
+      setText(specialName, def.special.name)
+      setText(specialDesc, def.special.description)
+    } else {
+      specialBox.hidden = true
+    }
+    syncSelectButton()
+    disposeShowcase()
+    mountShowcase()
+    selectBtn.focus({ preventScroll: true })
+  }
+
+  function closeDetail(restoreFocus = true) {
+    if (!detailChar) return
+    detailChar = null
+    disposeShowcase()
+    stage.replaceChildren()
+    detail.hidden = true
+    grid.hidden = false
+    overlay.classList.remove('in-detail')
+    setText(titleEl, t().title)
+    const target = detailReturnCard
+    detailReturnCard = null
+    if (restoreFocus && target?.isConnected) target.focus({ preventScroll: true })
+  }
+
   for (const c of CHARACTERS) {
-    const isSelected = c.available && c.id === DEFAULT_CHARACTER
     const isLocked = !c.available
-    const cls = `chars-card${isSelected ? ' selected' : ''}${isLocked ? ' locked' : ''}`
+    const cls = `chars-card${isLocked ? ' locked' : ''}`
     const card = button(cls, grid, '', () => {
       if (isLocked) {
         showToast(t().comingSoon)
       } else {
-        haptics.tick()
+        openDetail(c, card)
       }
     })
-    const stateLabel = isSelected ? t().selected : isLocked ? t().locked : ''
-    card.setAttribute('aria-label', stateLabel ? `${c.name}, ${stateLabel}` : c.name)
 
     const portrait = el('span', 'chars-portrait', card)
     const slot: PortraitSlot = { node: portrait, kind: c.available ? 'soldier' : 'locked' }
     slots.push(slot)
     paint(slot)
 
-    if (isSelected) {
-      el('span', 'chars-tag', card).textContent = t().selected
-    }
+    const tag = el('span', 'chars-tag', card)
+    tag.textContent = t().selected
+    tag.hidden = true
+
     if (isLocked) {
       const lock = el('span', 'chars-lock', card)
       lock.innerHTML = LOCK_ICON
     }
     el('span', 'chars-name', card).textContent = c.name
+    cardEntries.push({ def: c, card, tag })
   }
+  syncGridSelection()
 
   const toastEl = el('div', 'chars-toast', overlay)
   toastEl.setAttribute('role', 'status')
@@ -139,6 +340,7 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
         if (result.soldier) portraits.soldier = result.soldier
         if (result.locked) portraits.locked = result.locked
         for (const s of slots) paint(s)
+        if (detailChar && !showcase) paintStageFallback()
         if (needsRetry && assets?.player && !portraits.soldier) ensurePortraits()
       })
       .catch((e: unknown) => {
@@ -147,9 +349,9 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
       })
   }
 
-  // ---- Keyboard: Esc closes, arrows/Home/End move between cards, Tab stays inside ----
-  const cards = () => [...overlay.querySelectorAll<HTMLElement>('.chars-card')]
-  const focusables = () => [...overlay.querySelectorAll<HTMLElement>('button')]
+  // ---- Keyboard: Esc backs out of detail then closes; arrows in grid; Tab stays inside ----
+  const cards = () => [...grid.querySelectorAll<HTMLElement>('.chars-card')]
+  const focusables = (): HTMLElement[] => (detailChar ? [back, selectBtn] : [back, ...cards()])
 
   function gridCols(list: HTMLElement[]): number {
     const first = list[0]
@@ -170,16 +372,20 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
     const key = e.key
     if (key === 'Escape') {
       e.preventDefault()
-      if (!e.repeat) close()
+      if (!e.repeat) {
+        if (detailChar) closeDetail()
+        else close()
+      }
       return
     }
     if (
-      key === 'ArrowLeft' ||
-      key === 'ArrowRight' ||
-      key === 'ArrowUp' ||
-      key === 'ArrowDown' ||
-      key === 'Home' ||
-      key === 'End'
+      !detailChar &&
+      (key === 'ArrowLeft' ||
+        key === 'ArrowRight' ||
+        key === 'ArrowUp' ||
+        key === 'ArrowDown' ||
+        key === 'Home' ||
+        key === 'End')
     ) {
       e.preventDefault()
       const list = cards()
@@ -221,6 +427,7 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
     isOpen = true
     hasOpened = true
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    syncGridSelection()
     overlay.classList.add('open')
     ensurePortraits()
     window.addEventListener('keydown', onKeyDown, true)
@@ -230,6 +437,7 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
   function close() {
     if (!isOpen) return
     isOpen = false
+    closeDetail(false)
     window.clearTimeout(toastTimer)
     toastEl.classList.remove('show')
     window.removeEventListener('keydown', onKeyDown, true)
@@ -247,6 +455,7 @@ export function createCharactersPanel(parent: HTMLElement): CharactersPanel {
     setCharacters(c) {
       assets = c
       if (hasOpened && assets?.player && !portraits.soldier) ensurePortraits()
+      if (isOpen && detailChar && !showcase && assets) mountShowcase()
     },
   }
 }

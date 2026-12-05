@@ -1,9 +1,10 @@
 import { cardById } from '../data/cards'
+import { getCharacter } from '../data/characters'
 import { maps } from '../data/maps'
 import { weaponById } from '../data/weapons'
 import { worldChecksum } from './checksum'
 import { createInputState } from './input'
-import { createInputPlayback, type RunLog, runDeck, runLoadout } from './inputLog'
+import { createInputPlayback, type RunLog, runCharacter, runDeck, runLoadout } from './inputLog'
 import { checkInvariants } from './invariants'
 import { FIXED_DT } from './loop'
 import { stepWorld } from './step'
@@ -29,7 +30,10 @@ export function replayRun(log: RunLog, checkEvery = 0): ReplayResult {
   const loadout = runLoadout(log).map(weaponById)
   // v1-v5 logs have no deck: `runDeck` gives none.
   const deck = runDeck(log).map(cardById)
-  const world = createWorld({ seed: log.seed, map, boxDay: log.day ?? 0, loadout, deck })
+  // v1-v6 logs have no character: `runCharacter` gives null (no special bonus).
+  const charId = runCharacter(log)
+  const character = charId ? (getCharacter(charId) ?? null) : null
+  const world = createWorld({ seed: log.seed, map, boxDay: log.day ?? 0, loadout, deck, character })
   const playback = createInputPlayback(log)
   const input = createInputState()
   let firstProblem: ReplayResult['firstProblem'] = null

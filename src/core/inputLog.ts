@@ -1,4 +1,5 @@
 import { type CardId, sanitizeDeck } from '../data/cards'
+import { type CharacterId, getCharacter } from '../data/characters'
 import { defaultLoadout, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
 import type { InputState } from './input'
 
@@ -15,9 +16,10 @@ import type { InputState } from './input'
  * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
  * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
  * v1-v5 runs (before deck cards) have no `deck` = no cards (see `runDeck`).
+ * v1-v6 runs (before character specials) have no `character` = null (no bonus; see `runCharacter`).
  */
 export type RunLog = {
-  v: 1 | 2 | 3 | 4 | 5 | 6
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -33,6 +35,11 @@ export type RunLog = {
    * with `runDeck`, never directly.
    */
   deck?: CardId[]
+  /**
+   * Character id the run was played with (v7+). Missing (v1-v6) = null (no character special):
+   * read it with `runCharacter`, never directly.
+   */
+  character?: CharacterId
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -80,6 +87,16 @@ export function runDeck(log: RunLog): readonly CardId[] {
   return log.deck ?? []
 }
 
+/**
+ * Character of a logged run. A log without `character` (v1-v6) returns `null` so replays run
+ * without a character special bonus and stay deterministic.
+ */
+export function runCharacter(log: RunLog): CharacterId | null {
+  if (typeof log.character !== 'string') return null
+  const def = getCharacter(log.character)
+  return def?.available ? def.id : null
+}
+
 export type InputRecorder = {
   /** Call once per simulated step, with the (quantized) input that step used. */
   record(tick: number, input: InputState): void
@@ -93,6 +110,8 @@ export type InputRecorder = {
   loadout: WeaponId[]
   /** Deck card ids of the run (written to the log). */
   deck: CardId[]
+  /** Selected character id of the run, or null when none (written to the log when set). */
+  character: CharacterId | null
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -111,6 +130,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     day: 0,
     loadout: DEFAULT_LOADOUT_IDS.slice(),
     deck: [],
+    character: null,
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -160,12 +180,13 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 6,
+        v: 7,
         seed: runSeed,
         map: this.map,
         day: this.day,
         loadout: this.loadout.slice(),
         deck: this.deck.slice(),
+        ...(this.character ? { character: this.character } : {}),
         build,
         ticks,
         checksum,
@@ -227,7 +248,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
   }
 }
 
-const HEADER = 'SURVIVOR-RUN v6'
+const HEADER = 'SURVIVOR-RUN v7'
 
 /** Text to paste in a chat: a short human summary + the JSON log on the last line. */
 export function formatRunText(log: RunLog, summaryLines: string[]): string {
@@ -243,18 +264,21 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    ![1, 2, 3, 4, 5, 6].includes(log.v) ||
+    ![1, 2, 3, 4, 5, 6, 7].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1-v6)')
+    throw new Error('Not a valid run (v1-v7)')
   }
   if (log.loadout !== undefined && !isLoadout(log.loadout)) {
     throw new Error('Not a valid run (bad loadout)')
   }
   if (log.deck !== undefined && !isDeck(log.deck)) {
     throw new Error('Not a valid run (bad deck)')
+  }
+  if (log.character !== undefined && !isCharacter(log.character)) {
+    throw new Error('Not a valid run (bad character)')
   }
   return log
 }
@@ -270,4 +294,9 @@ function isLoadout(value: unknown): value is WeaponId[] {
 /** Valid deck: known card ids, no repeats, at most `DECK_SIZE` (what `sanitizeDeck` keeps). */
 function isDeck(value: unknown): value is CardId[] {
   return Array.isArray(value) && sanitizeDeck(value).length === value.length
+}
+
+/** Valid character: known and available character id. */
+function isCharacter(value: unknown): value is CharacterId {
+  return typeof value === 'string' && getCharacter(value)?.available === true
 }

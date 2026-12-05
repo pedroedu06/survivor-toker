@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { cardIds, DECK_SIZE } from '../data/cards'
+import { type CharacterId, DEFAULT_CHARACTER } from '../data/characters'
 import type { WeaponId } from '../data/weapons'
+import { selectCharacter, selectedCharacter } from './character'
 import { equipCard, equippedDeck, unequipCard } from './deck'
 import { equippedLoadout, setEquippedSlot } from './loadout'
 import { DEFAULT_PLAYER_NAME, PLAYER_NAME_MAX, sanitizePlayerName } from './profile'
@@ -24,6 +26,7 @@ describe('meta save migration', () => {
       weaponXp: {},
       ownedCards: [...cardIds],
       deck: [],
+      character: DEFAULT_CHARACTER,
     })
   })
 
@@ -252,5 +255,44 @@ describe('deck cards', () => {
       'damage_legendary',
       'ignore_armor_mythic',
     ])
+  })
+})
+
+describe('character selection', () => {
+  test('v5 save (no character) gets soldier', () => {
+    const s = migrate({ version: 5, playerName: 'Ana', walletGems: 10 })
+    expect(s.version).toBe(SAVE_VERSION)
+    expect(s.character).toBe('soldier')
+  })
+
+  test('locked or unknown character id falls back to default', () => {
+    expect(migrate({ version: 6, character: 'locked1' }).character).toBe('soldier')
+    expect(migrate({ version: 6, character: 'ghost' }).character).toBe('soldier')
+    expect(migrate({ version: 6, character: 42 }).character).toBe('soldier')
+    expect(migrate({ version: 6, character: 'soldier' }).character).toBe('soldier')
+  })
+
+  test('selectCharacter saves available ids and rejects locked or unknown ids', async () => {
+    const backend = memoryBackend()
+    let writes = 0
+    const tracked = {
+      read: () => backend.read(),
+      write: async (v: Parameters<typeof backend.write>[0]) => {
+        writes++
+        await backend.write(v)
+      },
+    }
+    const store = createMetaStore(tracked)
+    await store.load()
+    expect(selectedCharacter(store)).toBe('soldier')
+    expect(selectCharacter(store, 'locked1')).toBe(false)
+    expect(selectCharacter(store, 'unknown' as CharacterId)).toBe(false)
+    expect(writes).toBe(0)
+    expect(selectCharacter(store, 'soldier')).toBe(true)
+    await store.save({})
+    expect(writes).toBeGreaterThan(0)
+    const reloaded = createMetaStore(backend)
+    await reloaded.load()
+    expect(selectedCharacter(reloaded)).toBe('soldier')
   })
 })

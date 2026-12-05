@@ -1,4 +1,5 @@
 import { type CardId, DECK_SIZE, sanitizeDeck, starterCards } from '../data/cards'
+import { type CharacterId, DEFAULT_CHARACTER, getCharacter } from '../data/characters'
 import {
   defaultLoadout,
   getWeapon,
@@ -14,7 +15,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -31,6 +32,8 @@ export type MetaSave = {
   ownedCards: CardId[]
   /** Equipped deck: up to `DECK_SIZE` unique owned card ids, in slot order. */
   deck: CardId[]
+  /** Selected playable character id. */
+  character: CharacterId
 }
 
 export function defaultSave(): MetaSave {
@@ -43,6 +46,7 @@ export function defaultSave(): MetaSave {
     weaponXp: {},
     ownedCards: starterCards.slice(),
     deck: [],
+    character: DEFAULT_CHARACTER,
   }
 }
 
@@ -107,6 +111,11 @@ export function migrate(raw: unknown): MetaSave {
   for (const id of starterCards) if (!owned.includes(id)) owned.push(id)
   out.ownedCards = owned
   out.deck = sanitizeDeck(r.deck, owned, DECK_SIZE)
+  // v5 -> v6: `character` added; keep only a known and available character id, else default.
+  if (typeof r.character === 'string') {
+    const def = getCharacter(r.character)
+    if (def?.available) out.character = def.id
+  }
   return out
 }
 

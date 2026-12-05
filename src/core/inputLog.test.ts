@@ -153,7 +153,7 @@ describe('recorder + playback', () => {
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
     const text = formatRunText(log, ['rodada 1', 'invariantes: ok'])
-    expect(text.startsWith('SURVIVOR-RUN v6')).toBe(true)
+    expect(text.startsWith('SURVIVOR-RUN v7')).toBe(true)
     expect(parseRunText(text)).toEqual(log)
   })
 
@@ -162,7 +162,7 @@ describe('recorder + playback', () => {
     rec.loadout = ['shotgun', 'pistol', 'katana']
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
-    expect(log.v).toBe(6)
+    expect(log.v).toBe(7)
     expect(log.loadout).toEqual(['shotgun', 'pistol', 'katana'])
     const parsed = parseRunText(formatRunText(log, ['rodada 1']))
     expect(parsed).toEqual(log)

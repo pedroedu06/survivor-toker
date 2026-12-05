@@ -1,5 +1,6 @@
 import { RARITY_ORDER } from '../data/box'
 import { cardIndex } from '../data/cards'
+import { characterIndex } from '../data/characters'
 import { weaponIds, weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
@@ -47,6 +48,7 @@ export function worldChecksum(world: World): string {
   for (const a of p.slotAmmo) mix(a)
   for (const r of world.slotRarity) mix(RARITY_ORDER.indexOf(r))
   for (const c of world.deck) mix(cardIndex(c.id))
+  if (world.character) mix(characterIndex(world.character.id) + 1)
   mix(world.keys)
   mix(world.boxDay)
   mix(world.box.timer)

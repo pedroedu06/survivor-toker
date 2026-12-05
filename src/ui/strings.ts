@@ -59,6 +59,12 @@ export const strings = {
   characters: {
     title: 'Personagens',
     selected: 'Selecionado',
+    select: 'Selecionar',
+    selectedBtn: 'Selecionado',
+    stats: 'Estatísticas',
+    hp: 'Vida',
+    speed: 'Velocidade',
+    special: 'Especial',
     locked: 'Bloqueado',
     comingSoon: 'Em breve',
     keys: { close: 'Esc' },

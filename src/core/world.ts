@@ -2,6 +2,7 @@ import { type ArenaDef, arena as defaultArena } from '../data/arena'
 import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
 import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
+import type { CharacterDef } from '../data/characters'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
 import { type EnemyDef, walker } from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
@@ -286,6 +287,12 @@ export type World = {
    * sets it with `setDeck` (like `setBoxDay`). Read by `systems/weaponStats.ts` and spawn.
    */
   deck: readonly CardDef[]
+  /**
+   * Selected character of the run (fixed for the whole run, so `resetWorld` keeps it and the run
+   * start sets it with `setCharacter`, like `setDeck`). Null in tests and older replay logs (no
+   * character special bonus).
+   */
+  character: CharacterDef | null
 }
 
 export type BoxState = {
@@ -315,6 +322,8 @@ export type WorldOptions = {
   boxDay?: number
   /** Deck cards of the run. Default: none. */
   deck?: readonly CardDef[]
+  /** Selected character of the run. Default: null (no special bonus). */
+  character?: CharacterDef | null
 }
 
 function initialRound(): RoundState {
@@ -485,6 +494,14 @@ export function setDeck(world: World, deck: readonly CardDef[]): void {
   world.deck = makeDeck(deck)
 }
 
+/**
+ * Character of the run (Personagens screen). Call at the run start, before `resetWorld`, like
+ * `setDeck`. Fixed for the run; `resetWorld` keeps it.
+ */
+export function setCharacter(world: World, def: CharacterDef | null): void {
+  world.character = def
+}
+
 function makeDeck(deck: readonly CardDef[]): CardDef[] {
   const out: CardDef[] = []
   for (const c of deck) {
@@ -602,6 +619,7 @@ export function createWorld(options: WorldOptions = {}): World {
     box: initialBox(),
     slotRarity: loadout.map((): Rarity => 'common'),
     deck: makeDeck(options.deck ?? []),
+    character: options.character ?? null,
   }
   resetBase(world)
   return world

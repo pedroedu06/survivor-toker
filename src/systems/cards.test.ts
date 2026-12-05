@@ -82,7 +82,7 @@ describe('deck cards', () => {
     rec.deck = ['damage_epic']
     const log = rec.export(0, worldChecksum(b), 'test')
     const parsed = parseRunText(formatRunText(log, []))
-    expect(parsed.v).toBe(6)
+    expect(parsed.v).toBe(7)
     expect(runDeck(parsed)).toEqual(['damage_epic'])
     expect(replayRun(parsed).matches).toBe(true)
   })

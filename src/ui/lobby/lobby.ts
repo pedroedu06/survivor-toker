@@ -151,7 +151,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   // ---- Store (daily skins + Reward Crates, full screen over the lobby) ----
   const storePanel = createStorePanel(root, options.store)
   // ---- Characters (roster cards, full screen over the lobby) ----
-  const charactersPanel = createCharactersPanel(root)
+  const charactersPanel = createCharactersPanel(root, options.store)
 
   const toastEl = el('div', 'lobby-toast', root)
   let toastTimer = 0

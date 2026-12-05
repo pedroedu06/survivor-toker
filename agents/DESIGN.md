@@ -127,7 +127,11 @@ The **Loja** screen, opened from the lobby's left column (brought forward at the
 
 ### Characters
 
-- [provisional] The **Personagens** tab opened from the lobby left column: square cards with a head-only portrait rendered from the real 3D model (`render/characterPortraits.ts`, short-lived WebGL context disposed right after) and the name inside the card in a dark bottom strip. Only **Soldado** exists and is selected by default; 5 locked **"???"** slots with the trooper silhouette show "Em breve". Files: `data/characters.ts`, `ui/charactersPanel.ts`, `render/characterPortraits.ts`.
+- [provisional] The **Personagens** tab opened from the lobby left column: square cards with a head-only portrait rendered from the real 3D model (`render/characterPortraits.ts`, short-lived WebGL context disposed right after) and the name inside the card in a dark bottom strip. Only **Soldado** exists and is selected by default; 5 locked **"???"** slots with the trooper silhouette show "Em breve". Files: `data/characters.ts`, `ui/charactersPanel.ts`, `render/characterPortraits.ts`, `render/characterShowcase.ts`, `meta/character.ts`.
+- [decided] **Phones (landscape, height < 520 px):** bigger cards, **3 per row**, and the list scrolls down for more characters (user request, 2026-12-05). Larger screens keep the auto-fill grid.
+- [provisional] **Character Detail screen:** tapping an available card opens a 3-column landscape detail view inside the same overlay (left: name, role, description and yellow **SELECIONAR** button; center: live 3D character showcase with assault rifle in `render/characterShowcase.ts`, created on open and disposed on close, falling back to the head portrait if assets/WebGL fail; right: **ESTATÍSTICAS** with 5-segment bars for Vida and Velocidade, plus the **ESPECIAL** box). **SELECIONAR** persists the chosen character in **save v6** (`meta/character.ts`, `meta/save.ts`).
+- [provisional] **Character specials:** `CharacterDef.special.damageBonus` (`weapons` + `increased`) is multiplied into `effectiveDamage` only (`systems/weaponStats.ts`; not blast damage or fire rate). `World.character` is fixed for the run (`setCharacter` before `resetWorld`, like `setDeck`) and defaults to `null` for tests and pre-v7 replay logs (`SURVIVOR-RUN v7` logs `character`, while v1-v6 logs replay with `null` so old replays stay deterministic).
+- [provisional] **Soldado special ("Mão firme"):** +10% damage with the assault rifle only (user decision 2026-12-05).
 
 ### Arsenal
 
