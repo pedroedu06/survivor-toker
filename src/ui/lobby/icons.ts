@@ -38,10 +38,6 @@ export const lobbyIcons = {
   settings: svg(
     '<path d="M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z" fill="currentColor"/><circle cx="12" cy="12" r="3.3" fill="#fff" opacity=".9"/>',
   ),
-  /** Wallet coin. */
-  coin: svg(
-    '<circle cx="12" cy="12" r="9.5" fill="#ffc83d"/><circle cx="12" cy="12" r="6.6" fill="#ffdd6e"/><path d="M12 7.6v8.8M9.6 9.6h3.6a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 0 0 3.2h3.6" stroke="#c98a12" stroke-width="1.7" fill="none" stroke-linecap="round"/>',
-  ),
   /** Modes. */
   story: svg(
     '<path d="M3 5.5c3-1.2 6-1.2 9 .8v14c-3-2-6-2-9-.8z" fill="currentColor"/><path d="M21 5.5c-3-1.2-6-1.2-9 .8v14c3-2 6-2 9-.8z" fill="currentColor" opacity=".7"/>',

@@ -14,13 +14,15 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
   playerName: string
   /** Persistent coins (lobby wallet). Not the run coins (`world.coins`). */
   walletCoins: number
+  /** Persistent gems (lobby premium currency). */
+  walletGems: number
   /** Equipped weapon ids, always 3 entries in slot order [primary, secondary, melee]. */
   loadout: WeaponId[]
   /** Total accumulated XP per weapon id (plain numbers; the level is derived, never stored). */
@@ -36,6 +38,7 @@ export function defaultSave(): MetaSave {
     version: SAVE_VERSION,
     playerName: DEFAULT_PLAYER_NAME,
     walletCoins: 0,
+    walletGems: 0,
     loadout: defaultLoadout.map((w) => w.id),
     weaponXp: {},
     ownedCards: starterCards.slice(),
@@ -86,6 +89,11 @@ export function migrate(raw: unknown): MetaSave {
   const coins = r.walletCoins
   if (typeof coins === 'number' && Number.isFinite(coins)) {
     out.walletCoins = Math.max(0, Math.floor(coins))
+  }
+  // v4 -> v5: `walletGems` added; older saves start at 0.
+  const gems = r.walletGems
+  if (typeof gems === 'number' && Number.isFinite(gems)) {
+    out.walletGems = Math.max(0, Math.floor(gems))
   }
   // v1 -> v2: `loadout` added; a v1 save has none and gets the default.
   out.loadout = migrateLoadout(r.loadout)

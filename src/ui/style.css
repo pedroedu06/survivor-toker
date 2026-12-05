@@ -375,6 +375,18 @@ button {
   display: none;
 }
 
+/* Lobby currency art (coins & gems; in-run HUD/shop keep `.coin-icon`). */
+.currency-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+  vertical-align: -0.2em;
+  pointer-events: none;
+  user-select: none;
+}
+
 .hud-wallet {
   position: absolute;
   top: calc(var(--st) + var(--edge));
@@ -2240,6 +2252,13 @@ button {
 .lobby-pill-icon {
   width: calc(24 * var(--u));
   height: calc(24 * var(--u));
+  flex: none;
+  object-fit: contain;
+}
+
+.lobby-pill-icon.currency-icon {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
 }
 
 .lobby-online {
@@ -2699,6 +2718,12 @@ button {
   font-weight: 900;
 }
 
+.arsenal-wallet {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+
 .arsenal-balance {
   display: flex;
   align-items: center;
@@ -2710,6 +2735,11 @@ button {
     900 calc(18 * var(--u)) / 1 system-ui,
     sans-serif;
   color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.arsenal-balance--gems {
+  color: #6cff8d;
 }
 
 .arsenal-close {
@@ -4548,6 +4578,836 @@ button {
 
   .arsenal-tab-pip,
   .cards-card {
+    transition: none;
+  }
+}
+
+/* ---------- Lobby store (daily skins + Reward Crates; `ui/storePanel.ts`) ---------- */
+.store {
+  --store-bg: #1f5fd6;
+  --store-panel: #2a73e8;
+  --store-panel-edge: #154aa8;
+  --store-bar: #0f2f73;
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  background:
+    radial-gradient(90% 70% at 50% 35%, #3a8bff, transparent 70%), linear-gradient(#2466dc, #1a4fb8);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.store.open {
+  display: flex;
+}
+
+.store:focus {
+  outline: none;
+}
+
+.store :focus-visible {
+  outline: max(3px, calc(3 * var(--u))) solid #fff;
+  outline-offset: max(2px, calc(2 * var(--u)));
+}
+
+/* ---- Top bar ---- */
+.store-header {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(var(--st) + 6 * var(--u)) calc(var(--sr) + 12 * var(--u)) calc(4 * var(--u))
+    calc(var(--sl) + 8 * var(--u));
+  background: linear-gradient(rgb(0 0 0 / 35%), transparent);
+}
+
+.store-back {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: max(48px, calc(52 * var(--u)));
+  height: max(48px, calc(44 * var(--u)));
+  border: 0;
+  border-radius: calc(10 * var(--u));
+  background: var(--store-bar);
+  box-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 40%);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.store-back svg {
+  width: 60%;
+  height: 60%;
+}
+
+.store-back:active {
+  scale: 0.94;
+}
+
+.store-title {
+  flex: 1;
+  margin: 0;
+  font:
+    900 calc(24 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 45%);
+}
+
+.store-wallet {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+
+.store-balance {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: rgb(0 0 0 / 45%);
+  font:
+    900 calc(18 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Strip of panels (scrolls sideways) ---- */
+.store-strip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: calc(18 * var(--u));
+  padding: calc(18 * var(--u)) calc(var(--sr) + 14 * var(--u)) calc(10 * var(--u))
+    calc(var(--sl) + 14 * var(--u));
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+.store-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.store-section {
+  flex: 0 0 auto;
+  display: flex;
+  gap: calc(14 * var(--u));
+  min-height: 0;
+  scroll-snap-align: start;
+  scroll-margin-left: calc(14 * var(--u));
+}
+
+/* A framed panel: lighter blue with a dark edge, title on top, timer tag above the corner. */
+.store-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-height: 0;
+  padding: calc(8 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: linear-gradient(#3383f2, var(--store-panel));
+  box-shadow:
+    inset 0 0 0 max(2px, calc(2 * var(--u))) var(--store-panel-edge),
+    0 calc(4 * var(--u)) 0 rgb(0 0 0 / 25%);
+}
+
+.store-panel--featured {
+  padding: calc(6 * var(--u));
+}
+
+.store-panel-title {
+  margin: 0;
+  text-align: center;
+  font:
+    900 calc(15 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 40%);
+}
+
+.store-tag {
+  position: absolute;
+  top: calc(-14 * var(--u));
+  left: calc(10 * var(--u));
+  display: flex;
+  align-items: stretch;
+  border-radius: calc(4 * var(--u));
+  overflow: hidden;
+  box-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 35%);
+  font:
+    900 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.store-tag-time {
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  background: #1d2433;
+  font-variant-numeric: tabular-nums;
+}
+
+.store-tag-time::before {
+  content: "⏱ ";
+}
+
+.store-tag-label {
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  background: #ff4d6d;
+}
+
+/* Daily grid: 3 columns x 2 rows; chests: 2 x 2. */
+.store-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, calc(112 * var(--u)));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(8 * var(--u));
+}
+
+.store-grid--chests {
+  grid-template-columns: repeat(4, calc(170 * var(--u)));
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* ---- Card: picture on the rarity color, name, dark price strip at the bottom ---- */
+.store-item {
+  --rc: #9aa3ad;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(8 * var(--u));
+  background: radial-gradient(
+    80% 70% at 50% 40%,
+    color-mix(in srgb, var(--rc) 55%, #fff),
+    var(--rc) 75%
+  );
+  box-shadow:
+    inset 0 0 0 max(2px, calc(2 * var(--u))) rgb(0 0 0 / 35%),
+    0 calc(3 * var(--u)) 0 rgb(0 0 0 / 30%);
+  color: #fff;
+  font-family: inherit;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.store-item:active {
+  scale: 0.97;
+}
+
+.store-item--featured {
+  flex: 1;
+  width: calc(190 * var(--u));
+}
+
+.store-art {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Absolute so the picture always fits the art area whole (never cropped by its own height). */
+.store-pic,
+.store-fallback {
+  position: absolute;
+  inset: calc(4 * var(--u)) 0 0;
+  width: 100%;
+  height: calc(100% - 4 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(3 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 35%));
+}
+
+.store-fallback {
+  fill: rgb(0 0 0 / 55%);
+  padding: 12%;
+  box-sizing: border-box;
+}
+
+.store-rarity {
+  position: absolute;
+  top: calc(4 * var(--u));
+  right: calc(4 * var(--u));
+  padding: calc(2 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: rgb(0 0 0 / 45%);
+  font:
+    900 calc(9 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.store-item-name {
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  background: rgb(0 0 0 / 30%);
+  font:
+    900 calc(10 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 50%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.store-item--featured .store-item-name {
+  font-size: calc(14 * var(--u));
+}
+
+.store-item--featured .store-rarity {
+  font-size: calc(11 * var(--u));
+}
+
+/* The price strip (the card itself is the button). */
+.store-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  min-height: calc(28 * var(--u));
+  background: #2b3245;
+  font:
+    900 calc(16 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 50%);
+}
+
+.store-item--featured .store-price {
+  min-height: calc(40 * var(--u));
+  font-size: calc(20 * var(--u));
+}
+
+/* Chests side by side, big: the picture takes the whole card height. */
+.store-item--chest .store-item-name {
+  font-size: calc(13 * var(--u));
+}
+
+.store-item--chest .store-price {
+  min-height: calc(36 * var(--u));
+  font-size: calc(19 * var(--u));
+}
+
+/*
+ * Legendary: a soft band of light glides across, eases out, then rests off the card before the
+ * next pass, so the loop never jumps. Plus a slow warm glow that breathes in and out.
+ */
+.store-item[data-rarity="legendary"]::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 55%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgb(255 255 255 / 8%) 30%,
+    rgb(255 255 255 / 28%) 50%,
+    rgb(255 255 255 / 8%) 70%,
+    transparent
+  );
+  transform: translateX(-130%) skewX(-12deg);
+  animation: store-shine 5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  pointer-events: none;
+}
+
+.store-item[data-rarity="legendary"] {
+  animation: store-glow 5s ease-in-out infinite;
+}
+
+@keyframes store-shine {
+  0%,
+  8% {
+    transform: translateX(-130%) skewX(-12deg);
+  }
+
+  52%,
+  100% {
+    transform: translateX(260%) skewX(-12deg);
+  }
+}
+
+@keyframes store-glow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 max(2px, calc(2 * var(--u))) rgb(0 0 0 / 35%),
+      0 calc(3 * var(--u)) 0 rgb(0 0 0 / 30%),
+      0 0 calc(4 * var(--u)) rgb(255 200 60 / 25%);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 0 0 max(2px, calc(2 * var(--u))) rgb(0 0 0 / 35%),
+      0 calc(3 * var(--u)) 0 rgb(0 0 0 / 30%),
+      0 0 calc(18 * var(--u)) rgb(255 200 60 / 60%);
+  }
+}
+
+/* ---- Bottom bar: two halves ---- */
+.store-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0 var(--sr) var(--sb) var(--sl);
+  background: var(--store-bar);
+  box-shadow: 0 calc(-3 * var(--u)) 0 rgb(0 0 0 / 25%);
+}
+
+.store-tab {
+  position: relative;
+  min-height: max(48px, calc(50 * var(--u)));
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 70%);
+  font:
+    900 calc(15 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.store-tab + .store-tab {
+  box-shadow: inset max(1px, calc(2 * var(--u))) 0 0 rgb(255 255 255 / 10%);
+}
+
+.store-tab.active {
+  background: linear-gradient(rgb(255 255 255 / 12%), transparent);
+  color: #ffe066;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 50%);
+}
+
+.store-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: 0;
+  height: calc(4 * var(--u));
+  border-radius: 0 0 calc(4 * var(--u)) calc(4 * var(--u));
+  background: #ffe066;
+}
+
+.store-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + var(--edge));
+  transform: translate(-50%, -150%);
+  padding: calc(8 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font:
+    800 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.store-toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* PC: our own scrollbar under the strip (`.store-scroll`); touch screens drag the strip. */
+.store-scroll {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /*
+   * No snapping with a mouse: it pulled every wheel step and scrollbar drag back to the start of
+   * the section, so the strip did not move at all.
+   */
+  .store-strip {
+    touch-action: auto;
+    scroll-snap-type: none;
+  }
+
+  .store-scroll {
+    display: block;
+    position: relative;
+    height: 14px;
+    margin: 0 calc(var(--sr) + 14 * var(--u)) calc(8 * var(--u)) calc(var(--sl) + 14 * var(--u));
+    border-radius: 7px;
+    background: rgb(0 0 0 / 30%);
+    cursor: pointer;
+  }
+
+  .store-scroll[hidden] {
+    display: none;
+  }
+
+  .store-scroll-thumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    min-width: 40px;
+    border-radius: 5px;
+    background: #ffe066;
+    box-shadow: 0 2px 0 rgb(0 0 0 / 30%);
+    cursor: grab;
+  }
+
+  .store-scroll-thumb:hover {
+    background: #fff0a8;
+  }
+
+  .store-scroll.dragging .store-scroll-thumb {
+    cursor: grabbing;
+    background: #fff0a8;
+  }
+
+  .store-item:hover {
+    filter: brightness(1.12);
+  }
+
+  .store-tab:not(.active):hover {
+    color: #fff;
+  }
+
+  .store-back:hover {
+    filter: brightness(1.3);
+  }
+
+  .store-back[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    min-width: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 85%);
+    color: var(--ink);
+    font:
+      800 11px / 1 system-ui,
+      sans-serif;
+  }
+}
+
+@media (min-height: 520px) {
+  .store-grid {
+    grid-template-columns: repeat(3, calc(150 * var(--u)));
+  }
+
+  .store-grid--chests {
+    grid-template-columns: repeat(4, calc(200 * var(--u)));
+  }
+
+  .store-item--featured {
+    width: calc(250 * var(--u));
+  }
+}
+
+@media (max-height: 379px) {
+  .store-item-name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-item[data-rarity="legendary"],
+  .store-item[data-rarity="legendary"]::after {
+    animation: none;
+  }
+
+  .store-toast {
+    transition: none;
+  }
+}
+
+/* ---- Characters panel ---- */
+.chars {
+  --chars-bar: #0f2f73;
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  background:
+    radial-gradient(90% 70% at 50% 35%, #3a8bff, transparent 70%), linear-gradient(#2466dc, #1a4fb8);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.chars.open {
+  display: flex;
+}
+
+.chars:focus {
+  outline: none;
+}
+
+.chars :focus-visible {
+  outline: max(3px, calc(3 * var(--u))) solid #fff;
+  outline-offset: max(2px, calc(2 * var(--u)));
+}
+
+.chars-header {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(var(--st) + 6 * var(--u)) calc(var(--sr) + 12 * var(--u)) calc(4 * var(--u))
+    calc(var(--sl) + 8 * var(--u));
+  background: linear-gradient(rgb(0 0 0 / 35%), transparent);
+}
+
+.chars-back {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: max(48px, calc(52 * var(--u)));
+  height: max(48px, calc(44 * var(--u)));
+  border: 0;
+  border-radius: calc(10 * var(--u));
+  background: var(--chars-bar);
+  box-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 40%);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chars-back svg {
+  width: 60%;
+  height: 60%;
+}
+
+.chars-back:active {
+  scale: 0.94;
+}
+
+.chars-title {
+  flex: 1;
+  margin: 0;
+  font:
+    900 calc(24 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 45%);
+}
+
+.chars-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(14 * var(--u)) calc(var(--sr) + 14 * var(--u)) calc(var(--sb) + 14 * var(--u))
+    calc(var(--sl) + 14 * var(--u));
+}
+
+.chars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(128 * var(--u)), 1fr));
+  gap: calc(12 * var(--u));
+  overflow-y: auto;
+  width: 100%;
+  max-width: calc(860 * var(--u));
+  margin: 0 auto;
+}
+
+.chars-card {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: calc(3 * var(--u)) solid #6ea8fe;
+  border-radius: calc(12 * var(--u));
+  background: radial-gradient(80% 70% at 50% 40%, #4b96ff, #1d57c2 80%);
+  box-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 35%);
+  color: #fff;
+  font-family: inherit;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 120ms ease-out,
+    filter 120ms ease-out;
+}
+
+.chars-card:active {
+  transform: scale(0.96);
+}
+
+.chars-card.selected {
+  border-color: #ffd23f;
+  box-shadow:
+    0 calc(3 * var(--u)) 0 rgb(0 0 0 / 35%),
+    0 0 calc(14 * var(--u)) rgb(255 210 63 / 65%);
+}
+
+.chars-card.locked {
+  border-color: #6b7688;
+  background: radial-gradient(80% 70% at 50% 40%, #3d485c, #202736 80%);
+}
+
+.chars-portrait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.chars-pic {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chars-fallback {
+  width: 72%;
+  height: 72%;
+  fill: rgb(0 0 0 / 45%);
+}
+
+.chars-card.locked .chars-pic,
+.chars-card.locked .chars-fallback {
+  filter: brightness(0.35);
+}
+
+.chars-tag {
+  position: absolute;
+  top: calc(5 * var(--u));
+  left: calc(5 * var(--u));
+  transform: none;
+  max-width: calc(100% - 10 * var(--u));
+  padding: calc(2 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: #ffd23f;
+  color: #1b2233;
+  font:
+    900 calc(9 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.chars-lock {
+  position: absolute;
+  top: calc(5 * var(--u));
+  right: calc(5 * var(--u));
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: rgb(0 0 0 / 55%);
+  color: #d5dce8;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.chars-lock svg {
+  width: 100%;
+  height: 100%;
+}
+
+.chars-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(5 * var(--u)) calc(6 * var(--u));
+  background: linear-gradient(transparent, rgb(0 0 0 / 78%) 30%);
+  color: #fff;
+  font:
+    900 calc(13 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+  text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 80%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.chars-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--st) + var(--edge));
+  transform: translate(-50%, -150%);
+  padding: calc(8 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font:
+    800 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.chars-toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chars-card:hover {
+    filter: brightness(1.12);
+  }
+
+  .chars-back:hover {
+    filter: brightness(1.3);
+  }
+
+  .chars-back[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    min-width: 18px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 85%);
+    color: var(--ink);
+    font:
+      800 11px / 1 system-ui,
+      sans-serif;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chars-card,
+  .chars-toast {
     transition: none;
   }
 }

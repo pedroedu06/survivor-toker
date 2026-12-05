@@ -4,11 +4,12 @@ import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '.
 import { equippedDeck } from '../meta/deck'
 import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
 import type { MetaStore } from '../meta/save'
-import { walletCoins } from '../meta/wallet'
+import { walletCoins, walletGems } from '../meta/wallet'
 import { weaponXp } from '../meta/weaponXp'
 import type { WeaponTemplate } from '../render/weapons'
 import { createCardsView } from './cardsPanel'
-import { button, coinIcon, el, setText } from './dom'
+import { currencyIcon } from './currency'
+import { button, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
 import { weaponIconUrl } from './weaponBar'
@@ -114,10 +115,15 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
   const main = el('div', 'arsenal-main', overlay)
   const header = el('div', 'arsenal-header', main)
   el('h2', 'arsenal-title', header).textContent = strings.arsenal.title
-  const balance = el('div', 'arsenal-balance', header)
+  const wallet = el('div', 'arsenal-wallet', header)
+  const balance = el('div', 'arsenal-balance', wallet)
   balance.setAttribute('aria-label', strings.arsenal.walletCoins)
-  coinIcon(balance)
+  currencyIcon(balance, 'coin')
   const balanceValue = el('span', 'arsenal-balance-value', balance)
+  const gemsBalance = el('div', 'arsenal-balance arsenal-balance--gems', wallet)
+  gemsBalance.setAttribute('aria-label', strings.arsenal.walletGems)
+  currencyIcon(gemsBalance, 'gem')
+  const gemsBalanceValue = el('span', 'arsenal-balance-value', gemsBalance)
   const closeButton = button('arsenal-close', header, '✕', () => close())
   closeButton.setAttribute('aria-label', strings.close)
   closeButton.dataset.key = strings.arsenal.keys.close
@@ -446,6 +452,7 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     isOpen = true
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setText(balanceValue, String(walletCoins(store)))
+    setText(gemsBalanceValue, String(walletGems(store)))
     for (let s = 0; s < SLOT_COUNT; s++) refreshTab(s)
     refreshCardsTab()
     selectSlot(slot)

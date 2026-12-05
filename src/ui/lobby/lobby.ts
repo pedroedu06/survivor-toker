@@ -1,12 +1,15 @@
 import { DEFAULT_MODE, getMode, type ModeId, modes } from '../../data/modes'
 import { PLAYER_NAME_MAX, sanitizePlayerName } from '../../meta/profile'
 import type { MetaStore } from '../../meta/save'
-import { walletCoins } from '../../meta/wallet'
+import { walletCoins, walletGems } from '../../meta/wallet'
 import type { CharacterAssets } from '../../render/characters'
 import { createLobbyScene, type FreeArea, type LobbyScene } from '../../render/lobbyScene'
 import { createArsenalPanel } from '../arsenal'
+import { createCharactersPanel } from '../charactersPanel'
+import { currencyIcon } from '../currency'
 import { el, onTap, setText } from '../dom'
 import { haptics } from '../haptics'
+import { createStorePanel } from '../storePanel'
 import { strings } from '../strings'
 import { type LobbyIcon, lobbyIcons } from './icons'
 
@@ -60,10 +63,8 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   nameInput.enterKeyHint = 'done'
   nameInput.setAttribute('aria-label', strings.lobby.playerName)
   const leftTiles = el('div', 'lobby-tiles', left)
-  tile(leftTiles, 'shop', strings.lobby.shop, () => toast(strings.lobby.underConstruction))
-  tile(leftTiles, 'characters', strings.lobby.characters, () =>
-    toast(strings.lobby.underConstruction),
-  )
+  tile(leftTiles, 'shop', strings.lobby.shop, () => storePanel.open())
+  tile(leftTiles, 'characters', strings.lobby.characters, () => charactersPanel.open())
   tile(leftTiles, 'arsenal', strings.lobby.arsenal, () => arsenal.open())
 
   // ---- Right side ----
@@ -71,8 +72,12 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   const top = el('div', 'lobby-top', right)
   const coins = el('div', 'lobby-pill lobby-coins', top)
   coins.setAttribute('aria-label', strings.lobby.walletCoins)
-  el('span', 'lobby-pill-icon', coins).innerHTML = lobbyIcons.coin
+  currencyIcon(coins, 'coin', 'lobby-pill-icon currency-icon')
   const coinsValue = el('span', 'lobby-pill-value', coins)
+  const gems = el('div', 'lobby-pill lobby-gems', top)
+  gems.setAttribute('aria-label', strings.lobby.walletGems)
+  currencyIcon(gems, 'gem', 'lobby-pill-icon currency-icon')
+  const gemsValue = el('span', 'lobby-pill-value', gems)
   const friendsOnline = button(top, 'lobby-pill lobby-online', () =>
     toast(strings.lobby.underConstruction),
   )
@@ -143,6 +148,10 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
 
   // ---- Arsenal (loadout screen, full screen over the lobby) ----
   const arsenal = createArsenalPanel(root, options.store)
+  // ---- Store (daily skins + Reward Crates, full screen over the lobby) ----
+  const storePanel = createStorePanel(root, options.store)
+  // ---- Characters (roster cards, full screen over the lobby) ----
+  const charactersPanel = createCharactersPanel(root)
 
   const toastEl = el('div', 'lobby-toast', root)
   let toastTimer = 0
@@ -240,6 +249,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
       root.hidden = false
       nameInput.value = options.store.data.playerName
       setText(coinsValue, String(walletCoins(options.store)))
+      setText(gemsValue, String(walletGems(options.store)))
       closeModes()
       showMode()
       buildScene()
@@ -252,6 +262,8 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
       if (root.hidden) return
       if (document.activeElement === nameInput) nameInput.blur()
       arsenal.close() // also drops its key listener
+      storePanel.close() // same, and stops its countdown
+      charactersPanel.close() // same, drops its key listener
       root.hidden = true
       observer.disconnect()
       cancelAnimationFrame(raf)
@@ -261,6 +273,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
     setCharacters(c) {
       characters = c
       arsenal.setWeaponModels(c?.weapons ?? null)
+      charactersPanel.setCharacters(c)
       if (!root.hidden) buildScene()
     },
     playOneShot: (name) => scene?.playOneShot(name) ?? false,

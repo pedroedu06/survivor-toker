@@ -717,6 +717,11 @@ export function createPlayerView(
   }
 }
 
+/** Sets a character's face to eyes open, mouth alive and dead face hidden (e.g. for portraits). */
+export function openFace(root: Object3D): void {
+  createFace(root).set(true)
+}
+
 /**
  * The face "bones" (eyes open / closed, wink, mouth, dead face) driven by code, and the blink now
  * and then (every 2-5 s). Call `blink(dt)` after the mixer, which no longer touches them.

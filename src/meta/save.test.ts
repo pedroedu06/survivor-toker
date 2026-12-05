@@ -5,7 +5,7 @@ import { equipCard, equippedDeck, unequipCard } from './deck'
 import { equippedLoadout, setEquippedSlot } from './loadout'
 import { DEFAULT_PLAYER_NAME, PLAYER_NAME_MAX, sanitizePlayerName } from './profile'
 import { createMetaStore, defaultSave, memoryBackend, migrate, SAVE_VERSION } from './save'
-import { setWalletCoins, walletCoins } from './wallet'
+import { setWalletCoins, setWalletGems, walletCoins, walletGems } from './wallet'
 import { addWeaponXp, allWeaponXp, weaponXp } from './weaponXp'
 
 describe('meta save migration', () => {
@@ -19,6 +19,7 @@ describe('meta save migration', () => {
       version: SAVE_VERSION,
       playerName: 'Pedro',
       walletCoins: 120,
+      walletGems: 0,
       loadout: ['assault_rifle', 'pistol', 'knife'] as WeaponId[],
       weaponXp: {},
       ownedCards: [...cardIds],
@@ -27,11 +28,14 @@ describe('meta save migration', () => {
   })
 
   test('bad values are fixed', () => {
-    const s = migrate({ version: 1, playerName: '   ', walletCoins: -5 })
+    const s = migrate({ version: 1, playerName: '   ', walletCoins: -5, walletGems: -2 })
     expect(s.playerName).toBe(DEFAULT_PLAYER_NAME)
     expect(s.walletCoins).toBe(0)
+    expect(s.walletGems).toBe(0)
     expect(migrate({ walletCoins: Number.NaN }).walletCoins).toBe(0)
     expect(migrate({ walletCoins: 9.7 }).walletCoins).toBe(9)
+    expect(migrate({ walletGems: Number.NaN }).walletGems).toBe(0)
+    expect(migrate({ walletGems: 4.9 }).walletGems).toBe(4)
     expect(migrate({ playerName: 7 }).playerName).toBe(DEFAULT_PLAYER_NAME)
   })
 })
@@ -177,10 +181,12 @@ describe('meta store', () => {
     await a.load()
     await a.save({ playerName: 'Zé' })
     await setWalletCoins(a, 50)
+    await setWalletGems(a, 12)
     const b = createMetaStore(backend)
     await b.load()
     expect(b.data.playerName).toBe('Zé')
     expect(walletCoins(b)).toBe(50)
+    expect(walletGems(b)).toBe(12)
     expect((backend.value as { version: number }).version).toBe(SAVE_VERSION)
   })
 
