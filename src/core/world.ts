@@ -1,6 +1,7 @@
 import { type ArenaDef, arena as defaultArena } from '../data/arena'
 import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
 import type { BoxEntry, Rarity } from '../data/box'
+import { type CardDef, DECK_SIZE } from '../data/cards'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
 import { type EnemyDef, walker } from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
@@ -279,6 +280,12 @@ export type World = {
   box: BoxState
   /** Rarity of the weapon in each loadout slot (color only for now). */
   slotRarity: Rarity[]
+  /**
+   * Deck cards of the run (equipped in the Arsenal, at most `DECK_SIZE`, unique). Fixed for the
+   * whole run: nothing in the simulation changes it, so `resetWorld` keeps it and the run start
+   * sets it with `setDeck` (like `setBoxDay`). Read by `systems/weaponStats.ts` and spawn.
+   */
+  deck: readonly CardDef[]
 }
 
 export type BoxState = {
@@ -306,6 +313,8 @@ export type WorldOptions = {
   turretDef?: TurretDef
   /** Day index (UTC) for the daily box pool. Default 0. */
   boxDay?: number
+  /** Deck cards of the run. Default: none. */
+  deck?: readonly CardDef[]
 }
 
 function initialRound(): RoundState {
@@ -468,6 +477,23 @@ export function setInitialLoadout(world: World, loadout: readonly WeaponDef[]): 
   world.initialLoadout = makeLoadout(loadout, world.initialWeapon)
 }
 
+/**
+ * Deck of the run (Arsenal cards). Call at the run start, before `resetWorld`, like
+ * `setBoxDay`. Duplicates are dropped and the list is cut at `DECK_SIZE`, as `createWorld` does.
+ */
+export function setDeck(world: World, deck: readonly CardDef[]): void {
+  world.deck = makeDeck(deck)
+}
+
+function makeDeck(deck: readonly CardDef[]): CardDef[] {
+  const out: CardDef[] = []
+  for (const c of deck) {
+    if (out.length >= DECK_SIZE) break
+    if (!out.includes(c)) out.push(c)
+  }
+  return out
+}
+
 function createWeaponKills(): Record<WeaponId, number> {
   const kills = {} as Record<WeaponId, number>
   for (const id of weaponIds) kills[id] = 0
@@ -575,6 +601,7 @@ export function createWorld(options: WorldOptions = {}): World {
     boxPool: dailyBoxPool(options.boxDay ?? 0),
     box: initialBox(),
     slotRarity: loadout.map((): Rarity => 'common'),
+    deck: makeDeck(options.deck ?? []),
   }
   resetBase(world)
   return world

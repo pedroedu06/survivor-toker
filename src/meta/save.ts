@@ -1,3 +1,4 @@
+import { type CardId, DECK_SIZE, sanitizeDeck, starterCards } from '../data/cards'
 import {
   defaultLoadout,
   getWeapon,
@@ -13,7 +14,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -24,6 +25,10 @@ export type MetaSave = {
   loadout: WeaponId[]
   /** Total accumulated XP per weapon id (plain numbers; the level is derived, never stored). */
   weaponXp: Partial<Record<WeaponId, number>>
+  /** Card ids the player owns (unique, known ids). */
+  ownedCards: CardId[]
+  /** Equipped deck: up to `DECK_SIZE` unique owned card ids, in slot order. */
+  deck: CardId[]
 }
 
 export function defaultSave(): MetaSave {
@@ -33,6 +38,8 @@ export function defaultSave(): MetaSave {
     walletCoins: 0,
     loadout: defaultLoadout.map((w) => w.id),
     weaponXp: {},
+    ownedCards: starterCards.slice(),
+    deck: [],
   }
 }
 
@@ -85,6 +92,13 @@ export function migrate(raw: unknown): MetaSave {
   // v2 -> v3: `weaponXp` added; a v1 or v2 save has none and gets an empty map. Still one
   // IndexedDB key, so the database version does not change.
   out.weaponXp = migrateWeaponXp(r.weaponXp)
+  // v3 -> v4: `ownedCards` and `deck` added. Unknown or repeated ids are dropped one by one; an
+  // older save gets the starter cards and an empty deck. Starter cards are always owned (test
+  // grant until cards can be obtained), and the deck only keeps owned cards.
+  const owned = sanitizeDeck(r.ownedCards, undefined, Number.POSITIVE_INFINITY)
+  for (const id of starterCards) if (!owned.includes(id)) owned.push(id)
+  out.ownedCards = owned
+  out.deck = sanitizeDeck(r.deck, owned, DECK_SIZE)
   return out
 }
 

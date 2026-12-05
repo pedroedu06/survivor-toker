@@ -3,6 +3,7 @@ import type { Rarity } from '../data/box'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
+  effectiveBlastDamage,
   effectiveDamage,
   effectiveFireRate,
   effectivePierce,
@@ -83,12 +84,23 @@ export function updateWeapons(
   const damage = effectiveDamage(world)
   const pierce = effectivePierce(world)
   const pierceArmor = effectivePierceArmor(world)
+  const blastDamage = effectiveBlastDamage(world)
   const index = weaponIndex(w.id)
   const fan = w.pellets > 1 ? (w.pelletFanDeg * DEG) / (w.pellets - 1) : 0
   for (let k = 0; k < w.pellets; k++) {
     const spread = w.spreadDeg > 0 ? world.rng.range(-w.spreadDeg, w.spreadDeg) * DEG : 0
     const angle = baseAngle + (k - (w.pellets - 1) / 2) * fan + spread
-    fireProjectile(world, w, Math.cos(angle), Math.sin(angle), damage, pierce, pierceArmor, index)
+    fireProjectile(
+      world,
+      w,
+      Math.cos(angle),
+      Math.sin(angle),
+      damage,
+      blastDamage,
+      pierce,
+      pierceArmor,
+      index,
+    )
   }
 }
 
@@ -145,6 +157,7 @@ function fireProjectile(
   dx: number,
   dz: number,
   damage: number,
+  blastDamage: number,
   pierce: number,
   pierceArmor: boolean,
   index: number,
@@ -168,7 +181,7 @@ function fireProjectile(
   proj.pierceLeft = pierce
   proj.pierceArmor = pierceArmor
   proj.blastRadius = w.blastRadius
-  proj.blastDamage = w.blastDamage
+  proj.blastDamage = blastDamage
   proj.weapon = index
   proj.hit0 = proj.hit1 = proj.hit2 = proj.hit3 = 0
   world.activeProjectiles++

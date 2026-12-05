@@ -153,16 +153,16 @@ describe('recorder + playback', () => {
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
     const text = formatRunText(log, ['rodada 1', 'invariantes: ok'])
-    expect(text.startsWith('SURVIVOR-RUN v5')).toBe(true)
+    expect(text.startsWith('SURVIVOR-RUN v6')).toBe(true)
     expect(parseRunText(text)).toEqual(log)
   })
 
-  test('v5 run text round-trips the loadout', () => {
+  test('v5+ run text round-trips the loadout', () => {
     const rec = createInputRecorder(42)
     rec.loadout = ['shotgun', 'pistol', 'katana']
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
-    expect(log.v).toBe(5)
+    expect(log.v).toBe(6)
     expect(log.loadout).toEqual(['shotgun', 'pistol', 'katana'])
     const parsed = parseRunText(formatRunText(log, ['rodada 1']))
     expect(parsed).toEqual(log)

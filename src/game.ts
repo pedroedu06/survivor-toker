@@ -6,13 +6,15 @@ import {
   type InputPlayback,
   parseRunText,
   quantizeInput,
+  runDeck,
   runLoadout,
 } from './core/inputLog'
 import { checkInvariants } from './core/invariants'
 import { advanceClock, createFixedClock, FIXED_DT } from './core/loop'
 import { stepWorld } from './core/step'
-import { createWorld, resetWorld, setBoxDay, setInitialLoadout } from './core/world'
+import { createWorld, resetWorld, setBoxDay, setDeck, setInitialLoadout } from './core/world'
 import { dayIndex } from './data/box'
+import { type CardDef, type CardId, cardById } from './data/cards'
 import { type Side, startBase } from './data/maps'
 import { XP_PER_KILL } from './data/weaponMods'
 import {
@@ -66,6 +68,11 @@ export type GameOptions = {
    */
   loadout?(): readonly WeaponId[]
   /**
+   * Deck cards equipped in the Arsenal, read at every run start like `loadout`. Left out in tests
+   * and tools: no cards then.
+   */
+  deck?(): readonly CardId[]
+  /**
    * Banks weapon XP when a run ends (see "Weapon mods" in DESIGN.md). Left out in tests and
    * tools, which then earn no XP.
    */
@@ -100,7 +107,15 @@ export function createGame(options: GameOptions): Game {
   /** Equipped loadout as definitions, or `defaultLoadout` when no Arsenal is wired in. */
   const equipped = (): readonly WeaponDef[] =>
     options.loadout ? options.loadout().map(weaponById) : defaultLoadout
-  const world = createWorld({ seed: newSeed(), map: MAP, boxDay: today(), loadout: equipped() })
+  /** Equipped deck as definitions, or none when no Arsenal is wired in. */
+  const equippedDeck = (): readonly CardDef[] => (options.deck ? options.deck().map(cardById) : [])
+  const world = createWorld({
+    seed: newSeed(),
+    map: MAP,
+    boxDay: today(),
+    loadout: equipped(),
+    deck: equippedDeck(),
+  })
   // Spawn markers ("portals") stay visible while testing; remove for the final game.
   const renderer = createGameRenderer(canvas, world, {
     showSpawnMarkers: true,
@@ -169,6 +184,7 @@ export function createGame(options: GameOptions): Game {
     keepAutoFire = true,
     day = today(),
     loadout: readonly WeaponDef[] = equipped(),
+    deck: readonly CardDef[] = equippedDeck(),
   ) {
     // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
     bankWeaponXp()
@@ -180,9 +196,12 @@ export function createGame(options: GameOptions): Game {
     // effect on the next `resetWorld`, so it goes first; the recorder must log the same ids, or
     // the replay rebuilds a different world and the checksum diverges.
     setInitialLoadout(world, loadout)
+    // Same for the deck: the run and its log must agree on the cards.
+    setDeck(world, deck)
     resetWorld(world, seed)
     recorder.day = day
     recorder.loadout = world.initialLoadout.map((w) => w.id)
+    recorder.deck = world.deck.map((c) => c.id)
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0
@@ -263,6 +282,7 @@ export function createGame(options: GameOptions): Game {
     const log = recorder.export(steps, worldChecksum(world), __BUILD__)
     return formatRunText(log, [
       `rodada ${r.number} (${r.phase}${r.failReason ? `: ${r.failReason}` : ''}) · tick ${steps} · kills ${world.kills} · moedas ${world.coins} · hp ${world.player.hp.toFixed(0)} · escudo ${world.player.shield.toFixed(0)}`,
+      `cartas: ${world.deck.length ? world.deck.map((c) => c.id).join(', ') : 'nenhuma'}`,
       `invariantes: ${problems.length ? problems.join(' | ') : 'ok'}`,
       `erros: ${errors.recent.length ? errors.recent.join(' | ') : 'nenhum'}`,
     ])
@@ -284,7 +304,13 @@ export function createGame(options: GameOptions): Game {
       if (runMap !== MAP.id) throw new Error(`a run é do mapa ${runMap}, o jogo está no ${MAP.id}`)
       // The logged loadout, not the equipped one: `replayRun` does the same, so the in-game
       // replay and `bun run replay` agree on what the recorded checksum means.
-      restartRun(log.seed, false, log.day ?? 0, runLoadout(log).map(weaponById))
+      restartRun(
+        log.seed,
+        false,
+        log.day ?? 0,
+        runLoadout(log).map(weaponById),
+        runDeck(log).map(cardById),
+      )
       // A replayed run must never award XP. Checking `replay` is not enough: `step` clears it the
       // moment playback finishes, and the next exit would then bank the replayed kills (pasting
       // the same run again and again would farm XP). Marking the run banked up front closes that.

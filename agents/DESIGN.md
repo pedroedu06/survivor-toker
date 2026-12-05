@@ -117,17 +117,33 @@ The first screen, before a run (Lobby 1.0, brought forward at the user's request
 
 The loadout screen, opened from the **Arsenal** tile in the lobby's left column (brought forward at the user's request, after Lobby 1.0). Files: `ui/arsenal.ts` (DOM/CSS, its own `.arsenal-*` namespace), `meta/loadout.ts` (what is equipped), `ui/strings.ts`.
 
-- [decided] **What it equips:** the three loadout slots, in order **primary, secondary, melee** (`SLOT_PRIMARY/SLOT_SECONDARY/SLOT_MELEE` in `data/weapons.ts`). Special cards come later and are a placeholder here.
+- [decided] **What it equips:** the three loadout slots, in order **primary, secondary, melee** (`SLOT_PRIMARY/SLOT_SECONDARY/SLOT_MELEE` in `data/weapons.ts`), plus the **deck of 5 cards** on the CARTAS tab (see "Deck cards" below).
 - [decided] **Not part of the simulation:** like the rest of the lobby, it never touches `core/` or `InputState`. It writes the equipped ids to the save; the run start turns them into the run's loadout.
 - [decided] **Eligibility comes from `slotOf`** (`data/weapons.ts`), not from a new field. Today that means the **secondary slot has only the pistol**, because `slotOf` sends every gun but the pistol to the primary slot. The screen shows a single-option slot as equipped, without pretending there is a choice. [open] Adding more secondaries, and a real slot field in `data/`, was deferred by the user until the lobby works.
 - [decided] **Reuse, no new 3D art:** all eight weapons already have `art/weapons/<id>.glb`, a preview and `src/ui/weaponIcons/<id>.png`. The screen uses `weaponIconUrl(id)` and `strings.weapons[id]` (`ui/weaponBar.ts`), so the Arsenal presents a weapon the same way the in-run weapon bar does. Weapon stats are read from `WeaponDef`, never hardcoded.
 - [decided] **Panel shape:** a full-screen overlay built on the **structure and CSS of the shop** (`ui/shop.ts`, `.shop` in `style.css`), copied into an `.arsenal-*` namespace rather than called directly, because `createShopPanel` takes a `World` and the lobby must not reach into `core/`.
-- [decided] **Layout:** left rail = the three slots as tabs, each showing the equipped weapon's icon and name, plus a disabled **CARDS** tab ("Em breve"). Main area = the weapons eligible for the selected slot, as a row that scrolls horizontally on short screens and wraps vertically from 520 px of height, like `.shop-row`. Header = title, wallet coins and ✕.
+- [decided] **Layout:** left rail = the three slots as tabs, each showing the equipped weapon's icon and name, plus the **CARTAS** tab (5 pips + "Deck N/5"). Main area = the weapons eligible for the selected slot, as a row that scrolls horizontally on short screens and wraps vertically from 520 px of height, like `.shop-row`. Header = title, wallet coins and ✕.
 - [decided] **Equipping is one tap:** tapping a weapon equips it immediately and the slot tab updates. No confirm button. Mobile rules are the lobby's: targets >= 48 px, sizes in `N * var(--u)`, safe area, and under 379 px of height the labels go away (icons only).
 - [decided] **PC:** the same DOM, enriched under `@media (hover:hover) and (pointer:fine)` with hover states and `data-key` hints. Keyboard: ←→ moves inside the weapon row, ↑↓ changes slot, Enter/Space equips, Esc closes. This is the **first** keyboard-navigable panel in the project (nothing in `src/` has `tabindex`, a focus trap or arrow navigation), so the Arsenal owns its own key handling, scoped to "panel open". It must not lean on `ui/hotkeys.ts`, which `game.ts` only installs after the first JOGAR, while the Arsenal can open before any run exists.
 - [decided] **Replays record the loadout:** the input log is **`SURVIVOR-RUN v5`**, adding the loadout ids; logs v1-v4 have no field and mean `defaultLoadout`. This is required, not cosmetic: `core/checksum.ts` mixes the loadout into the checksum, so a run played with a custom loadout would replay against the default and diverge. `core/replay.ts` rebuilds with the logged loadout.
 - [decided] **Applying it to a run:** `createWorld` already accepts a `loadout`, and `resetWorld` restores `initialLoadout`. Since the `World` is created once and kept across runs, the equipped loadout is applied at every run start through `setInitialLoadout` in `core/world.ts`, in the same shape as the existing `setBoxDay`.
-- Out of scope here: special cards (slot reserved only), buying or unlocking weapons, rarity choice. Weapon mods have their own section below.
+- Out of scope here: buying or unlocking weapons, rarity choice. Weapon mods and deck cards have their own sections below.
+
+### Deck cards (Arsenal CARTAS tab)
+
+Brought forward at the user's request (2026-12-05). Card list: `agents/CARDS.md`. Files: `data/cards.ts` (definitions, `DECK_SIZE`, effect sums), `meta/deck.ts` (equip / unequip), `ui/cardsPanel.ts` (the tab), `systems/weaponStats.ts` + `systems/spawn.ts` (effects), `core/world.ts` (`World.deck`, `setDeck`).
+
+- [decided] **This changes "Cards and build":** besides (and before) the planned in-run level-up cards, the player **owns** cards outside the run and equips a **deck of 5** in the Arsenal; the run starts with them and they last the whole run. The in-run level-up offer is still a future phase.
+- [decided] **One deck, 5 slots, unique cards** (a card never takes two slots). Slots may stay empty.
+- [decided] **UI:** the CARTAS tab shows the 5 deck slots on top and the whole collection under it (rarest first). Tap a collection card = put it in the first free slot, or take it out if already in the deck; tap a deck slot = take it out. Deck full = toast "Deck cheio". Rarity = frame/ribbon color from `RARITIES`; the mythic card has a light sweep (off under reduced motion). Same mobile rules as the Arsenal; ←→ moves inside the focused group on PC, ↑↓ changes tab.
+- [decided] **Save v4:** `ownedCards` and `deck` (card ids, validated one by one; the deck only keeps owned, known, unique ids, max 5).
+- [decided] **Replays:** the input log is **`SURVIVOR-RUN v6`** with `deck` (card ids); v1-v5 have none = no cards (`runDeck`). The deck is mixed into `worldChecksum`. `cardList` order is the checksum index: append, never reorder.
+- [provisional] **Owning cards:** until there is a way to get them (crate, boss, store), every card is owned (`starterCards`), so all of them can be tested.
+- [provisional] **Stacking:** cards of the same stat add (`increased`), then multiply with the shop upgrade and potion. +10% and +15% damage = +25%.
+- [provisional] **"Damage" without a weapon type** applies to every weapon (guns and melee).
+- [provisional] **"Speed with melee weapons"** = attack speed (swings per second; the hit delay shrinks with it), not movement speed.
+- [provisional] **"Area damage with shotguns"** = the shotgun's blast damage (`blastDamage`), not its radius.
+- [provisional] **Ignore armor (mythic):** armored zombies (knights) spawn with the walker's health (no `hpMul`); they still stop piercing shots and take half knockback.
 
 ### Weapon mods
 
@@ -449,7 +465,7 @@ const hp = baseHp * enemyGrowth ** round
 - [idea] Co-op with friends: Go server + WebSocket.
 - [idea] Ranking of who got furthest, validated by replay (seed + inputs).
 - [decided] Skins are cosmetic only. Paid cards with power in the future: try to keep it as level as possible between buyers and non-buyers.
-- [idea] Marketplace, if it exists, cosmetics only. Cards exist only inside the run; they are not items the player owns.
+- [idea] Marketplace, if it exists, cosmetics only. Cards are not tradable items (the deck cards are owned, see "Deck cards" under "Arsenal").
 - Crates paid with real money have their own rules (including in Brazil). Check before any monetization.
 
 ## Testing and debug tools (part of the game from the start)

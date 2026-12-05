@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { cardIds, DECK_SIZE } from '../data/cards'
 import type { WeaponId } from '../data/weapons'
+import { equipCard, equippedDeck, unequipCard } from './deck'
 import { equippedLoadout, setEquippedSlot } from './loadout'
 import { DEFAULT_PLAYER_NAME, PLAYER_NAME_MAX, sanitizePlayerName } from './profile'
 import { createMetaStore, defaultSave, memoryBackend, migrate, SAVE_VERSION } from './save'
@@ -19,6 +21,8 @@ describe('meta save migration', () => {
       walletCoins: 120,
       loadout: ['assault_rifle', 'pistol', 'knife'] as WeaponId[],
       weaponXp: {},
+      ownedCards: [...cardIds],
+      deck: [],
     })
   })
 
@@ -102,7 +106,7 @@ describe('weapon XP migration', () => {
     expect(migrate({ version: 1, playerName: 'Ana' }).weaponXp).toEqual({})
     const v2 = migrate({ version: 2, loadout: ['shotgun', 'pistol', 'katana'] })
     expect(v2.weaponXp).toEqual({})
-    expect(v2.version).toBe(3)
+    expect(v2.version).toBe(SAVE_VERSION)
     expect(v2.loadout).toEqual(['shotgun', 'pistol', 'katana'])
   })
 
@@ -186,5 +190,61 @@ describe('meta store', () => {
       write: () => Promise.resolve(),
     })
     expect(await store.load()).toEqual(defaultSave())
+  })
+})
+
+describe('deck cards', () => {
+  test('v3 save gets every starter card and an empty deck', () => {
+    const s = migrate({ version: 3, playerName: 'Ana' })
+    expect(s.ownedCards).toEqual([...cardIds])
+    expect(s.deck).toEqual([])
+  })
+
+  test('deck drops unknown, repeated and extra ids, keeps order', () => {
+    const s = migrate({
+      version: 4,
+      deck: [
+        'damage_rare',
+        'nope',
+        'damage_rare',
+        'damage_epic',
+        7,
+        'fire_rate_common',
+        'shotgun_area_common',
+        'melee_speed_rare',
+        'damage_common',
+      ],
+    })
+    expect(s.deck).toEqual([
+      'damage_rare',
+      'damage_epic',
+      'fire_rate_common',
+      'shotgun_area_common',
+      'melee_speed_rare',
+    ])
+    expect(s.deck.length).toBe(DECK_SIZE)
+  })
+
+  test('equip / unequip through the store', async () => {
+    const b = createMetaStore(memoryBackend())
+    await b.load()
+    expect(equipCard(b, 'damage_common')).toBe('equipped')
+    expect(equipCard(b, 'damage_common')).toBe('already')
+    for (const id of [
+      'damage_rare',
+      'damage_epic',
+      'damage_legendary',
+      'ignore_armor_mythic',
+    ] as const)
+      expect(equipCard(b, id)).toBe('equipped')
+    expect(equipCard(b, 'smg_damage_legendary')).toBe('full')
+    expect(unequipCard(b, 'damage_rare')).toBe(true)
+    expect(unequipCard(b, 'damage_rare')).toBe(false)
+    expect(equippedDeck(b)).toEqual([
+      'damage_common',
+      'damage_epic',
+      'damage_legendary',
+      'ignore_armor_mythic',
+    ])
   })
 })

@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import { deckHasFlag } from '../data/cards'
 import { enemyKinds, KIND_KNIGHT, KIND_WALKER } from '../data/enemies'
 import type { SpawnPointDef } from '../data/maps'
 
@@ -47,7 +48,10 @@ export function spawnEnemy(world: World): boolean {
   e.prevZ = z
   e.kind = pickKind(world)
   if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
-  e.hp = (world.round.enemyHp || world.enemyDef.hp) * (enemyKinds[e.kind]?.hpMul ?? 1)
+  const kind = enemyKinds[e.kind]
+  // Mythic card: the extra health armor gives is ignored (the zombie stays armored otherwise).
+  const ignoreArmor = kind?.armored === true && deckHasFlag(world.deck, 'ignoreArmor')
+  e.hp = (world.round.enemyHp || world.enemyDef.hp) * (ignoreArmor ? 1 : (kind?.hpMul ?? 1))
   e.attacking = false
   e.kbX = e.kbZ = 0
   world.activeEnemies++

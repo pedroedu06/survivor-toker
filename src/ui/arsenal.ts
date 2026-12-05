@@ -1,10 +1,13 @@
+import { DECK_SIZE } from '../data/cards'
 import { MAX_WEAPON_LEVEL, weaponLevel } from '../data/weaponMods'
 import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
+import { equippedDeck } from '../meta/deck'
 import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
 import type { MetaStore } from '../meta/save'
 import { walletCoins } from '../meta/wallet'
 import { weaponXp } from '../meta/weaponXp'
 import type { WeaponTemplate } from '../render/weapons'
+import { createCardsView } from './cardsPanel'
 import { button, coinIcon, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
@@ -35,6 +38,9 @@ type WeaponCard = {
 const ELIGIBLE: readonly (readonly WeaponDef[])[] = Array.from({ length: SLOT_COUNT }, (_, slot) =>
   weaponList.filter((w) => slotOf(w) === slot),
 )
+
+/** Tab index of CARTAS: right after the weapon slots. */
+const CARDS_TAB = SLOT_COUNT
 
 /** What the focus trap cycles through (filtered by `tabIndex >= 0`, so the roving row counts once). */
 const FOCUSABLE = 'button, [tabindex]'
@@ -95,13 +101,14 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     const name = el('span', 'arsenal-tab-name', b)
     return { button: b, icon, name }
   })
-  // CARDS: a placeholder, like the lobby's other "Em breve" entries.
-  const cardsTab = button('arsenal-tab arsenal-tab--soon', side, '', () => toast())
-  cardsTab.setAttribute('aria-disabled', 'true')
-  cardsTab.setAttribute('aria-label', `${strings.arsenal.cards} (${strings.arsenal.comingSoon})`)
+  // CARTAS: the deck of 5 cards (see `ui/cardsPanel.ts`).
+  const cardsTab = button('arsenal-tab arsenal-tab--cards', side, '', () => selectSlot(CARDS_TAB))
+  cardsTab.setAttribute('role', 'tab')
   el('span', 'arsenal-tab-slot', cardsTab).textContent = strings.arsenal.cards
-  el('span', 'arsenal-tab-glyph', cardsTab).textContent = '🃏'
-  el('span', 'arsenal-tab-name', cardsTab).textContent = strings.arsenal.comingSoon
+  const cardsPips = el('span', 'arsenal-tab-pips', cardsTab)
+  cardsPips.setAttribute('aria-hidden', 'true')
+  const pips = Array.from({ length: DECK_SIZE }, () => el('span', 'arsenal-tab-pip', cardsPips))
+  const cardsTabName = el('span', 'arsenal-tab-name', cardsTab)
 
   // ---- Header ----
   const main = el('div', 'arsenal-main', overlay)
@@ -139,6 +146,11 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
   modBtnIcon.setAttribute('aria-hidden', 'true')
   el('span', 'wmod-open-label', modButton).textContent = strings.arsenal.mods.button
 
+  // ---- Cards of the deck (shown instead of the weapon row on the CARTAS tab) ----
+  const cardsView = createCardsView(main, store, (text) => toast(text))
+  cardsView.root.hidden = true
+  cardsView.onChange = () => refreshCardsTab()
+
   const mods = createWeaponModsPanel(overlay, store, () => closeMods())
   const toastEl = el('div', 'arsenal-toast', overlay)
   toastEl.setAttribute('role', 'status')
@@ -151,12 +163,22 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
   let cards: WeaponCard[] = []
   let returnFocus: HTMLElement | null = null
 
-  function toast() {
-    haptics.tick()
-    setText(toastEl, strings.arsenal.comingSoon)
+  function toast(text: string = strings.arsenal.comingSoon) {
+    setText(toastEl, text)
     toastEl.classList.add('show')
     window.clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1400)
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1600)
+  }
+
+  const onCardsTab = () => slot === CARDS_TAB
+
+  function refreshCardsTab() {
+    const n = equippedDeck(store).length
+    pips.forEach((p, i) => {
+      p.classList.toggle('on', i < n)
+    })
+    setText(cardsTabName, strings.arsenal.deck.tabName(n, DECK_SIZE))
+    cardsTab.setAttribute('aria-label', strings.arsenal.deck.tabLabel(n, DECK_SIZE))
   }
 
   const equippedId = (s: number): WeaponId | '' => equippedLoadout(store)[s] ?? ''
@@ -258,7 +280,17 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
       t.button.classList.toggle('active', i === slot)
       t.button.setAttribute('aria-selected', String(i === slot))
     })
-    renderRow()
+    const cardsOn = onCardsTab()
+    cardsTab.classList.toggle('active', cardsOn)
+    cardsTab.setAttribute('aria-selected', String(cardsOn))
+    content.hidden = cardsOn
+    cardsView.root.hidden = !cardsOn
+    if (cardsOn) {
+      cardsView.refresh()
+      refreshCardsTab()
+    } else {
+      renderRow()
+    }
   }
 
   function equip(def: WeaponDef) {
@@ -327,7 +359,9 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
       return
     }
 
-    if (key === 'm' || key === 'M') {
+    if (onCardsTab() && cardsView.handleKey(e)) return
+
+    if ((key === 'm' || key === 'M') && !onCardsTab()) {
       e.preventDefault()
       if (!e.repeat) openSelectedMods()
       return
@@ -368,16 +402,19 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
 
     if (key === 'ArrowUp' || key === 'ArrowDown') {
       e.preventDefault()
-      const next = Math.min(SLOT_COUNT - 1, Math.max(0, slot + (key === 'ArrowDown' ? 1 : -1)))
+      const next = Math.min(CARDS_TAB, Math.max(0, slot + (key === 'ArrowDown' ? 1 : -1)))
       const inRow = activeCard() >= 0
       if (next !== slot) selectSlot(next)
       // Focus stays where the player was: on the tab column, or in the row.
-      if (inRow) focusCard(roving)
+      if (onCardsTab()) {
+        if (inRow) cardsView.focusFirst()
+        else cardsTab.focus()
+      } else if (inRow) focusCard(roving)
       else tabs[slot]?.button.focus()
       return
     }
 
-    if (key === 'Enter' || key === ' ') {
+    if ((key === 'Enter' || key === ' ') && !onCardsTab()) {
       const at = activeCard()
       if (at >= 0) {
         e.preventDefault()
@@ -410,12 +447,14 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setText(balanceValue, String(walletCoins(store)))
     for (let s = 0; s < SLOT_COUNT; s++) refreshTab(s)
+    refreshCardsTab()
     selectSlot(slot)
     overlay.classList.add('open')
     window.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('focusin', onFocusIn)
     // The equipped weapon of the slot gets the focus (the screen is usable at once from the keyboard).
-    ;(cards[roving]?.card ?? tabs[slot]?.button)?.focus({ preventScroll: true })
+    if (onCardsTab()) cardsView.focusFirst()
+    else (cards[roving]?.card ?? tabs[slot]?.button)?.focus({ preventScroll: true })
   }
 
   function close() {

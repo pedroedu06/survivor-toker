@@ -1,4 +1,5 @@
 import type { World } from '../core/world'
+import { deckIncreased } from '../data/cards'
 import { getWeaponUpgrade } from '../data/upgrades'
 
 /** Upgrade level bought for the equipped weapon. */
@@ -12,16 +13,33 @@ export function upgradeMultiplier(world: World, upgradeId: string): number {
   return def ? 1 + def.perLevel * weaponLevel(world, upgradeId) : 1
 }
 
-/** Damage per hit: base x weapon upgrade x damage potion (while active). */
+/** 1 + the deck cards' `increased` bonus to `stat` for the held weapon (1 = no card). */
+function cardMultiplier(world: World, stat: 'damage' | 'blastDamage' | 'fireRate'): number {
+  return 1 + deckIncreased(world.deck, stat, world.weapon)
+}
+
+/** Damage per hit: base x weapon upgrade x deck cards x damage potion (while active). */
 export function effectiveDamage(world: World): number {
   const p = world.player
   const potion = p.damageBoostTimer > 0 ? p.damageBoostMultiplier : 1
-  return world.weapon.damage * upgradeMultiplier(world, 'damage') * potion
+  return (
+    world.weapon.damage *
+    upgradeMultiplier(world, 'damage') *
+    cardMultiplier(world, 'damage') *
+    potion
+  )
 }
 
-/** Shots per second: base x weapon upgrade. */
+/** Explosion (area) damage of a shot: base x deck cards (shotgun area cards). */
+export function effectiveBlastDamage(world: World): number {
+  return world.weapon.blastDamage * cardMultiplier(world, 'blastDamage')
+}
+
+/** Shots (or melee swings) per second: base x weapon upgrade x deck cards. */
 export function effectiveFireRate(world: World): number {
-  return world.weapon.fireRate * upgradeMultiplier(world, 'fireRate')
+  return (
+    world.weapon.fireRate * upgradeMultiplier(world, 'fireRate') * cardMultiplier(world, 'fireRate')
+  )
 }
 
 /** Zombies a shot goes through: base + pierce upgrade levels. */

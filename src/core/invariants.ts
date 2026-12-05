@@ -1,5 +1,6 @@
 import { tierDef } from '../data/base'
 import { BOX_ROLL_TIME, RARITY_ORDER } from '../data/box'
+import { DECK_SIZE } from '../data/cards'
 import { enemyKinds } from '../data/enemies'
 import { shopItems } from '../data/shop'
 import { weaponUpgrades } from '../data/upgrades'
@@ -55,6 +56,8 @@ export function checkInvariants(world: World): string[] {
   if (!Number.isInteger(world.keys) || world.keys < 0) bad(`keys invalid (${world.keys})`)
   if (world.slotRarity.length !== world.loadout.length) bad('slotRarity does not match the loadout')
   for (const r of world.slotRarity) if (!RARITY_ORDER.includes(r)) bad(`unknown rarity ${r}`)
+  if (world.deck.length > DECK_SIZE) bad(`deck has ${world.deck.length} cards`)
+  if (new Set(world.deck).size !== world.deck.length) bad('deck has a repeated card')
   if (!Number.isInteger(p.shots) || p.shots < 0) bad(`player.shots invalid (${p.shots})`)
   for (const t of [
     'hurtTimer',

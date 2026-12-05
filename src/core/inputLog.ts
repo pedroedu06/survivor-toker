@@ -1,3 +1,4 @@
+import { type CardId, sanitizeDeck } from '../data/cards'
 import { defaultLoadout, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
 import type { InputState } from './input'
 
@@ -13,9 +14,10 @@ import type { InputState } from './input'
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
  * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
  * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
+ * v1-v5 runs (before deck cards) have no `deck` = no cards (see `runDeck`).
  */
 export type RunLog = {
-  v: 1 | 2 | 3 | 4 | 5
+  v: 1 | 2 | 3 | 4 | 5 | 6
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -26,6 +28,11 @@ export type RunLog = {
    * Missing (v1-v4) = `defaultLoadout`: read it with `runLoadout`, never directly.
    */
   loadout?: WeaponId[]
+  /**
+   * Card ids of the deck the run was played with (v6+). Missing (v1-v5) = no cards: read it
+   * with `runDeck`, never directly.
+   */
+  deck?: CardId[]
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -68,6 +75,11 @@ export function runLoadout(log: RunLog): readonly WeaponId[] {
   return log.loadout ?? DEFAULT_LOADOUT_IDS
 }
 
+/** Deck of a logged run, as card ids. A log without `deck` (v1-v5) was played with none. */
+export function runDeck(log: RunLog): readonly CardId[] {
+  return log.deck ?? []
+}
+
 export type InputRecorder = {
   /** Call once per simulated step, with the (quantized) input that step used. */
   record(tick: number, input: InputState): void
@@ -79,6 +91,8 @@ export type InputRecorder = {
   day: number
   /** Starting loadout of the run, weapon ids [primary, secondary, melee] (written to the log). */
   loadout: WeaponId[]
+  /** Deck card ids of the run (written to the log). */
+  deck: CardId[]
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -96,6 +110,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     map,
     day: 0,
     loadout: DEFAULT_LOADOUT_IDS.slice(),
+    deck: [],
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -145,11 +160,12 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 5,
+        v: 6,
         seed: runSeed,
         map: this.map,
         day: this.day,
         loadout: this.loadout.slice(),
+        deck: this.deck.slice(),
         build,
         ticks,
         checksum,
@@ -211,7 +227,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
   }
 }
 
-const HEADER = 'SURVIVOR-RUN v5'
+const HEADER = 'SURVIVOR-RUN v6'
 
 /** Text to paste in a chat: a short human summary + the JSON log on the last line. */
 export function formatRunText(log: RunLog, summaryLines: string[]): string {
@@ -227,15 +243,18 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    ![1, 2, 3, 4, 5].includes(log.v) ||
+    ![1, 2, 3, 4, 5, 6].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1-v5)')
+    throw new Error('Not a valid run (v1-v6)')
   }
   if (log.loadout !== undefined && !isLoadout(log.loadout)) {
     throw new Error('Not a valid run (bad loadout)')
+  }
+  if (log.deck !== undefined && !isDeck(log.deck)) {
+    throw new Error('Not a valid run (bad deck)')
   }
   return log
 }
@@ -246,4 +265,9 @@ function isLoadout(value: unknown): value is WeaponId[] {
     value.length === SLOT_COUNT &&
     value.every((id) => (weaponIds as readonly unknown[]).includes(id))
   )
+}
+
+/** Valid deck: known card ids, no repeats, at most `DECK_SIZE` (what `sanitizeDeck` keeps). */
+function isDeck(value: unknown): value is CardId[] {
+  return Array.isArray(value) && sanitizeDeck(value).length === value.length
 }
