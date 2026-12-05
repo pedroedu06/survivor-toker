@@ -95,7 +95,7 @@ export type MapDef = {
 }
 
 /** Prop models in `art/props/` (see agents/MODELS.md "Props: camp"). */
-export type PropModel = 'tent_a' | 'tent_b' | 'campfire'
+export type PropModel = 'tent_a' | 'tent_b' | 'campfire' | 'wall_lantern'
 
 export type PropDef = {
   model: PropModel
@@ -103,18 +103,25 @@ export type PropDef = {
   z: number
   /** Three.js rotation.y (the tents' entrance is their local +Z). */
   yaw: number
+  /** Height of the origin (m); 0 = on the ground. Wall lanterns hang on a wall. */
+  y?: number
 }
 
-/** Collision footprint (x, z full sizes) of each prop, from the glTF extras. */
-const PROP_FOOTPRINT: Record<PropModel, { w: number; d: number }> = {
+/**
+ * Collision footprint (x, z full sizes) of each prop, from the glTF extras. `null` = no collision
+ * (wall lanterns hang on something that already collides).
+ */
+const PROP_FOOTPRINT: Record<PropModel, { w: number; d: number } | null> = {
   tent_a: { w: 1.7, d: 2.1 },
   tent_b: { w: 1.9, d: 2.4 },
   campfire: { w: 1.1, d: 1.1 },
+  wall_lantern: null,
 }
 
-/** Oriented collision box of a prop (local x axis in world = (cos yaw, -sin yaw)). */
-export function propObstacle(p: PropDef): BoxDef {
+/** Oriented collision box of a prop (local x axis in world = (cos yaw, -sin yaw)), or null. */
+export function propObstacle(p: PropDef): BoxDef | null {
   const f = PROP_FOOTPRINT[p.model]
+  if (!f) return null
   return { x: p.x, z: p.z, hx: f.w / 2, hz: f.d / 2, ux: Math.cos(p.yaw), uz: -Math.sin(p.yaw) }
 }
 
@@ -122,6 +129,21 @@ export function propObstacle(p: PropDef): BoxDef {
 function facing(model: PropModel, x: number, z: number, tx: number, tz: number): PropDef {
   return { model, x, z, yaw: Math.atan2(tx - x, tz - z) }
 }
+
+/**
+ * [provisional] Wall lanterns of start_base: one on the inner face of each turret block (they
+ * never break, unlike the walls), facing into the base, so the base is not so dark at night.
+ * The north one is centered too, just above the Mystery Box (1 m tall). Blocks: 2 x 1.2 m, centers 6 m from the middle.
+ */
+const LANTERN_HEIGHT = 1.0
+const LANTERN_FACE = 5.4
+const startBaseLanterns: readonly PropDef[] = [
+  { model: 'wall_lantern', x: 0, z: -LANTERN_FACE, yaw: 0, y: LANTERN_HEIGHT },
+  { model: 'wall_lantern', x: LANTERN_FACE, z: 0, yaw: -Math.PI / 2, y: LANTERN_HEIGHT },
+  { model: 'wall_lantern', x: 0, z: LANTERN_FACE, yaw: Math.PI, y: LANTERN_HEIGHT },
+  { model: 'wall_lantern', x: -LANTERN_FACE, z: 0, yaw: Math.PI / 2, y: LANTERN_HEIGHT },
+]
+
 
 /**
  * [provisional] Camp in the north-east forest of start_base: two tents side by side (the
@@ -134,6 +156,7 @@ const startBaseProps: readonly PropDef[] = [
   { model: 'campfire', x: CAMP_FIRE.x, z: CAMP_FIRE.z, yaw: 0 },
   facing('tent_a', CAMP_TENT.x, CAMP_TENT.z, CAMP_FIRE.x, CAMP_FIRE.z),
   facing('tent_b', CAMP_TENT.x - 2.6, CAMP_TENT.z + 0.4, CAMP_FIRE.x, CAMP_FIRE.z),
+  ...startBaseLanterns,
 ]
 
 /** [provisional] Test arena: 4 cardinal points near the edges (walls at 30), no obstacles. */
@@ -160,7 +183,7 @@ export const startBase: MapDef = {
   obstacles: [
     ...(startBaseData.obstacles ?? []),
     { x: 0, z: -4.7, hx: 0.55, hz: 0.24, ux: 1, uz: 0 },
-    ...startBaseProps.map(propObstacle),
+    ...startBaseProps.flatMap((p) => propObstacle(p) ?? []),
   ],
   // [provisional] Hand-placed firefly swarms near the base (south-west, north-east by the
   // bush, east and west); more are picked on the bush edges further out.

@@ -273,6 +273,13 @@ In game (`src/render/mysteryBoxView.ts`): at `MapDef.box` (start_base: (0, -4.7)
 
 Roulette swaps show weapons from the run's daily pool (DESIGN.md "Mystery Box"); for now that pool uses the existing weapons.
 
+## Props: wall lantern
+
+Files: `art/props/wall_lantern.blend`, `wall_lantern.glb`, previews in `art/props/previews/`.
+
+- Origin on the wall it hangs on, front toward local +Z (~0.22 x 0.36 x 0.27 m). Empty `wall_lantern_light` marks the flame.
+- In game (`src/render/propsView.ts`): `MapDef.props` with `y` = mount height; no collision. The glass is drawn unlit (it glows); a warm glow on the ground in front of it, only at night.
+
 ## Props: camp (tents and campfire)
 
 Files: `art/props/camp.blend`, `camp_tent_a.glb` (green), `camp_tent_b.glb` (tan), `campfire.glb`, previews in `art/props/previews/` (`camp_props.png`, `campfire.gif`).

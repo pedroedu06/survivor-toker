@@ -38,6 +38,7 @@ Status: **[decided]** final · **[provisional]** guess until tested · **[idea]*
   - Colors and intensities are [provisional] (`DAY` / `NIGHT` in `data/dayNight.ts`).
 - Lights for phones: the player light and the Mystery Box light are always in the scene and only change intensity (adding or removing a light would recompile the shaders).
 - DEV panel: "Céu: auto / noite / dia" forces the look (visual only, not in the replay).
+- [provisional] Wall lanterns in start_base: one on the inner face of each turret block (they never break), ~1 m up, facing into the base. No real light: a warm glow on the ground in front of each, only at night, so the base is not so dark.
 - [provisional] Camp in the north-east forest of start_base: two tents facing a campfire (decor with collision; the fire glows on the ground, more at night).
 - The debug overlay shows the player position (`pos x z`): the user can read coordinates there to place things on the map.
 - [idea] More for the night environment: the user will think of more things (e.g. glowing zombie eyes, torches on the base, stars).

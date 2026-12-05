@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import tentAUrl from '../../art/props/camp_tent_a.glb?url'
 import tentBUrl from '../../art/props/camp_tent_b.glb?url'
 import campfireUrl from '../../art/props/campfire.glb?url'
+import lanternUrl from '../../art/props/wall_lantern.glb?url'
 import type { World } from '../core/world'
 import type { PropModel } from '../data/maps'
 import { vibrant } from './mapAssets'
@@ -29,24 +30,46 @@ const URLS: Record<PropModel, string> = {
   tent_a: tentAUrl,
   tent_b: tentBUrl,
   campfire: campfireUrl,
+  wall_lantern: lanternUrl,
 }
 
-/** [provisional] Warm glow on the ground around a campfire (no real light: cheap on phones). */
-const FIRE_GLOW = { color: 0xff8a2a, radius: 3.2, day: 0.12, night: 0.55 }
+type GlowLook = {
+  color: number
+  /** Radius of the glow on the ground (m). */
+  radius: number
+  /** Opacity by day and at night. */
+  day: number
+  night: number
+  /** How far in front of the prop the glow is centered (m, along its local +Z). */
+  ahead: number
+  /** Flicker strength (0 = steady). */
+  flicker: number
+  /** Height of the glow plane (m): above the base's wooden floor for the lanterns. */
+  y: number
+}
 
-/** Flames and embers glow by themselves; smoke stays see-through. */
-const GLOWING = /Flame|Ember/
+/**
+ * [provisional] Warm glow on the ground (no real light: cheap on phones): around a campfire,
+ * and in front of a wall lantern (only at night: it lights the inside of the base).
+ */
+const GLOWS: Partial<Record<PropModel, GlowLook>> = {
+  campfire: { color: 0xff8a2a, radius: 3.2, day: 0.12, night: 0.55, ahead: 0, flicker: 1, y: 0.05 },
+  wall_lantern: { color: 0xffc46b, radius: 4.2, day: 0, night: 0.5, ahead: 1.3, flicker: 0.3, y: 0.25 },
+}
+
+/** Flames, embers and lantern glass glow by themselves; smoke stays see-through. */
+const GLOWING = /Flame|Ember|LanternGlass/
 const SMOKE = /Smoke/
 
 /**
- * Decorative props of the map (`MapDef.props`): tents and campfires. Render only (collision is
+ * Decorative props of the map (`MapDef.props`): tents, campfires and wall lanterns. Render only (collision is
  * in the map obstacles). Each model loads once and is cloned per prop; the campfire plays its
  * `campfire_loop` (flames + smoke) and gets a flickering additive glow on the ground.
  */
 export function createPropsView(scene: Scene, world: World): PropsView {
   const props = world.map.props ?? []
   const mixers: AnimationMixer[] = []
-  const glows: Array<{ mesh: Mesh; material: MeshBasicMaterial; phase: number }> = []
+  const glows: Array<{ material: MeshBasicMaterial; look: GlowLook; phase: number }> = []
   let time = 0
   let night = 0
 
@@ -60,7 +83,7 @@ export function createPropsView(scene: Scene, world: World): PropsView {
         const gltf = byModel.get(p.model)
         if (!gltf) continue
         const root = gltf.scene.clone(true)
-        root.position.set(p.x, 0, p.z)
+        root.position.set(p.x, p.y ?? 0, p.z)
         root.rotation.y = p.yaw
         scene.add(root)
         if (gltf.animations.length > 0) {
@@ -74,22 +97,27 @@ export function createPropsView(scene: Scene, world: World): PropsView {
           }
           mixers.push(mixer)
         }
-        if (p.model === 'campfire') {
+        const look = GLOWS[p.model]
+        if (look) {
           const material = new MeshBasicMaterial({
             map: glowTexture(),
-            color: FIRE_GLOW.color,
+            color: look.color,
             transparent: true,
             depthWrite: false,
             blending: AdditiveBlending,
-            opacity: FIRE_GLOW.day,
+            opacity: look.day,
             fog: false,
           })
-          const geo = new PlaneGeometry(FIRE_GLOW.radius * 2, FIRE_GLOW.radius * 2)
+          const geo = new PlaneGeometry(look.radius * 2, look.radius * 2)
           geo.rotateX(-Math.PI / 2)
           const mesh = new Mesh(geo, material)
-          mesh.position.set(p.x, 0.05, p.z)
+          mesh.position.set(
+            p.x + Math.sin(p.yaw) * look.ahead,
+            look.y,
+            p.z + Math.cos(p.yaw) * look.ahead,
+          )
           scene.add(mesh)
-          glows.push({ mesh, material, phase: Math.random() * 10 })
+          glows.push({ material, look, phase: Math.random() * 10 })
         }
       }
     })
@@ -102,9 +130,9 @@ export function createPropsView(scene: Scene, world: World): PropsView {
       for (const m of mixers) m.update(dt)
       for (const g of glows) {
         // Flicker: two out-of-phase waves, stronger at night.
-        const flicker =
-          0.85 + 0.1 * Math.sin(time * 9 + g.phase) + 0.05 * Math.sin(time * 23 + g.phase)
-        g.material.opacity = (FIRE_GLOW.day + (FIRE_GLOW.night - FIRE_GLOW.day) * night) * flicker
+        const wave = 0.1 * Math.sin(time * 9 + g.phase) + 0.05 * Math.sin(time * 23 + g.phase)
+        const flicker = 1 + (wave - 0.15) * g.look.flicker
+        g.material.opacity = (g.look.day + (g.look.night - g.look.day) * night) * flicker
       }
     },
   }
