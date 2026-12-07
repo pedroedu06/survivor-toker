@@ -379,7 +379,10 @@ const HIT_BONES = /^(spine|head)$/
 /** Cycle after each shot (pump / bolt): character clip + weapon clip, played together. */
 const CYCLE: Partial<Record<WeaponId, { character: string; weapon: string }>> = {
   shotgun: { character: 'pump_shotgun', weapon: 'pump_action' },
+  shotgun_tactical: { character: 'pump_shotgun_tactical', weapon: 'pump_action' },
+  shotgun_short: { character: 'pump_shotgun_short', weapon: 'pump_action' },
   sniper: { character: 'bolt_sniper', weapon: 'bolt_cycle' },
+  springfield: { character: 'bolt_springfield', weapon: 'bolt_cycle' },
 }
 
 /**

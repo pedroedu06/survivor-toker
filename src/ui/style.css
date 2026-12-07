@@ -2833,6 +2833,11 @@ button {
 .arsenal-card-name {
   font-size: calc(15 * var(--u));
   font-weight: 900;
+  /* One line, so every card in a row has the same height (long names end in "…"). */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Weapon class (Fuzil, Submetralhadora, ...) above the weapon name. */

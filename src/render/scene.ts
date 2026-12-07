@@ -27,6 +27,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { World } from '../core/world'
+import { type WeaponClass, weaponList } from '../data/weapons'
 import {
   type CharacterAssets,
   createDeathSmoke,
@@ -78,17 +79,20 @@ const FOG_FAR = 80
 const SHADOW_HALF = 16
 const SHADOW_MAP_SIZE = 1024
 const SUN_OFFSET = { x: -9, y: 18, z: 7 }
-/** How a shot looks, by weapon (index in `weaponList`, +1; turret = 0). [provisional] */
+/** How a shot looks, by weapon class (turret: its own). [provisional] */
 type ShotLook = { color: number; width: number; length: number }
 const TURRET_LOOK: ShotLook = { color: 0xffd23a, width: 0.26, length: 0.26 }
-const SHOT_LOOKS: readonly ShotLook[] = [
-  TURRET_LOOK,
-  { color: 0xffe9a0, width: 0.08, length: 0.35 }, // pistol
-  { color: 0xffe066, width: 0.09, length: 0.55 }, // assault rifle
-  { color: 0xfff3a0, width: 0.07, length: 0.4 }, // smg
-  { color: 0xff8a2a, width: 0.22, length: 0.3 }, // shotgun pellet
-  { color: 0xe8f6ff, width: 0.08, length: 1.1 }, // sniper
-]
+const CLASS_LOOKS: Partial<Record<WeaponClass, ShotLook>> = {
+  pistol: { color: 0xffe9a0, width: 0.08, length: 0.35 },
+  rifle: { color: 0xffe066, width: 0.09, length: 0.55 },
+  smg: { color: 0xfff3a0, width: 0.07, length: 0.4 },
+  shotgun: { color: 0xff8a2a, width: 0.22, length: 0.3 },
+  sniper: { color: 0xe8f6ff, width: 0.08, length: 1.1 },
+}
+/** Look by projectile weapon index (`weaponList` index, -1 = turret). */
+const SHOT_LOOKS: readonly ShotLook[] = weaponList.map(
+  (w) => CLASS_LOOKS[w.weaponClass] ?? TURRET_LOOK,
+)
 const shotColor = new Color()
 /** Seconds an explosion effect lasts. */
 const BLAST_FX_TIME = 0.28
@@ -419,7 +423,7 @@ export function createGameRenderer(
       for (let i = 0; i < pool.length; i++) {
         const pr = pool[i]
         if (!pr?.active) continue
-        const look = SHOT_LOOKS[pr.weapon + 1] ?? TURRET_LOOK
+        const look = SHOT_LOOKS[pr.weapon] ?? TURRET_LOOK
         dummy.position.set(
           pr.prevX + (pr.x - pr.prevX) * alpha,
           PROJECTILE_HEIGHT,

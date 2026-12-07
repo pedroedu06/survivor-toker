@@ -12,7 +12,7 @@ import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
-import { weaponIconUrl } from './weaponBar'
+import { weaponIconUrl, weaponIconWidth } from './weaponBar'
 import { createWeaponModsPanel, modIcons } from './weaponModsPanel'
 
 export type ArsenalPanel = {
@@ -261,6 +261,7 @@ export function createArsenalPanel(
       0,
       eligible.findIndex((w) => w.id === id),
     )
+    const slotIds = eligible.map((w) => w.id)
     cards = eligible.map((def, i) => {
       const card = button('arsenal-card', row, '', () => {
         roving = i
@@ -276,6 +277,8 @@ export function createArsenalPanel(
       icon.alt = ''
       icon.draggable = false
       icon.src = weaponIconUrl(def.id)
+      // One scale for every weapon of the slot (an Uzi is drawn smaller than a sniper).
+      icon.style.width = `${(weaponIconWidth(def.id, slotIds) * 100).toFixed(1)}%`
       el('span', 'arsenal-card-class', card).textContent =
         strings.weaponClasses[def.weaponClass] ?? def.weaponClass
       el('span', 'arsenal-card-name', card).textContent = weaponName(def.id)

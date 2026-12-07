@@ -11,14 +11,22 @@ import {
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import ak47Url from '../../art/weapons/ak47.glb?url'
 import rifleUrl from '../../art/weapons/assault_rifle.glb?url'
 import axeUrl from '../../art/weapons/axe.glb?url'
 import katanaUrl from '../../art/weapons/katana.glb?url'
 import knifeUrl from '../../art/weapons/knife.glb?url'
+import m1911Url from '../../art/weapons/m1911.glb?url'
 import pistolUrl from '../../art/weapons/pistol.glb?url'
+import revolverUrl from '../../art/weapons/revolver.glb?url'
+import scarUrl from '../../art/weapons/scar.glb?url'
 import shotgunUrl from '../../art/weapons/shotgun.glb?url'
+import shotgunShortUrl from '../../art/weapons/shotgun_short.glb?url'
+import shotgunTacticalUrl from '../../art/weapons/shotgun_tactical.glb?url'
 import smgUrl from '../../art/weapons/smg.glb?url'
 import sniperUrl from '../../art/weapons/sniper.glb?url'
+import springfieldUrl from '../../art/weapons/springfield.glb?url'
+import uziUrl from '../../art/weapons/uzi.glb?url'
 import type { WeaponId } from '../data/weapons'
 import { type FileProgress, onFile } from './loadProgress'
 import { vibrant } from './mapAssets'
@@ -39,6 +47,14 @@ const URLS: Partial<Record<WeaponId, string>> = {
   knife: knifeUrl,
   katana: katanaUrl,
   axe: axeUrl,
+  m1911: m1911Url,
+  revolver: revolverUrl,
+  ak47: ak47Url,
+  scar: scarUrl,
+  uzi: uziUrl,
+  shotgun_tactical: shotgunTacticalUrl,
+  shotgun_short: shotgunShortUrl,
+  springfield: springfieldUrl,
 }
 
 /** Files the weapon models download (for a loading bar). */

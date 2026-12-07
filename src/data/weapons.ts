@@ -12,6 +12,14 @@ export type WeaponId =
   | 'knife'
   | 'katana'
   | 'axe'
+  | 'm1911'
+  | 'revolver'
+  | 'ak47'
+  | 'scar'
+  | 'uzi'
+  | 'shotgun_tactical'
+  | 'shotgun_short'
+  | 'springfield'
 
 /** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
 export type WeaponKind = 'gun' | 'melee'
@@ -164,6 +172,70 @@ export const sniper: WeaponDef = {
   spawnOffset: 0.85,
 }
 
+// ---- Second set (user request, 2026-12-07). Reload times = length of their `reload_<id>`
+// clips. Stats the user did not set copy the weapon of the same class.
+
+/** M1911: the pistol with less damage. */
+export const m1911: WeaponDef = {
+  ...pistol,
+  id: 'm1911',
+  damage: 1,
+}
+
+/** Revolver: the pistol with 8 rounds. */
+export const revolver: WeaponDef = {
+  ...pistol,
+  id: 'revolver',
+  magSize: 8,
+}
+
+/** AK-47: more damage than the M16, a bit slower. */
+export const ak47: WeaponDef = {
+  ...assaultRifle,
+  id: 'ak47',
+  fireRate: 7,
+  damage: 1.3,
+}
+
+/** SCAR: same as the M16. */
+export const scar: WeaponDef = {
+  ...assaultRifle,
+  id: 'scar',
+}
+
+/** Uzi: the SMG with 25 rounds. */
+export const uzi: WeaponDef = {
+  ...smg,
+  id: 'uzi',
+  magSize: 25,
+}
+
+/** Tactical pump: the shotgun with 8 shells (longer reload, one shell at a time). */
+export const shotgunTactical: WeaponDef = {
+  ...shotgun,
+  id: 'shotgun_tactical',
+  magSize: 8,
+  reloadTime: 3.67,
+}
+
+/** Sawed-off: more damage than the 870, but a wide fan that dies close (short range). */
+export const shotgunShort: WeaponDef = {
+  ...shotgun,
+  id: 'shotgun_short',
+  magSize: 5,
+  pelletFanDeg: 34,
+  projectileLifetime: 0.27,
+  damage: 1.8,
+}
+
+/** Springfield M1903: the sniper with a slower reload (stripper clip). */
+export const springfield: WeaponDef = {
+  ...sniper,
+  id: 'springfield',
+  magSize: 5,
+  reloadTime: 2.67,
+}
+
 /** Melee weapons: no magazine, no reload, no projectile. */
 const melee = {
   ...base,
@@ -211,7 +283,10 @@ export const axe: WeaponDef = {
   hitDelay: 0.3,
 }
 
-/** Every weapon, in a fixed order (the index is saved in projectiles and the checksum). */
+/**
+ * Every weapon, in a fixed order (the index is saved in projectiles and the checksum): new
+ * weapons go at the end so old runs keep their indices.
+ */
 export const weaponList: readonly WeaponDef[] = [
   pistol,
   assaultRifle,
@@ -221,6 +296,14 @@ export const weaponList: readonly WeaponDef[] = [
   knife,
   katana,
   axe,
+  m1911,
+  revolver,
+  ak47,
+  scar,
+  uzi,
+  shotgunTactical,
+  shotgunShort,
+  springfield,
 ]
 
 export const weaponIds: readonly WeaponId[] = weaponList.map((w) => w.id)

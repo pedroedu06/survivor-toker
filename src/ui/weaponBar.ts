@@ -14,6 +14,46 @@ const ICONS = import.meta.glob<string>('./weaponIcons/*.png', {
 })
 export const weaponIconUrl = (id: string) => ICONS[`./weaponIcons/${id}.png`] ?? ''
 
+/**
+ * Length (m) of each weapon model along the barrel / blade (from `art/weapons/<id>.glb`). The
+ * icons are cropped tight, so drawn at full width an Uzi looks as big as a sniper: this keeps
+ * them to one scale. Update when a model changes.
+ */
+const MODEL_LENGTH: Record<string, number> = {
+  pistol: 0.11,
+  m1911: 0.137,
+  revolver: 0.145,
+  assault_rifle: 0.612,
+  ak47: 0.58,
+  scar: 0.592,
+  smg: 0.407,
+  uzi: 0.326,
+  shotgun: 0.671,
+  shotgun_tactical: 0.557,
+  shotgun_short: 0.375,
+  sniper: 0.776,
+  springfield: 0.614,
+  knife: 0.171,
+  katana: 0.583,
+  axe: 0.498,
+}
+
+/** [provisional] How much of the real size difference shows (1 = true scale, 0 = all equal). */
+const ICON_SCALE_STRENGTH = 0.6
+/** [provisional] Smallest icon width, as a fraction of the widest one in its group. */
+const ICON_MIN_WIDTH = 0.55
+
+/**
+ * Width (0..1) to draw the icon of `id` at, against the longest weapon in `group` (e.g. the
+ * weapons of one loadout slot): same scale for all, softened so short guns stay readable.
+ */
+export function weaponIconWidth(id: string, group: readonly string[]): number {
+  const longest = Math.max(...group.map((g) => MODEL_LENGTH[g] ?? 0))
+  const len = MODEL_LENGTH[id]
+  if (!len || !(longest > 0)) return 1
+  return Math.max(ICON_MIN_WIDTH, (len / longest) ** ICON_SCALE_STRENGTH)
+}
+
 export type WeaponBar = { update(world: World): void }
 
 /**

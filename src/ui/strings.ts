@@ -212,6 +212,14 @@ export const strings = {
     knife: 'Faca',
     katana: 'Katana',
     axe: 'Machado',
+    m1911: 'Pistola 1911',
+    revolver: 'Revólver',
+    ak47: 'AK-47',
+    scar: 'SCAR',
+    uzi: 'Uzi',
+    shotgun_tactical: 'Escopeta tática',
+    shotgun_short: 'Cano curto',
+    springfield: 'Springfield M1903',
   } as Record<string, string>,
   /** Weapon class (type) labels. */
   weaponClasses: {

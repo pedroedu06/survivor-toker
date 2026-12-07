@@ -66,7 +66,9 @@ Switching weapons is swapping the attached model. Each weapon's moving parts hav
 
 **Weapon animations (trooper)**
 
-These are upper body only and synced frame by frame with the weapon clips. `<w>` is `pistol`, `assault_rifle`, `smg`, `shotgun` or `sniper`.
+These are upper body only and synced frame by frame with the weapon clips.
+
+- First set (`<w>` = `pistol`, `assault_rifle`, `smg`, `shotgun`, `sniper`):
 
 | Anim | Frames | Loop | Weapon clip played with it |
 |---|---|---|---|
@@ -75,6 +77,16 @@ These are upper body only and synced frame by frame with the weapon clips. `<w>`
 | `pump_shotgun` | 0–12 | no | `shotgun_pump_action` |
 | `bolt_sniper` | 0–16 | no | `sniper_bolt_cycle` |
 | `reload_<w>` | pistol 0–36, rifle 0–44, smg 0–42, shotgun 0–64 (5 shells one by one, then a pump), sniper 0–52 | no | `<w>_reload` |
+
+- Second set (`<w>` = `m1911`, `revolver`, `springfield`, `shotgun_short`, `shotgun_tactical`, `uzi`, `scar`, `ak47`; 27 dedicated clips in `trooper_base.blend` / `.glb`, script embedded in text block `weapons_set2_anims.py`, previews in `art/previews/gemini/gemini_weapons_2_{hold,recoil,reload,cycle}_sheet.png`):
+
+| Anim | Frames | Loop | Weapon clip played with it |
+|---|---|---|---|
+| `hold_<w>` | 0–24 | yes | none (tailored two-handed aim pose for each weapon's grip/handguard/pump) |
+| `fire_<w>` | m1911/revolver 0–8, scar/ak47 0–6, uzi 0–4, springfield/shotgun_short/shotgun_tactical 0–14 | no | `<w>_fire` (+ companion slide/hammer/cylinder/bolt clips) |
+| `pump_shotgun_short` / `pump_shotgun_tactical` | 0–12 | no | `<w>_pump_action` (0.06 m short / 0.08 m tactical travel) |
+| `bolt_springfield` | 0–16 | no | `springfield_bolt_cycle` (right hand lifts, pulls back, pushes and locks bolt) |
+| `reload_<w>` | m1911/revolver 0–36, uzi 0–42, scar/ak47 0–44, springfield 0–64 (2.67 s), shotgun_short 0–64 (5 shells + pump), shotgun_tactical 0–88 (8 shells + pump) | no | `<w>_reload` (m1911: mag swap + slide rack; revolver: crane swing-out, load/spin, slap shut; springfield: right hand opens bolt, thumbs 5-round stripper clip down, closes bolt; shotguns: 5 shells on short / 8 shells on tactical into loading port + pump rack; uzi: grip mag swap + top knob rack; scar: mag swap; ak47: rock curved mag + right-hand bolt rack) |
 
 **Melee weapon animations (trooper)**
 
@@ -152,7 +164,7 @@ A weapon clip named `<clip>_<part>` (the pistol's `pistol_fire_slide`) plays tog
 
 ### Weapon models (second set) [provisional until the user approves]
 
-Same file and rules as the first set (`weapons.blend`: build code in the text blocks `gun_builds_2`, clips/export in `gun_anims_2`, previews in `gun_previews_2`), one `.glb` each, previews `art/weapons/previews/weapons_sheet_2.png` (side), `weapons_sheet_2_34.png`, `weapons_2_fire.gif`, `weapons_2_reload.png`. HUD icons are already generated (`src/ui/weaponIcons/<id>.png`). Not wired into `src/data/weapons.ts` yet.
+Same file and rules as the first set (`weapons.blend`: build code in the text blocks `gun_builds_2`, clips/export in `gun_anims_2`, previews in `gun_previews_2`), one `.glb` each, previews `art/weapons/previews/weapons_sheet_2.png` (side), `weapons_sheet_2_34.png`, `weapons_2_fire.gif`, `weapons_2_reload.png`. HUD icons are already generated (`src/ui/weaponIcons/<id>.png`). Wired into the game (`src/data/weapons.ts`, `render/weapons.ts`; pump/bolt cycles in `CYCLE` of `render/characters.ts`).
 
 | Weapon | Id / file | Class | Game length | Tris | Moving parts (children) |
 |---|---|---|---|---|---|
@@ -165,7 +177,7 @@ Same file and rules as the first set (`weapons.blend`: build code in the text bl
 | SCAR (tan, full-length rail) | `scar.glb` | rifle | ~0.59 m | ~3.6k | `scar_mag` |
 | AK-47 (red wood, curved mag) | `ak47.glb` | rifle | ~0.58 m | ~3.7k | `ak47_mag`, `ak47_bolt` (carrier handle, right side) |
 
-Empties as in the first set: `<id>_muzzle`, `<id>_grip_l`, and `<id>_loading_port` on the shotguns. Each weapon copies the grip origin and layout of its class weapon (pistol, assault_rifle, smg, shotgun, sniper), so the Trooper's class animations (`hold_/fire_/reload_` of that weapon) hold it the same way; the clip lengths match them too:
+Empties as in the first set: `<id>_muzzle`, `<id>_grip_l`, and `<id>_loading_port` on the shotguns. Each weapon copies the grip origin convention of its class weapon and has its own dedicated Trooper animations (`hold_<id>`, `fire_<id>`, `reload_<id>`, plus `pump_shotgun_short`, `pump_shotgun_tactical`, `bolt_springfield`) synced frame-by-frame to its moving parts; clip lengths match its class too:
 
 | Clip | Frames | Motion |
 |---|---|---|
@@ -178,7 +190,7 @@ Empties as in the first set: `<id>_muzzle`, `<id>_grip_l`, and `<id>_loading_por
 | `uzi_fire` | 0–4 | small fast kick (full auto) |
 | `scar_fire` | 0–6 | kick back + 3° |
 | `ak47_fire` + `ak47_fire_bolt` | 0–6 | kick back + 4°; carrier handle flies back |
-| `<id>_reload` | pistols 0–36, smg 0–42, rifles 0–44, shotguns 0–64, springfield 0–52 | m1911: mag drops, slide racked; revolver: cylinder swings out (crane, ~80°), turns, swings back; springfield: bolt open, stripper clip pushed in, bolt closed; shotguns: 5 shells into the loading port, then a pump; uzi: mag drops out of the grip, top knob racked; scar: mag swap like the M16; ak47: mag rocked forward and out, then the carrier handle |
+| `<id>_reload` | pistols 0–36, smg 0–42, rifles 0–44, springfield/shotgun_short 0–64, shotgun_tactical 0–88 | m1911: mag drops, slide racked; revolver: cylinder swings out (crane, ~80°), turns, swings back; springfield: bolt open, stripper clip pushed in, bolt closed; shotguns: 5 shells (short) / 8 shells (tactical) into the loading port, then a pump; uzi: mag drops out of the grip, top knob racked; scar: mag swap like the M16; ak47: mag rocked forward and out, then the carrier handle |
 
 Note on the `GRIP` tuple of `GB(...)`: it is read as (x, y, z), so the first set sits a few cm sideways (x = -GRIP[0] × 0.55) and its origin is at y = 0 (trigger area), not at the grip. The second set keeps the same tuples on purpose so the class animations line up; fix both sets together, with the Trooper hold animations, if it ever matters.
 

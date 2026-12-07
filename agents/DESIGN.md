@@ -245,8 +245,15 @@ src/
 
 ### Weapons and ammo
 
-- [decided] Five weapons for now (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Getting new weapons: dev panel today; later unlocked in the lobby and from the Mystery Box (key from bosses, see "Mystery Box").
+- [decided] Five weapons at first (13 guns since the second set, below) (`data/weapons.ts`, models in `art/weapons/`): **pistol**, **assault rifle**, **SMG**, **shotgun**, **sniper**. The run starts with the **pistol**. Getting new weapons: dev panel today; later unlocked in the lobby and from the Mystery Box (key from bosses, see "Mystery Box").
 - [decided] **Weapon classes** (user request, 2026-12-06, to prepare new weapons): every `WeaponDef` has a `weaponClass`: `rifle`, `smg`, `shotgun`, `sniper` (primary), `pistol` (secondary), `melee`. `slotOf` uses it. Cards (`requiresTag`), shop upgrades (`classes`) and character specials (`damageBonus.classes`) target classes, so a new weapon of a class gets them. The Arsenal card shows the class above the name.
+- [provisional] **Second weapon set** (user request, 2026-12-07), added at the end of `weaponList` (old runs keep their indices); stats not set by the user copy the class weapon, reload = clip length:
+  - **AK-47** (rifle): more damage (1.3) and a bit slower (7/s) than the M16. **SCAR** (rifle): same as the M16.
+  - **Uzi** (SMG): the MP5 with 25 rounds.
+  - **Escopeta tática** (shotgun): 8 shells, reload 3.67 s. **Cano curto** (shotgun; the class label already says Escopeta): 5 shells, more damage (1.8 vs 1.5), wide fan (34°) that dies close (lifetime 0.27 s vs 0.4).
+  - **Pistola 1911** (pistol): less damage (1.0 vs 1.2). **Revólver** (pistol): 8 rounds.
+  - **Springfield M1903** (sniper): 5 rounds, reload 2.67 s (vs 2.17).
+  - They enter the Mystery Box daily pool too (it draws from every weapon, so the pools of past days changed).
 - [provisional] **Weapon names** (`strings.weapons`, after the 3D models): assault rifle = **M16**, SMG = **MP5**, shotgun = **Escopeta 870** (pump), sniper = **M24** (bolt action). Ids stay the same (`assault_rifle`, `smg`, `shotgun`, `sniper`).
 - [decided] **Loadout in the run:** 3 slots, **primary** (rifle, SMG, shotgun, sniper), **secondary** (pistol) and **melee** (knife, katana, axe). Switching is through the weapon bar (Mobile UI), Q or the mouse wheel.
   - The input command is `switchWeapon` (slot). It is in the input log as the 10th field of `c`, slot + 1; older v4 runs have none.
