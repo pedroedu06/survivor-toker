@@ -50,6 +50,40 @@ export const STORE_CHESTS: readonly ChestDef[] = [
   { id: 'chest_legendary', rarity: 'legendary', price: 1000 },
 ]
 
+/** What a chest can give. [open] The user is still defining the items. */
+export type ChestDropKind = 'weapon' | 'card' | 'skin'
+
+/** One line of a chest's odds: `chance` in % (0..100), or null while not defined yet ("??%"). */
+export type ChestDrop = { kind: ChestDropKind; chance: number | null }
+
+/**
+ * [open] Contents and odds of each chest, shown on the chest detail screen. The user has not
+ * defined the items or the chances yet: every line is a placeholder with `chance: null`. Fill the
+ * numbers here (no UI change needed); per chest they should add up to 100.
+ */
+export const CHEST_DROPS: Record<ChestId, readonly ChestDrop[]> = {
+  chest_common: [
+    { kind: 'weapon', chance: null },
+    { kind: 'card', chance: null },
+    { kind: 'skin', chance: null },
+  ],
+  chest_uncommon: [
+    { kind: 'weapon', chance: null },
+    { kind: 'card', chance: null },
+    { kind: 'skin', chance: null },
+  ],
+  chest_epic: [
+    { kind: 'weapon', chance: null },
+    { kind: 'card', chance: null },
+    { kind: 'skin', chance: null },
+  ],
+  chest_legendary: [
+    { kind: 'weapon', chance: null },
+    { kind: 'card', chance: null },
+    { kind: 'skin', chance: null },
+  ],
+}
+
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 

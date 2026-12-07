@@ -1,4 +1,6 @@
 import {
+  CHEST_DROPS,
+  type ChestDef,
   type DailySkinOffer,
   dailySkinOffers,
   msUntilRefresh,
@@ -8,6 +10,7 @@ import {
 } from '../data/store'
 import type { MetaStore } from '../meta/save'
 import { walletCoins, walletGems } from '../meta/wallet'
+import { type ChestShowcase, createChestShowcase } from '../render/chestShowcase'
 import { renderStoreThumbs, type StoreThumbs } from '../render/storeThumbs'
 import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
@@ -22,7 +25,7 @@ export type StorePanel = {
 
 const t = () => strings.store
 
-/** Shown until the pictures are rendered (or if WebGL fails): a plain silhouette. */
+/** Shown only if the pictures could not be rendered (WebGL failed): a plain silhouette. */
 const SKIN_FALLBACK =
   '<svg class="store-fallback" viewBox="0 0 100 140" aria-hidden="true"><circle cx="50" cy="30" r="14"/><path d="M34 48Q50 42 66 48L72 92H28Z"/><path d="M31 50 18 86l8 3 11-29zM69 50l13 36-8 3-11-29z"/><path d="M31 92h38l-4 44H53l-3-34-3 34H35z"/></svg>'
 const CHEST_FALLBACK =
@@ -47,8 +50,10 @@ type Art = { node: HTMLElement; kind: 'skin' | SkinRarity }
  * each section and lights up with the scroll position.
  *
  * Pictures are the real models rendered once to images (`render/storeThumbs.ts`): the trooper
- * silhouette for every skin (a mystery until real skins exist) and the 4 reward chests. Buying is
- * "Em breve". It only reads `data/store.ts` and the wallet: nothing from `core/`.
+ * silhouette for every skin (a mystery until real skins exist) and the 4 reward chests. Tapping a
+ * chest opens its detail view (like the Personagens detail): the chest drops in 3D
+ * (`render/chestShowcase.ts`) beside its odds. Buying is "Em breve". It only reads
+ * `data/store.ts` and the wallet: nothing from `core/`.
  */
 export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePanel {
   const overlay = el('div', 'store', parent)
@@ -59,12 +64,16 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
 
   // ---- Top: back, title, wallet ----
   const header = el('div', 'store-header', overlay)
-  const back = button('store-back', header, '', () => close())
+  const back = button('store-back', header, '', () => {
+    if (detailChest) closeDetail()
+    else close()
+  })
   back.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 3 6.5 12l9 9 2.8-2.8L12.1 12l6.2-6.2z"/></svg>'
   back.setAttribute('aria-label', strings.close)
   back.dataset.key = t().keys.close
-  el('h2', 'store-title', header).textContent = t().title
+  const titleEl = el('h2', 'store-title', header)
+  titleEl.textContent = t().title
   const wallet = el('div', 'store-wallet', header)
   const balance = el('div', 'store-balance', wallet)
   balance.setAttribute('aria-label', strings.arsenal.walletCoins)
@@ -79,6 +88,8 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   const arts: Art[] = []
   const timers: HTMLElement[] = []
   let thumbs: StoreThumbs | null = null
+  /** The pictures could not be rendered: the slots show the plain silhouettes. */
+  let thumbsFailed = false
 
   function tag(panel: HTMLElement, label: string) {
     const node = el('div', 'store-tag', panel)
@@ -86,14 +97,25 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
     if (label) el('span', 'store-tag-label', node).textContent = label
   }
 
-  function itemCard(parentEl: HTMLElement, rarity: SkinRarity, extra: string): HTMLButtonElement {
-    const card = button(`store-item ${extra}`.trim(), parentEl, '', () => soon(card))
+  function itemCard(
+    parentEl: HTMLElement,
+    rarity: SkinRarity,
+    extra: string,
+    onTap?: (card: HTMLButtonElement) => void,
+  ): HTMLButtonElement {
+    const card = button(`store-item ${extra}`.trim(), parentEl, '', () =>
+      onTap ? onTap(card) : soon(card),
+    )
     card.style.setProperty('--rc', SKIN_RARITIES[rarity].color)
     card.dataset.rarity = rarity
     return card
   }
 
-  /** Puts the rendered picture (or the fallback silhouette) into an art slot. */
+  /**
+   * Puts the rendered picture into an art slot. While the pictures are still rendering the slot
+   * stays empty (no silhouette that would flash and be swapped a moment later); the silhouette
+   * is only the fallback for when rendering failed.
+   */
   function paint(a: Art) {
     const url = a.kind === 'skin' ? thumbs?.skin : thumbs?.chests[a.kind]
     if (url) {
@@ -104,7 +126,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
       pic.draggable = false
       pic.src = url
       a.node.replaceChildren(pic)
-    } else if (!a.node.firstChild) {
+    } else if ((thumbs || thumbsFailed) && !a.node.firstChild) {
       a.node.innerHTML = a.kind === 'skin' ? SKIN_FALLBACK : CHEST_FALLBACK
     }
   }
@@ -159,7 +181,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   for (const c of STORE_CHESTS) {
     const name = t().chests[c.id] ?? c.id
     const rarity = t().rarities[c.rarity] ?? c.rarity
-    const card = itemCard(chestGrid, c.rarity, 'store-item--chest')
+    const card = itemCard(chestGrid, c.rarity, 'store-item--chest', (self) => openDetail(c, self))
     card.setAttribute('aria-label', t().offerLabel(name, rarity, c.price))
     art(card, c.rarity)
     el('span', 'store-rarity', card).textContent = rarity
@@ -167,6 +189,125 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
     priceBar(card, c.price)
   }
   const sections = [daily, chests]
+
+  // ---- Chest detail (hidden while browsing the strip), laid out like the Personagens detail ----
+  const detail = el('div', 'store-detail', overlay)
+  detail.hidden = true
+  const infoCol = el('div', 'store-detail-info', detail)
+  const detailName = el('h3', 'store-detail-name', infoCol)
+  const detailRarity = el('div', 'store-detail-rarity', infoCol)
+  el('p', 'store-detail-desc', infoCol).textContent = t().chestDesc
+  const buyBtn = button('store-buy', infoCol, '', () => soon(buyBtn))
+  el('span', 'store-buy-label', buyBtn).textContent = t().buy
+  const buyPrice = el('span', 'store-buy-price', buyBtn)
+  currencyIcon(buyPrice, 'gem')
+  const buyValue = el('span', '', buyPrice)
+
+  const stage = button('store-stage', detail, '', () => {
+    if (!showcase) return
+    haptics.tick()
+    showcase.replay()
+  })
+  stage.setAttribute('aria-label', t().replayHint)
+
+  const oddsCol = el('div', 'store-odds', detail)
+  el('div', 'store-odds-heading', oddsCol).textContent = t().odds
+  const oddsList = el('div', 'store-odds-list', oddsCol)
+  const oddsNote = el('p', 'store-odds-note', oddsCol)
+
+  let detailChest: ChestDef | null = null
+  let detailReturnCard: HTMLButtonElement | null = null
+  let showcase: ChestShowcase | null = null
+
+  /** Still picture in the stage (the 3D drop failed or WebGL is missing). */
+  function paintStageFallback() {
+    if (!detailChest) return
+    const url = thumbs?.chests[detailChest.rarity]
+    if (url) {
+      const pic = document.createElement('img')
+      pic.className = 'store-stage-pic'
+      pic.alt = ''
+      pic.draggable = false
+      pic.src = url
+      stage.replaceChildren(pic)
+    } else {
+      stage.innerHTML = CHEST_FALLBACK
+    }
+  }
+
+  function disposeShowcase() {
+    showcase?.dispose()
+    showcase = null
+  }
+
+  function mountShowcase(c: ChestDef) {
+    stage.replaceChildren()
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    try {
+      showcase = createChestShowcase(stage, c.rarity, {
+        still,
+        onImpact: () => haptics.tick(),
+        onFail: () => {
+          disposeShowcase()
+          paintStageFallback()
+        },
+      })
+    } catch (e) {
+      console.warn('Chest showcase could not be created', e)
+      showcase = null
+      paintStageFallback()
+    }
+  }
+
+  function fillOdds(c: ChestDef) {
+    oddsList.replaceChildren()
+    let pending = false
+    for (const d of CHEST_DROPS[c.id]) {
+      const row = el('div', `store-odds-row store-odds-row--${d.kind}`, oddsList)
+      const top = el('div', 'store-odds-top', row)
+      el('span', 'store-odds-label', top).textContent = t().dropKinds[d.kind] ?? d.kind
+      const known = d.chance !== null
+      if (!known) pending = true
+      el('span', 'store-odds-value', top).textContent = known ? `${d.chance}%` : t().oddsUnknown
+      const fill = el('span', 'store-odds-fill', el('div', 'store-odds-bar', row))
+      fill.style.width = known ? `${Math.min(100, Math.max(0, d.chance ?? 0))}%` : '0%'
+    }
+    oddsNote.hidden = !pending
+    setText(oddsNote, t().oddsPending)
+  }
+
+  function openDetail(c: ChestDef, sourceCard: HTMLButtonElement) {
+    haptics.tick()
+    detailChest = c
+    detailReturnCard = sourceCard
+    const name = t().chests[c.id] ?? c.id
+    overlay.classList.add('in-detail')
+    overlay.style.setProperty('--rc', SKIN_RARITIES[c.rarity].color)
+    detail.hidden = false
+    setText(titleEl, name)
+    setText(detailName, name)
+    setText(detailRarity, t().rarities[c.rarity] ?? c.rarity)
+    setText(buyValue, String(c.price))
+    buyBtn.setAttribute('aria-label', t().offerLabel(name, '', c.price))
+    fillOdds(c)
+    disposeShowcase()
+    mountShowcase(c)
+    buyBtn.focus({ preventScroll: true })
+  }
+
+  function closeDetail(restoreFocus = true) {
+    if (!detailChest) return
+    detailChest = null
+    disposeShowcase()
+    stage.replaceChildren()
+    detail.hidden = true
+    overlay.classList.remove('in-detail')
+    setText(titleEl, t().title)
+    syncScrollbar()
+    const target = detailReturnCard
+    detailReturnCard = null
+    if (restoreFocus && target?.isConnected) target.focus({ preventScroll: true })
+  }
 
   // ---- PC scrollbar (CSS shows it only with a mouse; touch drags the strip) ----
   const scrollTrack = el('div', 'store-scroll', overlay)
@@ -232,19 +373,29 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   let returnFocus: HTMLElement | null = null
   let rendering = false
 
-  /** Renders the pictures once (lazy: the first time the store opens). */
+  /** Renders the pictures once (preloaded while the lobby is idle, or on the first open). */
   function ensureThumbs() {
-    if (rendering) return
+    if (rendering || thumbs) return
     rendering = true
     renderStoreThumbs()
       .then((result) => {
         thumbs = result
+        thumbsFailed = false
         for (const a of arts) paint(a)
+        if (detailChest && !showcase) paintStageFallback()
       })
       .catch((e: unknown) => {
         rendering = false // try again on the next open
+        thumbsFailed = true
+        for (const a of arts) paint(a)
         console.warn('Store pictures could not be rendered', e)
       })
+  }
+  // Preload: render the pictures as soon as the lobby is idle, so the first open already has them.
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => ensureThumbs(), { timeout: 2000 })
+  } else {
+    window.setTimeout(ensureThumbs, 500)
   }
 
   function tickClock() {
@@ -302,7 +453,8 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
 
   // ---- Keyboard: Esc closes, ←→ move between items, Tab stays inside ----
   const items = () => [...overlay.querySelectorAll<HTMLElement>('.store-item')]
-  const focusables = () => [...overlay.querySelectorAll<HTMLElement>('button')]
+  const focusables = (): HTMLElement[] =>
+    detailChest ? [back, buyBtn, stage] : [...overlay.querySelectorAll<HTMLElement>('button')]
 
   function onKeyDown(e: KeyboardEvent) {
     // Modal: no other handler sees keys while it is open (same as the Arsenal).
@@ -311,9 +463,13 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
     const key = e.key
     if (key === 'Escape') {
       e.preventDefault()
-      if (!e.repeat) close()
+      if (!e.repeat) {
+        if (detailChest) closeDetail()
+        else close()
+      }
       return
     }
+    if (detailChest && key !== 'Tab') return
     const list = items()
     const at = list.indexOf(document.activeElement as HTMLElement)
     if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Home' || key === 'End') {
@@ -372,6 +528,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   function close() {
     if (!isOpen) return
     isOpen = false
+    closeDetail(false)
     window.clearInterval(clock)
     window.clearTimeout(toastTimer)
     toastEl.classList.remove('show')

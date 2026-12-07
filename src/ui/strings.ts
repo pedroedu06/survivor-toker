@@ -52,6 +52,14 @@ export const strings = {
       chest_legendary: 'Baú lendário',
     } as Record<string, string>,
     chestHint: 'Armas, cartas e skins',
+    chestDesc:
+      'Abra para ganhar armas, cartas ou skins. Quanto mais raro o baú, melhores as chances.',
+    odds: 'Chances',
+    oddsUnknown: '??%',
+    oddsPending: 'Itens e chances ainda em definição',
+    dropKinds: { weapon: 'Armas', card: 'Cartas', skin: 'Skins' } as Record<string, string>,
+    replayHint: 'Toque no baú para ver de novo',
+    buy: 'Comprar',
     offerLabel: (name: string, rarity: string, price: number) =>
       `${[name, rarity].filter(Boolean).join(', ')}, ${price} gemas`,
     keys: { close: 'Esc', items: '← →' },

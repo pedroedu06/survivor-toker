@@ -334,15 +334,16 @@ Files: `art/props/camp.blend`, `camp_tent_a.glb` (green), `camp_tent_b.glb` (tan
 
 ## Props: Reward Crate chests (4 rarities) [provisional until the user approves]
 
-Files: `art/props/reward_chest.blend`, `reward_chest_common.glb`, `reward_chest_uncommon.glb`, `reward_chest_epic.glb`, `reward_chest_legendary.glb`; previews in `art/props/previews/` (`reward_chest_lineup.png`, `reward_chest_open.png`, `reward_chest_close.png`, `reward_chest_anim.gif`). Stylized low-poly chest for the store Reward Crate (DESIGN.md "Reward Crate").
+Files: `art/props/reward_chest.blend`, `reward_chest_common.glb`, `reward_chest_uncommon.glb`, `reward_chest_epic.glb`, `reward_chest_legendary.glb`; previews in `art/props/previews/` (`reward_chest_lineup.png`, `reward_chest_open.png`, `reward_chest_close.png`, `reward_chest_anims.gif`, `reward_chest_drop.gif`). Stylized low-poly chest for the store Reward Crate (DESIGN.md "Reward Crate").
 
 - Chests have their **own 4 rarities**, not the weapon ones (`RARITIES` in `src/data/box.ts` has 5): `common` gray, `uncommon` green, `epic` purple, `legendary` gold. The four files share one mesh: only the body, gem and ribbon colors change (`Chest_Body_<r>`, `Chest_Gem_<r>`, `Chest_Ribbon_<r>`). The frame (gold pillars, gray bands, lock plate) is the same on all of them.
 - ~0.86 × 0.58 × 0.61 m, 880 tris each. Origin on the ground, **front (lock) toward local +Z**.
-- Nodes, with `<r>` = rarity: `reward_chest_<r>` (root; extras `rarity`, `clips`, `light` = {color, suggested_intensity 4, suggested_distance 3}), `reward_chest_<r>_pivot` (shake/squash), `reward_chest_<r>_body`, `reward_chest_<r>_lid` (pivot on the back hinge), `reward_chest_<r>_light` (empty inside the chest: put the rarity-colored point light here when it opens).
+- Nodes, with `<r>` = rarity: `reward_chest_<r>` (root; extras `rarity`, `clips`, `drop_impact_frame`, `light` = {color, suggested_intensity 4, suggested_distance 3}), `reward_chest_<r>_pivot` (shake/squash), `reward_chest_<r>_body`, `reward_chest_<r>_lid` (pivot on the back hinge), `reward_chest_<r>_light` (empty inside the chest: put the rarity-colored point light here when it opens).
 - The exported rest pose is the **closed** chest.
 
 | Clip | Frames (24 fps) | What |
 |---|---|---|
+| `chest_drop` | 0–24 | appears: falls straight down from ~3 m above, hits the ground on frame 8 (extras `drop_impact_frame`), squash, small hop, settles. For the store tab when a chest is tapped |
 | `chest_shake` | 0–24 | wiggle + small hops, lid rattles (anticipation before opening) |
 | `chest_open` | 0–30 | squash, lid opens ~105° with a bounce, stays open |
 | `chest_close` | 0–18 | lid slams shut with a small squash |

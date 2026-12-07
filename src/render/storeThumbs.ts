@@ -20,7 +20,7 @@ import chestUncommonUrl from '../../art/props/reward_chest_uncommon.glb?url'
 import type { SkinRarity } from '../data/store'
 
 /** Reward chest model per rarity (`art/props/reward_chest_<rarity>.glb`). */
-const CHEST_URLS: Record<SkinRarity, string> = {
+export const CHEST_URLS: Record<SkinRarity, string> = {
   common: chestCommonUrl,
   uncommon: chestUncommonUrl,
   epic: chestEpicUrl,
@@ -120,7 +120,7 @@ export async function renderStoreThumbs(): Promise<StoreThumbs> {
 }
 
 /** Frees the geometries and materials of a loaded model (nothing else uses them). */
-function disposeTree(root: Object3D): void {
+export function disposeTree(root: Object3D): void {
   const materials = new Set<Material>()
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return
