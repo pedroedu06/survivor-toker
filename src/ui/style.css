@@ -2835,6 +2835,17 @@ button {
   font-weight: 900;
 }
 
+/* Weapon class (Fuzil, Submetralhadora, ...) above the weapon name. */
+.arsenal-card-class {
+  margin-bottom: calc(-4 * var(--u));
+  color: rgb(255 255 255 / 60%);
+  font:
+    800 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 .arsenal-card-badge {
   align-self: flex-start;
   padding: calc(3 * var(--u)) calc(8 * var(--u));

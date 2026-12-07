@@ -150,6 +150,38 @@ Every weapon: origin at the **grip** (where the right hand holds), barrel along 
 
 A weapon clip named `<clip>_<part>` (the pistol's `pistol_fire_slide`) plays together with `<clip>`. The game restarts the clip on each shot with the same `timeScale` as the character's `fire_<w>`. Muzzle flash, shell ejection and projectile are code. **Pumping the shotgun, working the sniper bolt and reloads are not weapon-only animations:** they are made together with the character (the left hand moves the pump/bolt/mag), with the weapon's moving child keyed in sync with the character action.
 
+### Weapon models (second set) [provisional until the user approves]
+
+Same file and rules as the first set (`weapons.blend`: build code in the text blocks `gun_builds_2`, clips/export in `gun_anims_2`, previews in `gun_previews_2`), one `.glb` each, previews `art/weapons/previews/weapons_sheet_2.png` (side), `weapons_sheet_2_34.png`, `weapons_2_fire.gif`, `weapons_2_reload.png`. HUD icons are already generated (`src/ui/weaponIcons/<id>.png`). Not wired into `src/data/weapons.ts` yet.
+
+| Weapon | Id / file | Class | Game length | Tris | Moving parts (children) |
+|---|---|---|---|---|---|
+| M1911 pistol (walnut stocks) | `m1911.glb` | pistol | ~0.14 m | ~2.7k | `m1911_slide`, `m1911_mag` |
+| Revolver (4" M&P style, wood grip) | `revolver.glb` | pistol | ~0.15 m | ~2.8k | `revolver_hammer`, `revolver_crane` → `revolver_cylinder` |
+| Springfield (M1903 bolt action, wood) | `springfield.glb` | sniper | ~0.61 m | ~3.1k | `springfield_bolt`, `springfield_clip` (stripper clip, hidden at rest) |
+| Sawed-off pump (bird's-head wood grip) | `shotgun_short.glb` | shotgun | ~0.38 m | ~2.3k | `shotgun_short_pump`, `shotgun_short_shell` (hidden at rest) |
+| Tactical pump (pistol grip, adjustable stock, rails) | `shotgun_tactical.glb` | shotgun | ~0.56 m | ~4.2k | `shotgun_tactical_pump`, `shotgun_tactical_shell` (hidden at rest) |
+| Uzi (mag in the grip, folding stock open) | `uzi.glb` | smg | ~0.33 m | ~2.8k | `uzi_mag`, `uzi_charging_handle` (top knob) |
+| SCAR (tan, full-length rail) | `scar.glb` | rifle | ~0.59 m | ~3.6k | `scar_mag` |
+| AK-47 (red wood, curved mag) | `ak47.glb` | rifle | ~0.58 m | ~3.7k | `ak47_mag`, `ak47_bolt` (carrier handle, right side) |
+
+Empties as in the first set: `<id>_muzzle`, `<id>_grip_l`, and `<id>_loading_port` on the shotguns. Each weapon copies the grip origin and layout of its class weapon (pistol, assault_rifle, smg, shotgun, sniper), so the Trooper's class animations (`hold_/fire_/reload_` of that weapon) hold it the same way; the clip lengths match them too:
+
+| Clip | Frames | Motion |
+|---|---|---|
+| `m1911_fire` + `m1911_fire_slide` | 0–8 | like the pistol: snaps up ~7°, slide flies back |
+| `revolver_fire` + `revolver_fire_hammer` + `revolver_fire_cylinder` | 0–8 | bigger snap (~9°); hammer falls; cylinder turns one chamber (60°) |
+| `springfield_fire` | 0–14 | strong kick back + 6° |
+| `springfield_bolt_cycle` | 0–16 | bolt up, back, forward, down (like `sniper_bolt_cycle`) |
+| `shotgun_short_fire` / `shotgun_tactical_fire` | 0–14 | kick, muzzle rises ~14° (sawed-off) / ~10° (tactical) |
+| `<shotgun>_pump_action` | 0–12 | pump back and forward |
+| `uzi_fire` | 0–4 | small fast kick (full auto) |
+| `scar_fire` | 0–6 | kick back + 3° |
+| `ak47_fire` + `ak47_fire_bolt` | 0–6 | kick back + 4°; carrier handle flies back |
+| `<id>_reload` | pistols 0–36, smg 0–42, rifles 0–44, shotguns 0–64, springfield 0–52 | m1911: mag drops, slide racked; revolver: cylinder swings out (crane, ~80°), turns, swings back; springfield: bolt open, stripper clip pushed in, bolt closed; shotguns: 5 shells into the loading port, then a pump; uzi: mag drops out of the grip, top knob racked; scar: mag swap like the M16; ak47: mag rocked forward and out, then the carrier handle |
+
+Note on the `GRIP` tuple of `GB(...)`: it is read as (x, y, z), so the first set sits a few cm sideways (x = -GRIP[0] × 0.55) and its origin is at y = 0 (trigger area), not at the grip. The second set keeps the same tuples on purpose so the class animations line up; fix both sets together, with the Trooper hold animations, if it ever matters.
+
 ### Melee weapons [provisional until the user approves]
 
 Same file (`art/weapons/weapons.blend`), one `.glb` each, preview `art/weapons/previews/melee_sheet.png`. Same rules as the guns: real proportions × 0.55, origin at the grip (right hand), tip toward **-Y**; the **cutting edge faces +X** (the direction of the `melee` swing, which sweeps toward the character's left). Single mesh each (no moving parts). Empties `<id>_tip` and `<id>_blade_base` give the segment for a slash trail / hit check.

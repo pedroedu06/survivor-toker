@@ -86,7 +86,7 @@ export function upgradePrice(world: World, upgradeId: string): number {
 /** Why the next level of a weapon upgrade can or cannot be bought right now. */
 export function canUpgrade(world: World, upgradeId: string): BuyResult {
   const def = getWeaponUpgrade(upgradeId)
-  if (!def || !upgradeFitsWeapon(def, world.weapon.id)) return 'unavailable'
+  if (!def || !upgradeFitsWeapon(def, world.weapon)) return 'unavailable'
   if (world.round.phase !== 'intermission') return 'closed'
   if (weaponLevel(world, upgradeId) >= def.maxLevel) return 'full'
   if (world.coins < upgradePrice(world, upgradeId)) return 'noCoins'

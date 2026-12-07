@@ -1,7 +1,7 @@
 import type { World } from '../core/world'
 import { SIDES, type Side, sideIndex } from '../data/maps'
 import { shopItems } from '../data/shop'
-import { weaponUpgrades } from '../data/upgrades'
+import { upgradeFitsWeapon, type WeaponUpgradeDef, weaponUpgrades } from '../data/upgrades'
 import {
   canBuyTurret,
   canRepairSide,
@@ -66,8 +66,8 @@ type ItemCard = {
 type UpgradeCard = {
   id: string
   card: HTMLElement
-  /** Only for these weapons (missing = every weapon). */
-  weapons: readonly string[] | undefined
+  /** The upgrade definition (its `classes` decide which weapons show it). */
+  def: WeaponUpgradeDef
   perLevel: number
   maxLevel: number
   level: HTMLElement
@@ -147,7 +147,7 @@ export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbac
     return {
       id: up.id,
       card,
-      weapons: up.weapons,
+      def: up,
       perLevel: up.perLevel,
       maxLevel: up.maxLevel,
       level,
@@ -296,7 +296,7 @@ export function createShopPanel(parent: HTMLElement, callbacks: ShopPanelCallbac
         setText(weaponName, `🔫 ${strings.weapons[world.weapon.id] ?? world.weapon.id}`)
         for (const card of upgradeCards) {
           card.shown = '' // new weapon: refresh levels
-          card.card.hidden = !!card.weapons && !card.weapons.includes(world.weapon.id)
+          card.card.hidden = !upgradeFitsWeapon(card.def, world.weapon)
         }
       }
 

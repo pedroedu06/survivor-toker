@@ -1,14 +1,14 @@
 import { type PlayerDef, player } from './player'
-import type { WeaponId } from './weapons'
+import type { WeaponClass } from './weapons'
 
 export type CharacterId = 'soldier' | 'locked1' | 'locked2' | 'locked3' | 'locked4' | 'locked5'
 
-/** [provisional] Passive special bonus for a character (damage bonus on listed weapons). */
+/** [provisional] Passive special bonus for a character (damage bonus on weapon classes). */
 export type CharacterSpecial = {
   name: string
   description: string
   damageBonus: {
-    weapons: readonly WeaponId[]
+    classes: readonly WeaponClass[]
     increased: number
   }
 }
@@ -41,8 +41,8 @@ export const CHARACTERS: readonly CharacterDef[] = [
     playerDef: player,
     special: {
       name: 'Mão firme',
-      description: '+10% de dano com o fuzil de assalto',
-      damageBonus: { weapons: ['assault_rifle'], increased: 0.1 },
+      description: '+10% de dano com fuzis',
+      damageBonus: { classes: ['rifle'], increased: 0.1 },
     },
   },
   {

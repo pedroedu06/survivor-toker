@@ -32,8 +32,9 @@ export type CardId =
 export type CardStat = 'damage' | 'blastDamage' | 'fireRate' | 'ignoreArmor'
 
 /**
- * A weapon tag an effect may require: a weapon id (`shotgun`, `smg`, ...) or its kind
- * (`gun`, `melee`). See `weaponHasTag`.
+ * A weapon tag an effect may require: a weapon class (`shotgun`, `smg`, `rifle`, ...), a weapon id
+ * or its kind (`gun`, `melee`). Cards should target classes, so new weapons of a class get them.
+ * See `weaponHasTag`.
  */
 export type CardTag = string
 
@@ -111,7 +112,7 @@ export const starterCards: readonly CardId[] = cardIds
 
 /** A weapon's tags: its id and its kind. */
 export function weaponHasTag(w: WeaponDef, tag: CardTag): boolean {
-  return w.id === tag || w.kind === tag
+  return w.weaponClass === tag || w.id === tag || w.kind === tag
 }
 
 /**

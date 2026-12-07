@@ -16,9 +16,21 @@ export type WeaponId =
 /** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
 export type WeaponKind = 'gun' | 'melee'
 
+/**
+ * Weapon class (type). Several weapons can share one class (e.g. more rifles later): cards,
+ * shop upgrades and character specials target a class, so a new weapon of that class gets them.
+ * Primary classes: `rifle`, `smg`, `shotgun`, `sniper`.
+ */
+export type WeaponClass = 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'melee'
+
+/** Classes that go in the primary loadout slot. */
+export const PRIMARY_CLASSES: readonly WeaponClass[] = ['rifle', 'smg', 'shotgun', 'sniper']
+
 export type WeaponDef = {
   id: WeaponId
   kind: WeaponKind
+  /** Type of the weapon (rifle, smg, shotgun, sniper, pistol, melee). */
+  weaponClass: WeaponClass
   /** Shots per second. */
   fireRate: number
   /** Rounds in a full magazine. Reserve ammo is infinite: reloading always fills it. */
@@ -78,6 +90,7 @@ const base = {
 export const pistol: WeaponDef = {
   ...base,
   id: 'pistol',
+  weaponClass: 'pistol',
   fireRate: 4,
   magSize: 12,
   reloadTime: 1.5,
@@ -92,6 +105,7 @@ export const pistol: WeaponDef = {
 export const assaultRifle: WeaponDef = {
   ...base,
   id: 'assault_rifle',
+  weaponClass: 'rifle',
   fireRate: 8,
   magSize: 31,
   reloadTime: 1.83,
@@ -105,6 +119,7 @@ export const assaultRifle: WeaponDef = {
 export const smg: WeaponDef = {
   ...base,
   id: 'smg',
+  weaponClass: 'smg',
   fireRate: 12,
   magSize: 35,
   reloadTime: 1.75,
@@ -119,6 +134,7 @@ export const smg: WeaponDef = {
 export const shotgun: WeaponDef = {
   ...base,
   id: 'shotgun',
+  weaponClass: 'shotgun',
   fireRate: 1.1,
   magSize: 5,
   reloadTime: 2.67,
@@ -137,6 +153,7 @@ export const shotgun: WeaponDef = {
 export const sniper: WeaponDef = {
   ...base,
   id: 'sniper',
+  weaponClass: 'sniper',
   fireRate: 1,
   magSize: 5,
   reloadTime: 2.17,
@@ -151,6 +168,7 @@ export const sniper: WeaponDef = {
 const melee = {
   ...base,
   kind: 'melee' as WeaponKind,
+  weaponClass: 'melee' as WeaponClass,
   magSize: 0,
   reloadTime: 0,
   projectileSpeed: 0,
@@ -234,7 +252,7 @@ export const SLOT_COUNT = 3
 /** Loadout slot a weapon goes in. */
 export function slotOf(def: WeaponDef): number {
   if (def.kind === 'melee') return SLOT_MELEE
-  return def.id === 'pistol' ? SLOT_SECONDARY : SLOT_PRIMARY
+  return def.weaponClass === 'pistol' ? SLOT_SECONDARY : SLOT_PRIMARY
 }
 
 /**

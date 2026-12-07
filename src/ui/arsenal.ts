@@ -276,6 +276,8 @@ export function createArsenalPanel(
       icon.alt = ''
       icon.draggable = false
       icon.src = weaponIconUrl(def.id)
+      el('span', 'arsenal-card-class', card).textContent =
+        strings.weaponClasses[def.weaponClass] ?? def.weaponClass
       el('span', 'arsenal-card-name', card).textContent = weaponName(def.id)
       const stats = el('dl', 'arsenal-stats', card)
       for (const [label, value] of statsOf(def)) {
