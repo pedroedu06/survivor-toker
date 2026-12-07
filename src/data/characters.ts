@@ -16,12 +16,18 @@ export type CharacterSpecial = {
 export type CharacterDef = {
   id: CharacterId
   name: string
+  /** Playable content exists. Placeholders ("???") stay false until the character is made. */
   available: boolean
+  /** [provisional] Wallet coins to unlock it. 0 = a starter, owned from the first save. */
+  unlockPrice: number
   role: string
   description: string
   playerDef: PlayerDef
   special: CharacterSpecial | null
 }
+
+/** [provisional] Wallet coins to unlock a character (user request 2026-12-06: characters cost coins). */
+export const LOCKED_CHARACTER_PRICE = 1000
 
 /** [provisional] Playable roster shown in the lobby Personagens tab (Soldado + 5 locked placeholders). */
 export const CHARACTERS: readonly CharacterDef[] = [
@@ -29,6 +35,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'soldier',
     name: 'Soldado',
     available: true,
+    unlockPrice: 0,
     role: 'Atirador',
     description: 'Veterano da linha de frente. Segura a horda com o fuzil e não recua.',
     playerDef: player,
@@ -42,6 +49,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'locked1',
     name: '???',
     available: false,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
     role: '',
     description: '',
     playerDef: player,
@@ -51,6 +59,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'locked2',
     name: '???',
     available: false,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
     role: '',
     description: '',
     playerDef: player,
@@ -60,6 +69,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'locked3',
     name: '???',
     available: false,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
     role: '',
     description: '',
     playerDef: player,
@@ -69,6 +79,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'locked4',
     name: '???',
     available: false,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
     role: '',
     description: '',
     playerDef: player,
@@ -78,6 +89,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     id: 'locked5',
     name: '???',
     available: false,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
     role: '',
     description: '',
     playerDef: player,
@@ -86,6 +98,11 @@ export const CHARACTERS: readonly CharacterDef[] = [
 ]
 
 export const DEFAULT_CHARACTER: CharacterId = 'soldier'
+
+/** Characters every save owns (price 0). */
+export const STARTER_CHARACTERS: readonly CharacterId[] = CHARACTERS.filter(
+  (c) => c.unlockPrice === 0,
+).map((c) => c.id)
 
 /** [provisional] Bar scale maxima on the character detail screen. */
 export const CHARACTER_STAT_MAX = {

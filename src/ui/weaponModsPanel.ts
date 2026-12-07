@@ -7,9 +7,11 @@ import {
 } from '../data/weaponMods'
 import type { WeaponDef, WeaponId } from '../data/weapons'
 import type { MetaStore } from '../meta/save'
+import { buyWeaponMod, ownsMod } from '../meta/weaponModsOwned'
 import { weaponXp } from '../meta/weaponXp'
 import { createWeaponShowcase, type WeaponShowcase } from '../render/weaponShowcase'
 import type { WeaponTemplate } from '../render/weapons'
+import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
@@ -27,6 +29,9 @@ export type WeaponModsPanel = {
 }
 
 type NodeState = 'reached' | 'current' | 'locked'
+
+/** Mod slot ownership: level not reached, reached and for sale, or bought (equipped). */
+type SlotState = 'locked' | 'buyable' | 'owned'
 
 type ShowcaseSlot = {
   entry: WeaponLevelReward
@@ -71,18 +76,33 @@ const TOAST_MS = 1400
 
 const weaponName = (id: string) => strings.weapons[id] ?? id
 
+/** Coin PNG + price (wallet coins), replacing the element's content. */
+function setPrice(target: HTMLElement, price: number) {
+  target.replaceChildren()
+  target.classList.add('wmod-price')
+  currencyIcon(target, 'coin')
+  el('span', 'wmod-price-value', target).textContent = String(price)
+}
+
+function setPlainText(target: HTMLElement, text: string) {
+  target.classList.remove('wmod-price')
+  if (target.childElementCount > 0) target.replaceChildren()
+  setText(target, text)
+}
+
 /**
  * Populates one reward slot from its track entry. Real rewards will add new `entry.status`
  * branches here without restructuring the node DOM or the track layout.
  */
-function renderRewardSlot(node: TrackNode, state: NodeState): string {
+function renderRewardSlot(node: TrackNode, owned: SlotState): string {
   const { entry, slot, iconEl, titleEl, subEl } = node
   const m = strings.arsenal.mods
   slot.dataset.status = entry.status
+  iconEl.innerHTML = owned === 'locked' ? modIcons.lock : modIcons.wrench
+  if (owned === 'owned') setPlainText(subEl, m.equipped)
+  else setPrice(subEl, entry.price)
   if (entry.status === 'under_construction') {
-    iconEl.innerHTML = state === 'locked' ? modIcons.lock : modIcons.wrench
     setText(titleEl, m.underConstruction)
-    setText(subEl, m.comingSoon)
     return m.underConstruction
   }
   return ''
@@ -97,6 +117,8 @@ export function createWeaponModsPanel(
   parent: HTMLElement,
   store: MetaStore,
   onClose: () => void,
+  /** Called after a purchase changes the wallet (the Arsenal refreshes its balance). */
+  onWalletChange: () => void = () => {},
 ): WeaponModsPanel {
   const m = strings.arsenal.mods
   const root = el('div', 'wmod', parent)
@@ -184,6 +206,10 @@ export function createWeaponModsPanel(
   let currentWeapon: WeaponDef | null = null
   let weaponModels: Map<WeaponId, WeaponTemplate> | null = null
   let showcase: WeaponShowcase | null = null
+  /** Slot index waiting for the confirming second tap (-1 = none). */
+  let armed = -1
+  /** Ownership state of each slot for the open weapon. */
+  let slotStates: SlotState[] = []
 
   function disposeShowcase() {
     showcase?.dispose()
@@ -256,23 +282,58 @@ export function createWeaponModsPanel(
 
   const activeNode = () => nodes.findIndex((n) => n.button === document.activeElement)
 
+  function setArmed(index: number) {
+    armed = index
+    nodes.forEach((n, i) => {
+      n.button.classList.toggle('wmod-node--armed', i === armed)
+    })
+    showcaseSlots.forEach((sl, i) => {
+      sl.button.classList.toggle('wmod-showcase-slot--armed', i === armed)
+    })
+  }
+
+  /** Shared by track nodes and showcase slots: buy (two taps) when for sale, else explain. */
+  function activateSlot(index: number) {
+    const entry = weaponRewardTrack[index]
+    if (!entry || !currentWeapon) return
+    const state = slotStates[index] ?? 'locked'
+    if (state === 'locked') {
+      setArmed(-1)
+      showToast(m.reachLevel(entry.level))
+      return
+    }
+    if (state === 'owned') {
+      setArmed(-1)
+      if (entry.status === 'under_construction') showToast(m.underConstruction)
+      return
+    }
+    if (armed !== index) {
+      setArmed(index)
+      showToast(m.confirmBuy(entry.price))
+      return
+    }
+    setArmed(-1)
+    const result = buyWeaponMod(store, currentWeapon.id, entry.level)
+    if (result === 'ok') {
+      render(currentWeapon)
+      onWalletChange()
+      showToast(m.bought)
+    } else if (result === 'insufficient') {
+      showToast(m.notEnoughCoins)
+    } else {
+      render(currentWeapon)
+    }
+  }
+
   function activateNode(index: number) {
     setRoving(index)
-    const node = nodes[index]
-    if (!node) return
-    if (node.entry.status === 'under_construction') {
-      showToast(m.underConstruction)
-    }
+    activateSlot(index)
   }
 
   function activateShowcaseSlot(index: number) {
     setRoving(index)
     scrollNodeIntoView(index, 'smooth')
-    const slot = showcaseSlots[index]
-    if (!slot) return
-    if (slot.entry.status === 'under_construction') {
-      showToast(m.underConstruction)
-    }
+    activateSlot(index)
   }
 
   // Build one showcase mod slot per entry in `weaponRewardTrack` (left 1..5, right 6..10).
@@ -314,11 +375,15 @@ export function createWeaponModsPanel(
     return { entry, button: nodeBtn, slot, stateEl, iconEl, titleEl, subEl }
   })
 
-  function open(def: WeaponDef) {
+  /** Fills every label, slot and node for `def` (no focus or scroll changes). */
+  function render(def: WeaponDef): number {
     const name = weaponName(def.id)
     const xp = weaponXp(store, def.id)
     const level = weaponLevel(xp)
     const progress = levelProgress(xp)
+    slotStates = weaponRewardTrack.map((entry) =>
+      ownsMod(store, def.id, entry.level) ? 'owned' : entry.level <= level ? 'buyable' : 'locked',
+    )
 
     // Header: weapon icon and name; XP progress bar below the showcase.
     const url = weaponIconUrl(def.id)
@@ -331,28 +396,33 @@ export function createWeaponModsPanel(
       progress.maxed ? m.maxLevel : m.xpProgress(progress.xpIntoLevel, progress.xpForNext),
     )
 
-    // Showcase slots: reached levels are auto-equipped placeholders until real mods exist.
+    // Showcase slots: a reached level puts the slot on sale (wallet coins); bought = equipped.
     let equippedCount = 0
-    for (const slot of showcaseSlots) {
-      const equipped = slot.entry.level <= level
+    showcaseSlots.forEach((slot, i) => {
+      const state = slotStates[i] ?? 'locked'
+      const equipped = state === 'owned'
       if (equipped) equippedCount++
-      slot.button.dataset.state = equipped ? 'equipped' : 'locked'
+      slot.button.dataset.state = equipped ? 'equipped' : state
       slot.button.classList.toggle('wmod-showcase-slot--equipped', equipped)
-      slot.button.classList.toggle('wmod-showcase-slot--locked', !equipped)
-      slot.iconEl.innerHTML = equipped ? modIcons.wrench : modIcons.lock
+      slot.button.classList.toggle('wmod-showcase-slot--buyable', state === 'buyable')
+      slot.button.classList.toggle('wmod-showcase-slot--locked', state === 'locked')
+      slot.iconEl.innerHTML = state === 'locked' ? modIcons.lock : modIcons.wrench
       setText(
         slot.levelEl,
-        equipped ? m.levelShort(slot.entry.level) : m.levelNumber(slot.entry.level),
+        state === 'locked' ? m.levelNumber(slot.entry.level) : m.levelShort(slot.entry.level),
       )
-      setText(slot.badgeEl, equipped ? m.equipped : m.locked)
+      if (equipped) setPlainText(slot.badgeEl, m.equipped)
+      else setPrice(slot.badgeEl, slot.entry.price)
       setText(slot.titleEl, m.underConstruction)
       slot.button.setAttribute(
         'aria-label',
         equipped
           ? m.slotEquippedLabel(slot.entry.level, m.underConstruction)
-          : m.slotLockedLabel(slot.entry.level, m.underConstruction),
+          : state === 'buyable'
+            ? m.slotBuyLabel(slot.entry.level, slot.entry.price)
+            : m.slotLockedLabel(slot.entry.level, m.underConstruction),
       )
-    }
+    })
     setText(counterText, m.equippedCount(equippedCount, showcaseSlots.length))
 
     const fillFraction = progress.maxed ? 1 : Math.min(1, Math.max(0, progress.fraction))
@@ -376,19 +446,38 @@ export function createWeaponModsPanel(
       if (state === 'current') node.button.setAttribute('aria-current', 'step')
       else node.button.removeAttribute('aria-current')
 
+      const owned = slotStates[i] ?? 'locked'
+      node.button.classList.toggle('wmod-node--buyable', owned === 'buyable')
+      node.button.classList.toggle('wmod-node--owned', owned === 'owned')
       const stateLabel =
-        state === 'current' ? m.currentLevel : state === 'reached' ? m.reached : m.locked
+        owned === 'buyable'
+          ? m.buy
+          : owned === 'owned'
+            ? m.equipped
+            : state === 'current'
+              ? m.currentLevel
+              : m.locked
       setText(node.stateEl, stateLabel)
-      const rewardStatus = renderRewardSlot(node, state)
+      const rewardStatus = renderRewardSlot(node, owned)
       node.button.setAttribute(
         'aria-label',
-        m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
+        owned === 'buyable'
+          ? m.slotBuyLabel(node.entry.level, node.entry.price)
+          : m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
       )
     })
-
-    const currentIndex = nextIndex === -1 ? nodes.length - 1 : nextIndex
-    setRoving(currentIndex)
     currentWeapon = def
+    setArmed(-1)
+    return nextIndex
+  }
+
+  function open(def: WeaponDef) {
+    const nextIndex = render(def)
+    // Focus the first slot for sale, else the next one to unlock.
+    const buyIndex = slotStates.indexOf('buyable')
+    const currentIndex =
+      buyIndex !== -1 ? buyIndex : nextIndex === -1 ? nodes.length - 1 : nextIndex
+    setRoving(currentIndex)
     isOpen = true
     root.hidden = false
     window.clearTimeout(toastTimer)
@@ -404,6 +493,7 @@ export function createWeaponModsPanel(
     if (!isOpen) return
     isOpen = false
     currentWeapon = null
+    setArmed(-1)
     disposeShowcase()
     root.hidden = true
     cancelAnimationFrame(scrollRaf)

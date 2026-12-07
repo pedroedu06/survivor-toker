@@ -2,7 +2,8 @@
  * [provisional] Lobby store (see "Store" under "Lobby" in DESIGN.md). Skins and Reward Crates do
  * not exist yet: the screen shows the game's trooper and the chest models, and buying is
  * "Em breve". Prices are in wallet
- * coins (v1 has no real money).
+ * **gems** (user request 2026-12-06: gems buy skins and crates; coins unlock characters and weapon
+ * mods). v1 has no real money.
  */
 export type SkinRarity = 'common' | 'uncommon' | 'epic' | 'legendary'
 
@@ -41,7 +42,7 @@ export type ChestId = 'chest_common' | 'chest_uncommon' | 'chest_epic' | 'chest_
 /** Models: `art/props/reward_chest_<rarity>.glb` (same rarity colors as the skins). */
 export type ChestDef = { id: ChestId; rarity: SkinRarity; price: number }
 
-/** [provisional] Reward Crates on sale (pictures of the models; opening comes later). */
+/** [provisional] Reward Crates on sale, priced in gems (pictures of the models; opening comes later). */
 export const STORE_CHESTS: readonly ChestDef[] = [
   { id: 'chest_common', rarity: 'common', price: 100 },
   { id: 'chest_uncommon', rarity: 'uncommon', price: 250 },

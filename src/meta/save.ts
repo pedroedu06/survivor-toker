@@ -1,5 +1,11 @@
 import { type CardId, DECK_SIZE, sanitizeDeck, starterCards } from '../data/cards'
-import { type CharacterId, DEFAULT_CHARACTER, getCharacter } from '../data/characters'
+import {
+  type CharacterId,
+  DEFAULT_CHARACTER,
+  getCharacter,
+  STARTER_CHARACTERS,
+} from '../data/characters'
+import { isModLevel } from '../data/weaponMods'
 import {
   defaultLoadout,
   getWeapon,
@@ -15,7 +21,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -32,8 +38,12 @@ export type MetaSave = {
   ownedCards: CardId[]
   /** Equipped deck: up to `DECK_SIZE` unique owned card ids, in slot order. */
   deck: CardId[]
-  /** Selected playable character id. */
+  /** Selected playable character id (always owned and available). */
   character: CharacterId
+  /** Characters the player owns (starters always included; others are unlocked with coins). */
+  ownedCharacters: CharacterId[]
+  /** Bought mod slots per weapon id: the track levels (5, 10, ..., 50), unique and ascending. */
+  ownedMods: Partial<Record<WeaponId, number[]>>
 }
 
 export function defaultSave(): MetaSave {
@@ -47,6 +57,8 @@ export function defaultSave(): MetaSave {
     ownedCards: starterCards.slice(),
     deck: [],
     character: DEFAULT_CHARACTER,
+    ownedCharacters: STARTER_CHARACTERS.slice(),
+    ownedMods: {},
   }
 }
 
@@ -76,6 +88,35 @@ function migrateWeaponXp(raw: unknown): Partial<Record<WeaponId, number>> {
     const def = getWeapon(key)
     if (!def) continue
     out[def.id] = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0
+  }
+  return out
+}
+
+/** Known, unique character ids, plus the starters (always owned). */
+function migrateOwnedCharacters(raw: unknown): CharacterId[] {
+  const out: CharacterId[] = STARTER_CHARACTERS.slice()
+  if (!Array.isArray(raw)) return out
+  for (const v of raw) {
+    const def = typeof v === 'string' ? getCharacter(v) : undefined
+    if (def && !out.includes(def.id)) out.push(def.id)
+  }
+  return out
+}
+
+/**
+ * Bought mod slots, entry by entry: unknown weapon ids are dropped, and each list keeps only
+ * unique track levels (5, 10, ..., 50), sorted. An empty list is dropped.
+ */
+function migrateOwnedMods(raw: unknown): Partial<Record<WeaponId, number[]>> {
+  const out: Partial<Record<WeaponId, number[]>> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    const def = getWeapon(key)
+    if (!def || !Array.isArray(v)) continue
+    const levels = [
+      ...new Set(v.filter((l): l is number => typeof l === 'number' && isModLevel(l))),
+    ]
+    if (levels.length > 0) out[def.id] = levels.sort((a, b) => a - b)
   }
   return out
 }
@@ -111,10 +152,14 @@ export function migrate(raw: unknown): MetaSave {
   for (const id of starterCards) if (!owned.includes(id)) owned.push(id)
   out.ownedCards = owned
   out.deck = sanitizeDeck(r.deck, owned, DECK_SIZE)
-  // v5 -> v6: `character` added; keep only a known and available character id, else default.
+  // v6 -> v7: `ownedCharacters` and `ownedMods` added (bought with wallet coins). Older saves own
+  // only the starter characters and no mods.
+  out.ownedCharacters = migrateOwnedCharacters(r.ownedCharacters)
+  out.ownedMods = migrateOwnedMods(r.ownedMods)
+  // v5 -> v6: `character` added; keep only a known, available and owned id, else default.
   if (typeof r.character === 'string') {
     const def = getCharacter(r.character)
-    if (def?.available) out.character = def.id
+    if (def?.available && out.ownedCharacters.includes(def.id)) out.character = def.id
   }
   return out
 }

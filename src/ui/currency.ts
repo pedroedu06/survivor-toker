@@ -10,8 +10,9 @@ export const CURRENCY_ICON_URL: Record<LobbyCurrency, string> = {
 }
 
 /**
- * Lobby currency icon (`<img>`, cropped game art). Used across the lobby, Arsenal and Store;
- * in-run coins (HUD, in-run shop, turret placement) keep `coinIcon` from `ui/dom.ts`.
+ * Lobby currency icon (`<img>`, cropped game art). Used across the lobby, Arsenal, Store,
+ * Personagens and weapon mods; in-run coins (HUD, in-run shop, turret placement) use `coinIcon`
+ * from `ui/dom.ts`, which shows the same `coin.png`.
  */
 export function currencyIcon(
   parent: HTMLElement,

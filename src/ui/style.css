@@ -361,21 +361,19 @@ button {
 .coin-icon {
   display: inline-block;
   flex: none;
-  width: 1em;
-  height: 1em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff3b0 0 18%, #ffd24f 19% 55%, #e0a800 56%);
-  box-shadow:
-    inset 0 0 0 2px #b8860b,
-    0 1px 2px rgb(0 0 0 / 50%);
-  vertical-align: -0.15em;
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  vertical-align: -0.18em;
+  pointer-events: none;
+  user-select: none;
 }
 
 .coin-icon[hidden] {
   display: none;
 }
 
-/* Lobby currency art (coins & gems; in-run HUD/shop keep `.coin-icon`). */
+/* Lobby currency art (coins & gems). In-run `.coin-icon` uses the same coin.png. */
 .currency-icon {
   display: inline-block;
   flex: none;
@@ -3473,6 +3471,43 @@ button {
   color: rgb(255 255 255 / 60%);
 }
 
+/* Coin price (wallet coins) on mod slots that are not bought yet. */
+.wmod-price {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  color: #ffd23f;
+  font-weight: 900;
+}
+
+/* Level reached, mod for sale: gold frame; armed = waiting for the confirming tap. */
+.wmod-node.wmod-node--buyable .wmod-slot {
+  box-shadow:
+    inset 0 0 0 max(2px, calc(3 * var(--u))) var(--gold),
+    0 calc(4 * var(--u)) calc(16 * var(--u)) rgb(255 210 79 / 22%);
+}
+
+.wmod-node--buyable .wmod-slot-state,
+.wmod-node--armed .wmod-slot-state {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.wmod-node.wmod-node--armed .wmod-slot {
+  background: linear-gradient(#5a4a1e, var(--card));
+}
+
+.wmod-showcase-slot--buyable {
+  background: linear-gradient(135deg, rgb(70 62 30 / 90%), rgb(34 42 68 / 90%));
+  box-shadow: inset 0 0 0 1.5px rgb(255 210 79 / 80%);
+}
+
+.wmod-showcase-slot--armed {
+  box-shadow:
+    inset 0 0 0 2px #ff9f1c,
+    0 0 calc(12 * var(--u)) rgb(255 159 28 / 35%);
+}
+
 .wmod-toast {
   position: absolute;
   left: 50%;
@@ -5219,6 +5254,31 @@ button {
   text-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 45%);
 }
 
+/* Wallet pills on the right of the header (same look as the Arsenal's). */
+.chars-wallet {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+
+.chars-balance {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(0 0 0 / 40%);
+  font:
+    900 calc(18 * var(--u)) / 1 system-ui,
+    sans-serif;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.chars-balance--gems {
+  color: #6cff8d;
+}
+
 .chars-body {
   flex: 1;
   min-height: 0;
@@ -5503,6 +5563,31 @@ button {
   color: #fff;
   border-bottom-color: rgb(0 0 0 / 28%);
   cursor: default;
+}
+
+/* Not owned yet: DESBLOQUEAR + coin price (two taps: the first arms, the second pays). */
+.chars-select.unlock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+}
+
+.chars-select.unlock.armed {
+  background: #ff9f1c;
+}
+
+.chars-select-price {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: rgb(0 0 0 / 18%);
+}
+
+.chars-lock[hidden] {
+  display: none;
 }
 
 .chars-stage {

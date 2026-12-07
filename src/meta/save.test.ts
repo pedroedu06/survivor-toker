@@ -27,6 +27,8 @@ describe('meta save migration', () => {
       ownedCards: [...cardIds],
       deck: [],
       character: DEFAULT_CHARACTER,
+      ownedCharacters: ['soldier'],
+      ownedMods: {},
     })
   })
 

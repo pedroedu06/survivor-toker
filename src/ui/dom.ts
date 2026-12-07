@@ -1,3 +1,4 @@
+import coinUrl from './currencyIcons/coin.png'
 /** Creates an element with a class and appends it to `parent`. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -97,9 +98,12 @@ export function tapButton(
   return b
 }
 
-/** Small gold coin drawn in CSS (placeholder until there is real art). */
+/** In-run coin icon: the same `coin.png` art as the lobby wallet (`ui/currency.ts`). */
 export function coinIcon(parent: HTMLElement): HTMLElement {
-  const icon = el('span', 'coin-icon', parent)
+  const icon = el('img', 'coin-icon', parent)
+  icon.src = coinUrl
+  icon.alt = ''
+  icon.draggable = false
   icon.setAttribute('aria-hidden', 'true')
   return icon
 }

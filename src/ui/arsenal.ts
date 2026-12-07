@@ -81,7 +81,12 @@ const weaponName = (id: string) => strings.weapons[id] ?? id
  * Enter/Space equip the focused weapon, Tab stays inside the panel, Escape closes it. The key
  * listener only exists while the panel is open (see `onKeyDown`).
  */
-export function createArsenalPanel(parent: HTMLElement, store: MetaStore): ArsenalPanel {
+export function createArsenalPanel(
+  parent: HTMLElement,
+  store: MetaStore,
+  /** Called after a mod purchase spends coins (the lobby refreshes its wallet pills). */
+  onWalletChange: () => void = () => {},
+): ArsenalPanel {
   const overlay = el('div', 'arsenal', parent)
   overlay.setAttribute('role', 'dialog')
   overlay.setAttribute('aria-modal', 'true')
@@ -157,7 +162,15 @@ export function createArsenalPanel(parent: HTMLElement, store: MetaStore): Arsen
   cardsView.root.hidden = true
   cardsView.onChange = () => refreshCardsTab()
 
-  const mods = createWeaponModsPanel(overlay, store, () => closeMods())
+  const mods = createWeaponModsPanel(
+    overlay,
+    store,
+    () => closeMods(),
+    () => {
+      setText(balanceValue, String(walletCoins(store)))
+      onWalletChange()
+    },
+  )
   const toastEl = el('div', 'arsenal-toast', overlay)
   toastEl.setAttribute('role', 'status')
   let toastTimer = 0

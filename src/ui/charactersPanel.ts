@@ -4,11 +4,18 @@ import {
   type CharacterDef,
   type CharacterId,
 } from '../data/characters'
-import { selectCharacter, selectedCharacter } from '../meta/character'
+import {
+  ownsCharacter,
+  selectCharacter,
+  selectedCharacter,
+  unlockCharacter,
+} from '../meta/character'
 import type { MetaStore } from '../meta/save'
+import { walletCoins, walletGems } from '../meta/wallet'
 import { type CharacterPortraits, renderCharacterPortraits } from '../render/characterPortraits'
 import { type CharacterShowcase, createCharacterShowcase } from '../render/characterShowcase'
 import type { CharacterAssets } from '../render/characters'
+import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
@@ -51,6 +58,7 @@ type CardEntry = {
   def: CharacterDef
   card: HTMLButtonElement
   tag: HTMLSpanElement
+  lock: HTMLSpanElement
 }
 
 /**
@@ -58,7 +66,12 @@ type CardEntry = {
  * portraits rendered from the real 3D models (`render/characterPortraits.ts`), plus a full-screen
  * Character Detail view with a live 3D showcase (`render/characterShowcase.ts`), stats and special.
  */
-export function createCharactersPanel(parent: HTMLElement, store: MetaStore): CharactersPanel {
+export function createCharactersPanel(
+  parent: HTMLElement,
+  store: MetaStore,
+  /** Called after an unlock spends coins (the lobby refreshes its wallet pills). */
+  onWalletChange: () => void = () => {},
+): CharactersPanel {
   const overlay = el('div', 'chars', parent)
   overlay.setAttribute('role', 'dialog')
   overlay.setAttribute('aria-modal', 'true')
@@ -78,6 +91,22 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
   const titleEl = el('h2', 'chars-title', header)
   titleEl.textContent = t().title
 
+  // ---- Wallet (coins unlock characters; gems shown like the other lobby screens) ----
+  const wallet = el('div', 'chars-wallet', header)
+  const coinsPill = el('div', 'chars-balance', wallet)
+  coinsPill.setAttribute('aria-label', strings.arsenal.walletCoins)
+  currencyIcon(coinsPill, 'coin')
+  const coinsValue = el('span', 'chars-balance-value', coinsPill)
+  const gemsPill = el('div', 'chars-balance chars-balance--gems', wallet)
+  gemsPill.setAttribute('aria-label', strings.arsenal.walletGems)
+  currencyIcon(gemsPill, 'gem')
+  const gemsValue = el('span', 'chars-balance-value', gemsPill)
+
+  function syncWallet() {
+    setText(coinsValue, String(walletCoins(store)))
+    setText(gemsValue, String(walletGems(store)))
+  }
+
   // ---- Body: grid + detail ----
   const body = el('div', 'chars-body', overlay)
   const grid = el('div', 'chars-grid', body)
@@ -93,12 +122,18 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
   const detailDesc = el('p', 'chars-detail-desc', infoCol)
   const selectBtn = button('chars-select', infoCol, '', () => {
     if (!detailChar) return
+    if (!ownsCharacter(store, detailChar.id)) {
+      tryUnlock(detailChar)
+      return
+    }
     if (selectedCharacter(store) === detailChar.id) return
     if (selectCharacter(store, detailChar.id)) {
       haptics.tick()
       syncSelection()
     }
   })
+  /** True after the first tap on DESBLOQUEAR; the second tap pays. */
+  let unlockArmed = false
 
   // Center column: 3D showcase (or portrait fallback)
   const stage = el('div', 'chars-stage', detail)
@@ -209,22 +244,67 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
 
   function syncSelectButton() {
     if (!detailChar) return
-    const isSel = selectedCharacter(store) === detailChar.id
-    setText(selectBtn, isSel ? t().selectedBtn : t().select)
+    const owned = ownsCharacter(store, detailChar.id)
+    const isSel = owned && selectedCharacter(store) === detailChar.id
     selectBtn.classList.toggle('done', isSel)
+    selectBtn.classList.toggle('unlock', !owned)
+    selectBtn.classList.toggle('armed', !owned && unlockArmed)
     selectBtn.setAttribute('aria-disabled', isSel ? 'true' : 'false')
+    if (owned) {
+      selectBtn.replaceChildren()
+      setText(selectBtn, isSel ? t().selectedBtn : t().select)
+      selectBtn.removeAttribute('aria-label')
+      return
+    }
+    selectBtn.replaceChildren()
+    el('span', 'chars-select-label', selectBtn).textContent = unlockArmed
+      ? t().confirmUnlock
+      : t().unlock
+    const price = el('span', 'chars-select-price', selectBtn)
+    currencyIcon(price, 'coin')
+    el('span', '', price).textContent = String(detailChar.unlockPrice)
+    selectBtn.setAttribute('aria-label', t().priceLabel(detailChar.name, detailChar.unlockPrice))
+  }
+
+  function tryUnlock(def: CharacterDef) {
+    if (!unlockArmed) {
+      unlockArmed = true
+      syncSelectButton()
+      showToast(t().confirmUnlockToast(def.unlockPrice))
+      return
+    }
+    unlockArmed = false
+    const result = unlockCharacter(store, def.id)
+    if (result === 'ok') {
+      selectCharacter(store, def.id)
+      syncWallet()
+      onWalletChange()
+      showToast(t().unlocked(def.name))
+    } else if (result === 'insufficient') {
+      showToast(t().notEnoughCoins)
+    } else if (result === 'unavailable') {
+      showToast(t().comingSoon)
+    }
+    syncSelection()
   }
 
   function syncGridSelection() {
     const sel: CharacterId = selectedCharacter(store)
     for (const entry of cardEntries) {
-      const { def, card, tag } = entry
-      const isSelected = def.available && def.id === sel
-      const isLocked = !def.available
+      const { def, card, tag, lock } = entry
+      const owned = def.available && ownsCharacter(store, def.id)
+      const isSelected = owned && def.id === sel
+      const isLocked = !owned
       card.classList.toggle('selected', isSelected)
+      card.classList.toggle('locked', isLocked)
       tag.hidden = !isSelected
-      const stateLabel = isSelected ? t().selected : isLocked ? t().locked : ''
-      card.setAttribute('aria-label', stateLabel ? `${def.name}, ${stateLabel}` : def.name)
+      lock.hidden = !isLocked
+      const label = isSelected
+        ? `${def.name}, ${t().selected}`
+        : isLocked
+          ? `${def.name}, ${t().locked}`
+          : def.name
+      card.setAttribute('aria-label', label)
     }
   }
 
@@ -261,6 +341,7 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
     } else {
       specialBox.hidden = true
     }
+    unlockArmed = false
     syncSelectButton()
     disposeShowcase()
     mountShowcase()
@@ -282,11 +363,11 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
   }
 
   for (const c of CHARACTERS) {
-    const isLocked = !c.available
-    const cls = `chars-card${isLocked ? ' locked' : ''}`
-    const card = button(cls, grid, '', () => {
-      if (isLocked) {
-        showToast(t().comingSoon)
+    // The price only shows after a tap: the detail screen (DESBLOQUEAR + price), or a toast for
+    // the "???" placeholders, which have no content yet.
+    const card = button('chars-card', grid, '', () => {
+      if (!c.available) {
+        showToast(t().comingSoonPrice(c.unlockPrice))
       } else {
         openDetail(c, card)
       }
@@ -301,12 +382,10 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
     tag.textContent = t().selected
     tag.hidden = true
 
-    if (isLocked) {
-      const lock = el('span', 'chars-lock', card)
-      lock.innerHTML = LOCK_ICON
-    }
+    const lock = el('span', 'chars-lock', card)
+    lock.innerHTML = LOCK_ICON
     el('span', 'chars-name', card).textContent = c.name
-    cardEntries.push({ def: c, card, tag })
+    cardEntries.push({ def: c, card, tag, lock })
   }
   syncGridSelection()
 
@@ -428,6 +507,7 @@ export function createCharactersPanel(parent: HTMLElement, store: MetaStore): Ch
     hasOpened = true
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     syncGridSelection()
+    syncWallet()
     overlay.classList.add('open')
     ensurePortraits()
     window.addEventListener('keydown', onKeyDown, true)

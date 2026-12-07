@@ -147,11 +147,16 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   })
 
   // ---- Arsenal (loadout screen, full screen over the lobby) ----
-  const arsenal = createArsenalPanel(root, options.store)
+  const arsenal = createArsenalPanel(root, options.store, () => syncWalletPills())
   // ---- Store (daily skins + Reward Crates, full screen over the lobby) ----
   const storePanel = createStorePanel(root, options.store)
   // ---- Characters (roster cards, full screen over the lobby) ----
-  const charactersPanel = createCharactersPanel(root, options.store)
+  const charactersPanel = createCharactersPanel(root, options.store, () => syncWalletPills())
+
+  function syncWalletPills() {
+    setText(coinsValue, String(walletCoins(options.store)))
+    setText(gemsValue, String(walletGems(options.store)))
+  }
 
   const toastEl = el('div', 'lobby-toast', root)
   let toastTimer = 0
@@ -248,8 +253,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
       if (!root.hidden) return
       root.hidden = false
       nameInput.value = options.store.data.playerName
-      setText(coinsValue, String(walletCoins(options.store)))
-      setText(gemsValue, String(walletGems(options.store)))
+      syncWalletPills()
       closeModes()
       showMode()
       buildScene()

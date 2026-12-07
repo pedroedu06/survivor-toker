@@ -117,7 +117,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
 
   function priceBar(card: HTMLElement, value: number) {
     const p = el('span', 'store-price', card)
-    currencyIcon(p, 'coin')
+    currencyIcon(p, 'gem')
     el('span', 'store-price-value', p).textContent = String(value)
   }
 

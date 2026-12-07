@@ -82,12 +82,35 @@ export function levelProgress(xp: number): LevelProgress {
 }
 
 /**
+ * [provisional] Wallet coins to buy a mod slot once its level is reached (user request 2026-12-06:
+ * level up, then buy the item with coins). Slot n (1..10) costs n x `MOD_PRICE_STEP`: 100..1000.
+ */
+export const MOD_PRICE_STEP = 100
+
+/** Coin price of the mod slot unlocked at `level` (5, 10, ..., 50). */
+export function modPrice(level: number): number {
+  return Math.max(1, Math.round(level / LEVELS_PER_MOD)) * MOD_PRICE_STEP
+}
+
+/** True when `level` is one of the track's mod-slot levels. */
+export function isModLevel(level: number): boolean {
+  return (
+    Number.isInteger(level) &&
+    level >= LEVELS_PER_MOD &&
+    level <= MAX_WEAPON_LEVEL &&
+    level % LEVELS_PER_MOD === 0
+  )
+}
+
+/**
  * One reward-track entry. `status` is the extension point: real rewards will add new statuses and
  * fields on `reward` without changing consumers that only read `level` and `status`.
  */
 export type WeaponLevelReward = {
   /** Weapon level that unlocks this mod slot. */
   level: number
+  /** Wallet coins to buy it once `level` is reached. */
+  price: number
   /** 'under_construction' = placeholder; the user is still deciding the rewards. */
   status: 'under_construction'
   /** No reward content yet. */
@@ -97,5 +120,8 @@ export type WeaponLevelReward = {
 /** One entry per mod slot, at levels 5, 10, ..., 50. All placeholders. */
 export const weaponRewardTrack: readonly WeaponLevelReward[] = Array.from(
   { length: MOD_SLOT_COUNT },
-  (_, i) => ({ level: (i + 1) * LEVELS_PER_MOD, status: 'under_construction', reward: null }),
+  (_, i) => {
+    const level = (i + 1) * LEVELS_PER_MOD
+    return { level, price: modPrice(level), status: 'under_construction', reward: null }
+  },
 )
