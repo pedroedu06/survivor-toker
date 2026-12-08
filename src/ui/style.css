@@ -5857,7 +5857,7 @@ button {
   box-sizing: border-box;
 }
 
-/* Subtle diagonal shine for weapon skins. */
+/* Subtle diagonal shine for legendary/mythic skins. */
 .chest-open-item-body--shine::after {
   content: "";
   position: absolute;

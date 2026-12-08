@@ -174,7 +174,8 @@ export function createChestOpening(
       renderCardFace(def, face, mini)
     } else {
       const body = el('div', 'chest-open-item-body', card)
-      if (reward.kind === 'weaponSkin') body.classList.add('chest-open-item-body--shine')
+      // Diagonal shine only for legendary/mythic (rank >= 4).
+      if (rank >= 4) body.classList.add('chest-open-item-body--shine')
 
       const rarityLabel = strings.store.itemRarities[reward.rarity] ?? reward.rarity
       el('span', 'chest-open-item-rarity', body).textContent = rarityLabel
