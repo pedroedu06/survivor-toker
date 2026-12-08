@@ -149,7 +149,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   // ---- Arsenal (loadout screen, full screen over the lobby) ----
   const arsenal = createArsenalPanel(root, options.store, () => syncWalletPills())
   // ---- Store (daily skins + Reward Crates, full screen over the lobby) ----
-  const storePanel = createStorePanel(root, options.store)
+  const storePanel = createStorePanel(root, options.store, () => syncWalletPills())
   // ---- Characters (roster cards, full screen over the lobby) ----
   const charactersPanel = createCharactersPanel(root, options.store, () => syncWalletPills())
 

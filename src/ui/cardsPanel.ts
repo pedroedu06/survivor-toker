@@ -70,7 +70,7 @@ function cardName(def: CardDef): string {
 }
 
 /** Fills `node` with a card face (rarity ribbon, icon, value, label, scope). */
-function renderFace(def: CardDef, node: HTMLElement, mini: boolean): void {
+export function renderCardFace(def: CardDef, node: HTMLElement, mini: boolean): void {
   const f = faceOf(def)
   node.style.setProperty('--rc', RARITIES[def.rarity].color)
   node.dataset.rarity = def.rarity
@@ -137,7 +137,7 @@ export function createCardsView(
         gridFocus = i
         toggle(def)
       })
-      renderFace(def, b, false)
+      renderCardFace(def, b, false)
       el('span', 'cards-card-check', b).textContent = '✓'
       el('span', 'cards-card-tag', b).textContent = t().inDeck
       b.addEventListener('focus', () => {
@@ -168,7 +168,7 @@ export function createCardsView(
       s.face.removeAttribute('style')
       s.button.classList.toggle('filled', !!card)
       if (card) {
-        renderFace(card, s.face, true)
+        renderCardFace(card, s.face, true)
         const x = el('span', 'cards-slot-remove', s.face)
         x.textContent = '✕'
         x.setAttribute('aria-hidden', 'true')

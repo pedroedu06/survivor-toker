@@ -5069,6 +5069,7 @@ button {
   position: absolute;
   left: 50%;
   top: calc(var(--st) + var(--edge));
+  z-index: 25;
   transform: translate(-50%, -150%);
   padding: calc(8 * var(--u)) calc(16 * var(--u));
   border-radius: 999px;
@@ -5210,6 +5211,7 @@ button {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: calc(16 * var(--u));
   align-items: center;
   width: 100%;
@@ -5336,16 +5338,21 @@ button {
 }
 
 .store-odds {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  max-height: 100%;
+  overflow: hidden;
+  padding: calc(10 * var(--u)) calc(12 * var(--u));
   border-radius: calc(12 * var(--u));
   background: rgb(9 26 66 / 62%);
   border: calc(2 * var(--u)) solid rgb(255 255 255 / 14%);
   box-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 28%);
+  box-sizing: border-box;
 }
 
 .store-odds-heading {
-  margin-bottom: calc(10 * var(--u));
+  margin-bottom: calc(2 * var(--u));
   font:
     900 calc(13 * var(--u)) / 1 system-ui,
     sans-serif;
@@ -5354,17 +5361,25 @@ button {
   color: #cfe4ff;
 }
 
+.store-odds-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: calc(2 * var(--u));
+}
+
 .store-odds-row + .store-odds-row {
-  margin-top: calc(10 * var(--u));
+  margin-top: calc(7 * var(--u));
 }
 
 .store-odds-top {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: calc(5 * var(--u));
+  margin-bottom: calc(2 * var(--u));
   font:
-    800 calc(12 * var(--u)) / 1 system-ui,
+    800 calc(11.5 * var(--u)) / 1 system-ui,
     sans-serif;
   text-transform: uppercase;
 }
@@ -5376,7 +5391,7 @@ button {
 }
 
 .store-odds-bar {
-  height: calc(10 * var(--u));
+  height: calc(7 * var(--u));
   border-radius: calc(3 * var(--u));
   background: rgb(255 255 255 / 16%);
   overflow: hidden;
@@ -5385,19 +5400,7 @@ button {
 .store-odds-fill {
   display: block;
   height: 100%;
-  background: var(--rc, #ffd23f);
-}
-
-.store-odds-note {
-  margin: calc(12 * var(--u)) 0 0;
-  color: rgb(255 255 255 / 70%);
-  font:
-    600 calc(12 * var(--u)) / 1.3 system-ui,
-    sans-serif;
-}
-
-.store-odds-note[hidden] {
-  display: none;
+  background: var(--oc, var(--rc, #ffd23f));
 }
 
 @media (max-height: 519px) {
@@ -5423,6 +5426,914 @@ button {
     min-width: 0;
     height: calc(48 * var(--u));
     font-size: calc(15 * var(--u));
+  }
+
+  .store-odds {
+    padding: calc(8 * var(--u)) calc(10 * var(--u));
+  }
+
+  .store-odds-heading {
+    font-size: calc(12 * var(--u));
+  }
+
+  .store-odds-row + .store-odds-row {
+    margin-top: calc(5 * var(--u));
+  }
+
+  .store-odds-top {
+    font-size: calc(11 * var(--u));
+  }
+
+  .store-odds-bar {
+    height: calc(6 * var(--u));
+  }
+}
+
+/* ---- Chest opening (Clash Royale / Brawl Stars style) ---- */
+.chest-open {
+  --chest-rc: #ffd23f;
+  --rc: #ffd23f;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 48%, #1b2f6b 0%, #0d1a42 52%, #070d24 100%);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.chest-open[hidden] {
+  display: none;
+}
+
+.chest-open:focus {
+  outline: none;
+}
+
+.chest-open.impact {
+  animation: chest-open-impact 120ms ease-out;
+}
+
+@keyframes chest-open-impact {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(calc(-4 * var(--u)), calc(5 * var(--u)));
+  }
+  55% {
+    transform: translate(calc(4 * var(--u)), calc(-3 * var(--u)));
+  }
+  80% {
+    transform: translate(calc(-2 * var(--u)), calc(2 * var(--u)));
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Slowly rotating light rays behind the chest and revealed item. */
+.chest-open-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--rc) 24%, transparent) 0deg 14deg,
+    transparent 14deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 55%) 38%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 55%) 38%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+
+.chest-open[data-phase="open"] .chest-open-rays,
+.chest-open[data-phase="reveal"] .chest-open-rays {
+  opacity: 0.72;
+  animation: chest-open-spin 22s linear infinite;
+}
+
+@keyframes chest-open-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Glow burst when the lid opens. */
+.chest-open-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(72vh, 72vw);
+  height: min(72vh, 72vw);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(
+    circle,
+    #fff 0%,
+    color-mix(in srgb, var(--chest-rc) 90%, #fff) 28%,
+    color-mix(in srgb, var(--chest-rc) 45%, transparent) 62%,
+    transparent 74%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chest-open-burst.active {
+  animation: chest-open-burst 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes chest-open-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.95;
+  }
+  55% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* Full-screen rarity flash for rare+ items (light for rare, full for epic+). */
+.chest-open-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--rc) 38%, #fff) 0%,
+    color-mix(in srgb, var(--rc) 70%, #fff) 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chest-open-flash.active {
+  animation: chest-open-flash 180ms ease-out forwards;
+}
+
+.chest-open-flash.active.light {
+  animation: chest-open-flash-light 180ms ease-out forwards;
+}
+
+@keyframes chest-open-flash {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes chest-open-flash-light {
+  0% {
+    opacity: 0.36;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.chest-open-skip {
+  position: absolute;
+  top: calc(var(--st) + 10 * var(--u));
+  right: calc(var(--sr) + 12 * var(--u));
+  z-index: 5;
+  min-width: max(48px, calc(76 * var(--u)));
+  min-height: 48px;
+  padding: 0 calc(16 * var(--u));
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 26%);
+  border-radius: calc(10 * var(--u));
+  background: rgb(7 13 36 / 65%);
+  color: #fff;
+  font:
+    800 calc(14 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chest-open-skip[hidden] {
+  display: none;
+}
+
+.chest-open-skip:active {
+  scale: 0.95;
+}
+
+.chest-open-center {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: calc(var(--st) + 8 * var(--u)) calc(var(--sr) + 16 * var(--u)) calc(44 * var(--u))
+    calc(var(--sl) + 16 * var(--u));
+  box-sizing: border-box;
+}
+
+.chest-open[data-phase="summary"] .chest-open-center {
+  display: none;
+}
+
+.chest-open-stage-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(60vh, 70vw);
+  height: min(60vh, 70vw);
+  max-width: calc(440 * var(--u));
+  max-height: calc(440 * var(--u));
+  transition:
+    transform 260ms ease-out,
+    opacity 260ms ease-out;
+}
+
+.chest-open-stage-wrap[hidden] {
+  display: none;
+}
+
+/* Keep the open chest subtly visible beneath the flying reward card. */
+.chest-open[data-phase="reveal"] .chest-open-stage-wrap {
+  transform: translateY(28%) scale(0.7);
+  opacity: 0.55;
+}
+
+.chest-open-stage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.chest-open-stage .store-fallback {
+  width: 68%;
+  height: 68%;
+  fill: var(--chest-rc);
+  filter: drop-shadow(0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 50%));
+}
+
+/* Clash Royale style remaining item counter badge. */
+.chest-open-badge {
+  position: absolute;
+  right: 8%;
+  bottom: 12%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  min-width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  padding: 0 calc(8 * var(--u));
+  border-radius: 999px;
+  border: calc(3 * var(--u)) solid #fff;
+  background: linear-gradient(180deg, #ff6b6b, #c9184a);
+  box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 50%);
+  color: #fff;
+  font:
+    900 calc(20 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 45%);
+  transition:
+    transform 180ms ease-out,
+    opacity 180ms ease-out;
+}
+
+.chest-open-badge[hidden] {
+  display: none;
+}
+
+.chest-open-badge.is-zero {
+  opacity: 0.45;
+  background: linear-gradient(180deg, #526188, #2c3654);
+}
+
+.chest-open[data-phase="reveal"] .chest-open-badge {
+  right: calc(-8 * var(--u));
+  bottom: 8%;
+  transform: scale(1.15);
+}
+
+.chest-open-reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding-bottom: calc(28 * var(--u));
+  pointer-events: none;
+}
+
+/* ---- Big revealed reward card ---- */
+.chest-open-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  animation: chest-open-card-in 420ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.chest-open-card.leaving {
+  animation: chest-open-card-out 200ms ease-in forwards;
+}
+
+@keyframes chest-open-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(30%) scale(0.2);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-6%) scale(1);
+  }
+}
+
+@keyframes chest-open-card-out {
+  0% {
+    opacity: 1;
+    transform: translateY(-6%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-38%, -34%) scale(0.75) rotate(-8deg);
+  }
+}
+
+.chest-open-kind {
+  padding: calc(3 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(7 13 36 / 75%);
+  border: 1px solid color-mix(in srgb, var(--rc) 70%, transparent);
+  color: #e4eeff;
+  font:
+    900 calc(11 * var(--u)) / 1.2 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+}
+
+/* Reuse the `.cards-card` face look for rolled deck cards. */
+.chest-open-card .chest-open-card-face {
+  width: calc(156 * var(--u));
+  min-height: calc(214 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u));
+  gap: calc(8 * var(--u));
+  cursor: default;
+  box-shadow:
+    inset 0 0 0 max(3px, calc(3 * var(--u))) var(--rc),
+    0 calc(10 * var(--u)) calc(28 * var(--u)) rgb(0 0 0 / 55%),
+    0 0 calc(26 * var(--u)) color-mix(in srgb, var(--rc) 55%, transparent);
+}
+
+.chest-open-card .chest-open-card-face .cards-face-rarity {
+  font-size: calc(11 * var(--u));
+  padding: calc(4 * var(--u)) 0;
+}
+
+.chest-open-card .chest-open-card-face .cards-face-icon {
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+}
+
+.chest-open-card .chest-open-card-face .cards-face-value {
+  font-size: calc(28 * var(--u));
+}
+
+.chest-open-card .chest-open-card-face .cards-face-label {
+  font-size: calc(14 * var(--u));
+}
+
+.chest-open-card .chest-open-card-face .cards-face-scope {
+  font-size: calc(11 * var(--u));
+}
+
+/* Weapon / weaponSkin / characterSkin reward card body. */
+.chest-open-item-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(168 * var(--u));
+  min-height: calc(214 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(14 * var(--u));
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 75% at 50% 25%,
+      color-mix(in srgb, var(--rc) 52%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(160deg, #273464, #121933);
+  box-shadow:
+    inset 0 0 0 max(3px, calc(3 * var(--u))) var(--rc),
+    0 calc(10 * var(--u)) calc(28 * var(--u)) rgb(0 0 0 / 55%),
+    0 0 calc(26 * var(--u)) color-mix(in srgb, var(--rc) 55%, transparent);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* Subtle diagonal shine for weapon skins. */
+.chest-open-item-body--shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    120deg,
+    transparent 28%,
+    rgb(255 255 255 / 22%) 46%,
+    rgb(255 255 255 / 35%) 50%,
+    rgb(255 255 255 / 22%) 54%,
+    transparent 72%
+  );
+  background-size: 240% 100%;
+  animation: chest-open-shine 2.4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes chest-open-shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.chest-open-item-rarity {
+  align-self: stretch;
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(8 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u));
+  background: var(--rc);
+  color: #10213f;
+  font:
+    900 calc(11 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chest-open-item-art {
+  flex: 1;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: calc(10 * var(--u)) calc(6 * var(--u));
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.chest-open-weapon-img {
+  max-width: 92%;
+  max-height: calc(96 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 55%));
+}
+
+.chest-open-skin-img,
+.chest-open-item-art .store-fallback {
+  max-width: 82%;
+  max-height: calc(116 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 50%));
+}
+
+.chest-open-item-name {
+  font:
+    900 calc(15 * var(--u)) / 1.15 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 45%);
+}
+
+/*
+ * Legendary/mythic reveals (rank >= 4): a soft rotating halo behind the card and star sparkles
+ * twinkling on an ellipse just outside it (positions set in JS as --x/--y). Both sit behind the
+ * card's content: the card animates `transform`, so it is its own stacking context and z-index -1
+ * stays inside it.
+ */
+.chest-open-card[data-rank="4"],
+.chest-open-card[data-rank="5"] {
+  isolation: isolate;
+}
+
+.chest-open-card[data-rank="4"]::before,
+.chest-open-card[data-rank="5"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  z-index: -1;
+  width: calc(330 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--rc) 55%, transparent), transparent 72%),
+    repeating-conic-gradient(
+      from 0deg,
+      color-mix(in srgb, var(--rc) 40%, transparent) 0deg 10deg,
+      transparent 10deg 30deg
+    );
+  mask: radial-gradient(closest-side, #000 35%, transparent 100%);
+  translate: -50% -50%;
+  animation: chest-open-halo 9s linear infinite;
+  pointer-events: none;
+}
+
+.chest-open-card[data-rank="5"]::before {
+  width: calc(380 * var(--u));
+  animation-duration: 6s;
+}
+
+@keyframes chest-open-halo {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.chest-open-sparkles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.chest-open-sparkle {
+  --i: 0;
+  --x: 50%;
+  --y: 50%;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(14 * var(--u));
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--rc) 45%, #fff);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 calc(4 * var(--u)) var(--rc));
+  translate: -50% -50%;
+  opacity: 0;
+  animation: chest-open-sparkle 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 200ms);
+}
+
+@keyframes chest-open-sparkle {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 0.3;
+    rotate: 0deg;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.15;
+    rotate: 90deg;
+  }
+}
+
+/* ---- Summary screen ---- */
+.chest-open-summary {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  width: 100%;
+  max-width: calc(840 * var(--u));
+  flex: 1;
+  min-height: 0;
+  padding: calc(var(--st) + 12 * var(--u)) calc(var(--sr) + 14 * var(--u)) calc(46 * var(--u))
+    calc(var(--sl) + 14 * var(--u));
+  box-sizing: border-box;
+}
+
+.chest-open-summary[hidden] {
+  display: none;
+}
+
+.chest-open-summary-title {
+  margin: 0;
+  font:
+    900 calc(28 * var(--u)) / 1.05 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #ffe066;
+  text-shadow: 0 calc(3 * var(--u)) 0 rgb(0 0 0 / 50%);
+}
+
+.chest-open-summary-sub {
+  margin: 0 0 calc(6 * var(--u));
+  color: rgb(255 255 255 / 78%);
+  font:
+    700 calc(13 * var(--u)) / 1.2 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chest-open-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: calc(8 * var(--u));
+  width: 100%;
+  max-width: calc(580 * var(--u));
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(2 * var(--u));
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+.chest-open-mini {
+  --stagger: 0ms;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  width: calc(104 * var(--u));
+  animation: chest-open-mini-in 260ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+  animation-delay: var(--stagger);
+}
+
+@keyframes chest-open-mini-in {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(12 * var(--u))) scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chest-open-mini .chest-open-kind {
+  font-size: calc(8.5 * var(--u));
+  padding: calc(2 * var(--u)) calc(7 * var(--u));
+}
+
+.chest-open-mini .chest-open-card-face,
+.chest-open-mini .chest-open-item-body {
+  width: 100%;
+  min-height: calc(132 * var(--u));
+  flex: 1;
+  padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u));
+  border-radius: calc(10 * var(--u));
+  box-shadow:
+    inset 0 0 0 max(2px, calc(2 * var(--u))) var(--rc),
+    0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 45%);
+}
+
+.chest-open-mini .chest-open-card-face .cards-face-rarity,
+.chest-open-mini .chest-open-item-rarity {
+  font-size: calc(8.5 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+}
+
+.chest-open-mini .chest-open-card-face .cards-face-icon {
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+}
+
+.chest-open-mini .chest-open-card-face .cards-face-value {
+  font-size: calc(18 * var(--u));
+}
+
+.chest-open-mini .chest-open-card-face .cards-face-label {
+  font-size: calc(10 * var(--u));
+}
+
+.chest-open-mini .chest-open-card-face .cards-face-scope {
+  font-size: calc(8.5 * var(--u));
+}
+
+.chest-open-mini .chest-open-item-art {
+  padding: calc(6 * var(--u)) calc(4 * var(--u));
+}
+
+.chest-open-mini .chest-open-weapon-img {
+  max-height: calc(56 * var(--u));
+}
+
+.chest-open-mini .chest-open-skin-img,
+.chest-open-mini .chest-open-item-art .store-fallback {
+  max-height: calc(74 * var(--u));
+}
+
+.chest-open-mini .chest-open-item-name {
+  font-size: calc(11 * var(--u));
+}
+
+/* Stronger outer glow for mythic reveals (rank 5). */
+.chest-open-card[data-rank="5"] .chest-open-card-face,
+.chest-open-card[data-rank="5"] .chest-open-item-body {
+  box-shadow:
+    inset 0 0 0 max(3px, calc(3 * var(--u))) var(--rc),
+    0 calc(10 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 60%),
+    0 0 calc(38 * var(--u)) color-mix(in srgb, var(--rc) 78%, transparent);
+}
+
+/* ---- Bottom pulsing hint ---- */
+.chest-open-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sb) + 14 * var(--u));
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: calc(6 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: rgb(7 13 36 / 55%);
+  color: rgb(255 255 255 / 92%);
+  font:
+    800 calc(14 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: chest-open-pulse 1.4s ease-in-out infinite;
+}
+
+.chest-open-hint:empty {
+  display: none;
+}
+
+@keyframes chest-open-pulse {
+  0%,
+  100% {
+    opacity: 0.68;
+    transform: translateX(-50%) scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.03);
+  }
+}
+
+/* Landscape mobile phones (e.g. 740x360): keep revealed card & up to 9-card summary inside viewport. */
+@media (max-height: 440px) {
+  .chest-open-card .chest-open-card-face,
+  .chest-open-card .chest-open-item-body {
+    width: calc(146 * var(--u));
+    min-height: calc(184 * var(--u));
+  }
+
+  .chest-open-card .chest-open-card-face .cards-face-icon {
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+  }
+
+  .chest-open-card .chest-open-card-face .cards-face-value {
+    font-size: calc(23 * var(--u));
+  }
+
+  .chest-open-weapon-img {
+    max-height: calc(74 * var(--u));
+  }
+
+  .chest-open-skin-img,
+  .chest-open-item-art .store-fallback {
+    max-height: calc(92 * var(--u));
+  }
+
+  .chest-open-summary {
+    gap: calc(4 * var(--u));
+    padding: calc(var(--st) + 8 * var(--u)) calc(var(--sr) + 12 * var(--u)) calc(40 * var(--u))
+      calc(var(--sl) + 12 * var(--u));
+  }
+
+  .chest-open-summary-title {
+    font-size: calc(20 * var(--u));
+  }
+
+  .chest-open-summary-sub {
+    margin-bottom: calc(2 * var(--u));
+    font-size: calc(10 * var(--u));
+  }
+
+  .chest-open-grid {
+    gap: calc(6 * var(--u));
+    max-width: calc(540 * var(--u));
+  }
+
+  .chest-open-mini {
+    width: calc(98 * var(--u));
+    gap: calc(2 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-kind {
+    font-size: calc(8 * var(--u));
+    padding: calc(1.5 * var(--u)) calc(6 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-card-face,
+  .chest-open-mini .chest-open-item-body {
+    min-height: calc(108 * var(--u));
+    padding: calc(3 * var(--u)) calc(4 * var(--u)) calc(5 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-card-face .cards-face-icon {
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-card-face .cards-face-value {
+    font-size: calc(15 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-card-face .cards-face-label {
+    font-size: calc(9 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-card-face .cards-face-scope {
+    font-size: calc(7.5 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-item-art {
+    padding: calc(4 * var(--u)) calc(3 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-weapon-img {
+    max-height: calc(44 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-skin-img,
+  .chest-open-mini .chest-open-item-art .store-fallback {
+    max-height: calc(56 * var(--u));
+  }
+
+  .chest-open-mini .chest-open-item-name {
+    font-size: calc(10 * var(--u));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chest-open-skip:hover {
+    background: rgb(27 47 107 / 85%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chest-open.impact,
+  .chest-open-rays,
+  .chest-open-burst.active,
+  .chest-open-flash.active,
+  .chest-open-card,
+  .chest-open-card.leaving,
+  .chest-open-item-body--shine::after,
+  .chest-open-sparkle,
+  .chest-open-mini,
+  .chest-open-hint {
+    animation: none;
+  }
+
+  .chest-open-stage-wrap,
+  .chest-open-rays,
+  .chest-open-badge {
+    transition: none;
+  }
+
+  .chest-open-card {
+    transform: translateY(-6%);
+  }
+
+  .chest-open-sparkles {
+    display: none;
+  }
+
+  .chest-open-card[data-rank="4"]::before,
+  .chest-open-card[data-rank="5"]::before {
+    animation: none;
   }
 }
 

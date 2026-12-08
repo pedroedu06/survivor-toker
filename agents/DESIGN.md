@@ -122,11 +122,11 @@ The **Loja** screen, opened from the lobby's left column (brought forward at the
 - [decided] **Daily offers:** the **legendary** skin is a big featured card ("Destaque"), beside a **3x2 grid with 2 epic, 2 uncommon, 2 common**. They change **every day at 21:00, device local time**; the tags count down to it. Skin rarities are their own (`SKIN_RARITIES`: common, uncommon, epic, legendary), not the weapon/card `Rarity`.
 - [decided] **Pictures are the real models:** skins show the **trooper silhouette** (`art/characters/trooper_silhouette.glb`, a static black mesh the user made) until real skins exist; crates show their own models (`art/props/reward_chest_<rarity>.glb`; the cards are still pictures, the chest detail plays `chest_drop`). `render/storeThumbs.ts` renders them once to images in a short-lived WebGL context (disposed right after), the first time the store opens; a plain silhouette shows until then or if WebGL fails.
 - [provisional] **Crates:** 4 for sale (comum, incomum, épico, lendário), **side by side in one row with big pictures** (changed from 2x2 at the user's request). Legendary items (skin and crate) get a soft light band that glides across and rests between passes, plus a slow breathing glow (both off under reduced motion). Opening animation and contents are being planned by the user.
-- [provisional] **Chest detail** (user request, 2026-12-07): tapping a crate opens a detail view inside the store overlay, shaped like the Character Detail (strip, scrollbar and tabs hide; back/Esc returns to the strip). Left: name, rarity tag, short description and a yellow **COMPRAR + gem price** button (still "Em breve"). Center: the chest in live 3D (`render/chestShowcase.ts`, own WebGL context created on open and disposed on close) playing **`chest_drop`** once, **facing forward and turned a little to the left** (yaw -0.35); a light haptic tick on the impact frame (`drop_impact_frame`); tapping the chest replays the drop; reduced motion shows it already resting; falls back to the still picture if WebGL/the model fails. Right: **CHANCES** box with one bar per drop kind, read from `CHEST_DROPS` in `data/store.ts`.
-- [open] **Chest contents and odds:** not defined by the user yet. `CHEST_DROPS` holds placeholder lines (Armas, Cartas, Skins) with `chance: null`, shown as "??%" with the note "Itens e chances ainda em definição". Filling the numbers there needs no UI change.
+- [provisional] **Chest detail** (user request, 2026-12-07): tapping a crate opens a detail view inside the store overlay, shaped like the Character Detail (strip, scrollbar and tabs hide; back/Esc returns to the strip). Left: name, rarity tag, short description and a yellow **COMPRAR + gem price** button. Center: the chest in live 3D (`render/chestShowcase.ts`, own WebGL context created on open and disposed on close) playing **`chest_drop`** once, **facing forward and turned a little to the left** (yaw -0.35); a light haptic tick on the impact frame (`drop_impact_frame`); tapping the chest replays the drop; reduced motion shows it already resting; falls back to the still picture if WebGL/the model fails. Right: **CHANCES** box, kept simple at the user's request: one row per rarity the crate can give with its % and a colored bar, read from `CHEST_RARITY_ODDS` in `data/store.ts`.
+- [provisional] **Chest opening** (user request, 2026-12-07): **COMPRAR** spends the crate's gem price (in dev builds, if short of gems it opens free with a dev toast; otherwise "Gemas insuficientes"). Yields **3 / 5 / 7 / 9 items** (`CHEST_ITEM_COUNT` for common..legendary) rolled in `meta/chestRoll.ts` using `createRng` seeded per opening (`chestRng`). Each item independently rolls its `ItemRarity` from `CHEST_RARITY_ODDS` (see "Crate drop rates" below), then picks a kind from `RARITY_KINDS`: common (cards 60, weapon skins 20, character skins 20), uncommon (weapons 70, weapon skins 15, character skins 15), rare (cards 100), epic (cards 60, weapon skins 20, character skins 20), legendary (cards 50, weapon skins 25, character skins 25), mythic (cards 100). Legendary guarantees at least one skin (`CHEST_GUARANTEE`, replacing the lowest-ranked item with a 50/50 weapon or character skin of the crate's best skin rarity if none rolled). At most one mythic per crate (`MAX_MYTHIC_PER_CHEST`). Items are revealed in ascending rarity order (best last) on a full-screen dark-blue overlay (`ui/chestOpening.ts`): drop (`chest_drop`) → shake loop (`chest_shake`) → tap → open (`chest_open` + interior rarity PointLight + glow burst & rays) → items one by one (with Skip) → summary grid → tap returns to the chest detail with refreshed wallet. Rewards are only shown, not saved yet (everything is unlocked in dev).
 - [decided] **Currencies** (user request, 2026-12-06): **gems** buy skins and crates; **coins** unlock characters and weapon mods. The price strips show `gem.png`.
 - [provisional] **Prices** (wallet gems): skins 150 / 300 / 750 / 1500 (common / uncommon / epic / legendary), crates 100 / 250 / 500 / 1000 (same numbers as the old coin prices; retune later).
-- Out of scope here: owning skins, opening crates, real money.
+- Out of scope here: owning skins, real money.
 
 ### Characters
 
@@ -493,9 +493,27 @@ const hp = baseHp * enemyGrowth ** round
 
 - [decided] Defines what the player **unlocks**: cards, weapons, skins, characters. Meta-progression is unlocks only, never permanent power.
 - [decided] A duplicate of something the player already owns becomes coins.
-- [idea] Pity: after N crates without a rare item, the next one is guaranteed.
+- [provisional] Pity: see "Crate drop rates" below.
 - [idea] Show the odds on the crate.
 - v1: no real money, only in-game coins.
+
+### Crate drop rates
+
+[provisional] Defined with the user on 2026-12-07; numbers are guesses until tested. The table applies **per item** (each item of a crate rolls it independently), for the 4 store crates (comum, incomum, épico, lendário). Each crate has a **floor**: it never gives a rarity below its own (the legendary crate is the exception: its floor is epic, changed by the user on 2026-12-07 from 90% legendary to 55% epic / 35% legendary / 10% mythic). **At most one mythic per crate** (`MAX_MYTHIC_PER_CHEST`): after one, the remaining items roll without mythic. The CHANCES box only lists each rarity with its % (no item kinds, no per-item note). Each step up is 2-4x rarer than the one below.
+
+| Crate | Common | Uncommon | Rare | Epic | Legendary | Mythic |
+|---|---|---|---|---|---|---|
+| Comum | 55% | 28% | 12% | 4% | 0.9% | 0.1% |
+| Incomum | - | 60% | 27% | 10% | 2.6% | 0.4% |
+| Épico | - | - | - | 75% | 22% | 3% |
+| Lendário | - | - | - | 55% | 35% | 10% |
+
+- **Pity:** Legendary guaranteed after **40** openings without one; Mythic guaranteed after **120** openings without one. Counters are **per crate type**, saved in the profile, and reset when that rarity drops (a Mythic also resets the Legendary counter). Only applies to crates that can roll that rarity. **Pity is not implemented yet** (planned for when rewards are saved; needs a save version).
+- **Duplicates** become coins (see above), scaled by rarity.
+- **Odds shown** on each crate (the table above).
+- The roll uses the seeded RNG from `core/` (never `Math.random`), so the rates can be checked with `bun test` over many rolls.
+- Values live in `src/data/store.ts` (not `data/crates.ts`), never in systems.
+- [decided] **Rarity names (resolved):** unified `ItemRarity` in `src/data/store.ts` (`common`, `uncommon`, `rare`, `epic`, `legendary`, `mythic`). Card rarities (`Rarity` in `data/box.ts`) map 1:1 by name; skins only exist in `common`, `uncommon`, `epic`, `legendary` (`SKIN_RARITIES`); weapons drop at `uncommon`.
 
 ## Future (outside v1)
 

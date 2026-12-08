@@ -6,27 +6,36 @@ import {
   DirectionalLight,
   HemisphereLight,
   LoopOnce,
+  LoopRepeat,
   Mesh,
   MeshBasicMaterial,
   NeutralToneMapping,
   type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
+  PointLight,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { SkinRarity } from '../data/store'
+import { SKIN_RARITIES, type SkinRarity } from '../data/store'
 import { CHEST_URLS, disposeTree } from './storeThumbs'
 
 const MAX_DPR = 2
 const FOV = 30
-/** Clip played when the detail opens (`art/props/reward_chest.blend`, see MODELS.md). */
+/** Clips authored in `art/props/reward_chest.blend` (see MODELS.md). */
 const DROP_CLIP = 'chest_drop'
+const SHAKE_CLIP = 'chest_shake'
+const OPEN_CLIP = 'chest_open'
 /** Clips are authored at 24 fps; `drop_impact_frame` (root extras) is in those frames. */
 const CLIP_FPS = 24
 const DEFAULT_IMPACT_FRAME = 8
+const DROP_TO_SHAKE_FADE = 0.15
+const SHAKE_TO_OPEN_FADE = 0.1
+const DEFAULT_LIGHT_INTENSITY = 4
+const DEFAULT_LIGHT_DISTANCE = 3
+const LIGHT_RAMP_SECONDS = 0.4
 /**
  * Facing: the front (lock, local +Z) toward the camera, turned a little to the viewer's left
  * (user request: "para a frente inclinado um pouco para a esquerda").
@@ -38,12 +47,20 @@ const FILL = 0.62
 export type ChestShowcase = {
   /** Plays the drop again from the top. */
   replay(): void
+  /** Opening mode: transitions to `chest_open` with the interior rarity light. */
+  open(): void
   dispose(): void
 }
 
 export type ChestShowcaseOptions = {
+  /** `'detail'` plays drop once; `'opening'` loops shake after drop and supports `open()`. */
+  mode?: 'detail' | 'opening'
+  /** Horizontal rotation in radians (defaults to -0.35). */
+  yaw?: number
   /** The chest hits the ground (frame `drop_impact_frame` of the drop). */
   onImpact?: () => void
+  /** Opening mode: called once `chest_open` finishes (or immediately if the clip is missing). */
+  onOpened?: () => void
   /** The model or WebGL failed: the caller shows the still picture instead. */
   onFail?: (e: unknown) => void
   /** Skip the fall and show the chest already resting (reduced motion). */
@@ -100,15 +117,30 @@ export function createChestShowcase(
   shadow.visible = false
   scene.add(shadow)
 
+  const mode = options.mode ?? 'detail'
+  const yaw = options.yaw ?? YAW
+
   let model: Object3D | null = null
   /** Node whose height drives the shadow (the body follows the fall). */
   let tracked: Object3D | null = null
+  let lightAnchor: Object3D | null = null
+  let pointLight: PointLight | null = null
+  let lightColor: string | number = SKIN_RARITIES[rarity].color
+  let lightTarget = DEFAULT_LIGHT_INTENSITY
+  let lightDistance = DEFAULT_LIGHT_DISTANCE
+  let lightElapsed = 0
   let restY = 0
   let shadowSize = 1
   let mixer: AnimationMixer | null = null
-  let action: AnimationAction | null = null
+  let dropAction: AnimationAction | null = null
+  let shakeAction: AnimationAction | null = null
+  let openAction: AnimationAction | null = null
   let impactAt = DEFAULT_IMPACT_FRAME / CLIP_FPS
   let impactDone = false
+  let stage: 'drop' | 'shake' | 'idle' | 'open' | 'opened' = 'drop'
+  let loaded = false
+  let openPending = false
+  let openedNotified = false
   const center = new Vector3()
   const dims = new Vector3()
   const tmp = new Vector3()
@@ -118,6 +150,19 @@ export function createChestShowcase(
   let disposed = false
   let raf = 0
   let lastNow = 0
+
+  function fireOpened() {
+    if (openedNotified || disposed) return
+    openedNotified = true
+    options.onOpened?.()
+  }
+
+  function ensureLight(): PointLight {
+    if (pointLight) return pointLight
+    pointLight = new PointLight(lightColor, 0, lightDistance)
+    ;(lightAnchor ?? model ?? scene).add(pointLight)
+    return pointLight
+  }
 
   function frame() {
     if (width <= 0 || height <= 0) return
@@ -145,22 +190,56 @@ export function createChestShowcase(
     shadowMat.opacity = 0.45 * k
   }
 
+  function enterShake() {
+    if (!shakeAction) return
+    stage = 'shake'
+    shakeAction.reset()
+    shakeAction.play()
+    if (dropAction) dropAction.crossFadeTo(shakeAction, DROP_TO_SHAKE_FADE, false)
+  }
+
   function tick(now: number) {
     raf = 0
     if (disposed) return
     const dt = lastNow > 0 ? Math.min(0.1, (now - lastNow) / 1000) : 0
     lastNow = now
-    if (mixer && action) {
+    if (mixer) {
       mixer.update(dt)
-      if (!impactDone && action.time >= impactAt) {
-        impactDone = true
-        options.onImpact?.()
+      if (stage === 'drop' && dropAction) {
+        if (!impactDone && dropAction.time >= impactAt) {
+          impactDone = true
+          options.onImpact?.()
+        }
+        if (!dropAction.isRunning()) {
+          if (mode === 'opening' && shakeAction) {
+            enterShake()
+          } else {
+            stage = 'idle'
+          }
+        }
+      } else if (stage === 'open') {
+        if (pointLight) {
+          lightElapsed += dt
+          const k = Math.min(1, lightElapsed / LIGHT_RAMP_SECONDS)
+          pointLight.intensity = lightTarget * k
+        }
+        if (openAction && !openAction.isRunning()) {
+          if (pointLight) pointLight.intensity = lightTarget
+          stage = 'opened'
+          fireOpened()
+        }
       }
     }
     syncShadow()
     draw()
-    // Keep going only while the clip plays; the last frame stays on the canvas.
-    if (action?.isRunning()) raf = requestAnimationFrame(tick)
+    // Keep going only while an active clip or light ramp runs; the last frame stays on the canvas.
+    const keepGoing =
+      (stage === 'drop' && Boolean(dropAction?.isRunning())) ||
+      (stage === 'shake' && Boolean(shakeAction?.isRunning())) ||
+      (stage === 'open' &&
+        (Boolean(openAction?.isRunning()) ||
+          (pointLight !== null && lightElapsed < LIGHT_RAMP_SECONDS)))
+    if (keepGoing) raf = requestAnimationFrame(tick)
   }
 
   function start() {
@@ -184,11 +263,67 @@ export function createChestShowcase(
   }
 
   function replay() {
-    if (disposed || !action) return
+    if (disposed || !dropAction) return
+    stage = 'drop'
     impactDone = false
-    action.reset()
-    action.play()
+    mixer?.stopAllAction()
+    dropAction.reset()
+    dropAction.play()
     start()
+  }
+
+  function startOpen() {
+    if (disposed || stage === 'open' || stage === 'opened') return
+    if (!openAction || !mixer) {
+      console.warn(`Chest showcase: "${OPEN_CLIP}" clip missing for "${rarity}"`)
+      stage = 'opened'
+      fireOpened()
+      return
+    }
+    const light = ensureLight()
+    if (options.still) {
+      mixer.stopAllAction()
+      openAction.reset()
+      openAction.play()
+      openAction.time = openAction.getClip().duration
+      mixer.update(0)
+      light.intensity = lightTarget
+      syncShadow()
+      draw()
+      stage = 'opened'
+      requestAnimationFrame(() => fireOpened())
+      return
+    }
+
+    const fromShake = stage === 'shake' && shakeAction?.isRunning()
+    stage = 'open'
+    lightElapsed = 0
+    light.intensity = 0
+    if (fromShake && shakeAction) {
+      openAction.reset()
+      openAction.play()
+      shakeAction.crossFadeTo(openAction, SHAKE_TO_OPEN_FADE, false)
+    } else {
+      // Skip straight from drop (or idle) to open with the chest seated on the ground.
+      if (dropAction) {
+        dropAction.time = dropAction.getClip().duration
+        mixer.update(0)
+        dropAction.stop()
+      }
+      shakeAction?.stop()
+      openAction.reset()
+      openAction.play()
+    }
+    start()
+  }
+
+  function open() {
+    if (disposed) return
+    if (!loaded) {
+      openPending = true
+      return
+    }
+    startOpen()
   }
 
   new GLTFLoader()
@@ -199,7 +334,7 @@ export function createChestShowcase(
         return
       }
       const root = gltf.scene
-      root.rotation.y = YAW
+      root.rotation.y = yaw
       scene.add(root)
       model = root
       // Frame the resting (closed) chest: the exported rest pose.
@@ -216,28 +351,73 @@ export function createChestShowcase(
         root.getObjectByName(`reward_chest_${rarity}_pivot`) ??
         null
       if (tracked) restY = tracked.getWorldPosition(tmp).y
-      const frameExtra = root.getObjectByName(`reward_chest_${rarity}`)?.userData?.drop_impact_frame
+      lightAnchor = root.getObjectByName(`reward_chest_${rarity}_light`) ?? root
+      const chestNode = root.getObjectByName(`reward_chest_${rarity}`)
+      const frameExtra = chestNode?.userData?.drop_impact_frame
       if (typeof frameExtra === 'number') impactAt = frameExtra / CLIP_FPS
+      const lightExtra = chestNode?.userData?.light as
+        | { color?: unknown; suggested_intensity?: unknown; suggested_distance?: unknown }
+        | undefined
+      if (typeof lightExtra?.color === 'string' || typeof lightExtra?.color === 'number') {
+        lightColor = lightExtra.color
+      }
+      if (typeof lightExtra?.suggested_intensity === 'number') {
+        lightTarget = lightExtra.suggested_intensity
+      }
+      if (typeof lightExtra?.suggested_distance === 'number') {
+        lightDistance = lightExtra.suggested_distance
+      }
 
-      const clip = gltf.animations.find((c) => c.name === DROP_CLIP)
-      if (clip) {
-        mixer = new AnimationMixer(root)
-        action = mixer.clipAction(clip)
-        action.setLoop(LoopOnce, 1)
-        action.clampWhenFinished = true
-        if (options.still) {
-          // Rest at the clip's last frame, no fall.
-          action.play()
-          mixer.setTime(clip.duration)
-          impactDone = true
-        } else {
-          action.play()
-        }
+      mixer = new AnimationMixer(root)
+      const dropClip = gltf.animations.find((c) => c.name === DROP_CLIP)
+      if (dropClip) {
+        dropAction = mixer.clipAction(dropClip)
+        dropAction.setLoop(LoopOnce, 1)
+        dropAction.clampWhenFinished = true
       } else {
         console.warn(`Chest showcase: "${DROP_CLIP}" clip missing for "${rarity}"`)
       }
+
+      if (mode === 'opening') {
+        const shakeClip = gltf.animations.find((c) => c.name === SHAKE_CLIP)
+        if (shakeClip) {
+          shakeAction = mixer.clipAction(shakeClip)
+          shakeAction.setLoop(LoopRepeat, Number.POSITIVE_INFINITY)
+        } else {
+          console.warn(`Chest showcase: "${SHAKE_CLIP}" clip missing for "${rarity}"`)
+        }
+        const openClip = gltf.animations.find((c) => c.name === OPEN_CLIP)
+        if (openClip) {
+          openAction = mixer.clipAction(openClip)
+          openAction.setLoop(LoopOnce, 1)
+          openAction.clampWhenFinished = true
+        }
+      }
+
+      loaded = true
+      if (openPending) {
+        openPending = false
+        resize()
+        startOpen()
+        return
+      }
+
+      if (options.still) {
+        if (dropAction && dropClip) {
+          // Rest at the clip's last frame, no fall.
+          dropAction.play()
+          mixer.setTime(dropClip.duration)
+          impactDone = true
+        }
+        stage = 'idle'
+      } else if (dropAction) {
+        stage = 'drop'
+        dropAction.play()
+      } else if (mode === 'opening' && shakeAction) {
+        enterShake()
+      }
       resize()
-      if (action && !options.still) start()
+      if (!options.still && (dropAction || (mode === 'opening' && shakeAction))) start()
     })
     .catch((e: unknown) => {
       if (disposed) return
@@ -251,6 +431,7 @@ export function createChestShowcase(
 
   return {
     replay,
+    open,
     dispose() {
       if (disposed) return
       disposed = true
@@ -258,6 +439,10 @@ export function createChestShowcase(
       raf = 0
       observer?.disconnect()
       mixer?.stopAllAction()
+      if (pointLight) {
+        pointLight.removeFromParent()
+        pointLight = null
+      }
       if (model) {
         mixer?.uncacheRoot(model)
         disposeTree(model)

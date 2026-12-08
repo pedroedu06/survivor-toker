@@ -1,17 +1,21 @@
 import {
-  CHEST_DROPS,
+  CHEST_RARITY_ODDS,
   type ChestDef,
   type DailySkinOffer,
   dailySkinOffers,
+  ITEM_RARITY_COLORS,
+  ITEM_RARITY_ORDER,
   msUntilRefresh,
   SKIN_RARITIES,
   type SkinRarity,
   STORE_CHESTS,
 } from '../data/store'
+import { chestRng, rollChest } from '../meta/chestRoll'
 import type { MetaStore } from '../meta/save'
-import { walletCoins, walletGems } from '../meta/wallet'
+import { setWalletGems, walletCoins, walletGems } from '../meta/wallet'
 import { type ChestShowcase, createChestShowcase } from '../render/chestShowcase'
 import { renderStoreThumbs, type StoreThumbs } from '../render/storeThumbs'
+import { createChestOpening } from './chestOpening'
 import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
@@ -26,10 +30,14 @@ export type StorePanel = {
 const t = () => strings.store
 
 /** Shown only if the pictures could not be rendered (WebGL failed): a plain silhouette. */
-const SKIN_FALLBACK =
+export const SKIN_FALLBACK =
   '<svg class="store-fallback" viewBox="0 0 100 140" aria-hidden="true"><circle cx="50" cy="30" r="14"/><path d="M34 48Q50 42 66 48L72 92H28Z"/><path d="M31 50 18 86l8 3 11-29zM69 50l13 36-8 3-11-29z"/><path d="M31 92h38l-4 44H53l-3-34-3 34H35z"/></svg>'
-const CHEST_FALLBACK =
+export const CHEST_FALLBACK =
   '<svg class="store-fallback" viewBox="0 0 100 80" aria-hidden="true"><path d="M14 36Q14 12 50 12t36 24z"/><rect x="12" y="36" width="76" height="38" rx="3"/></svg>'
+
+function formatChance(pct: number): string {
+  return `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+}
 
 /** "05h 12m" (or "12m 08s" in the last hour). */
 function formatCountdown(ms: number): string {
@@ -55,7 +63,11 @@ type Art = { node: HTMLElement; kind: 'skin' | SkinRarity }
  * (`render/chestShowcase.ts`) beside its odds. Buying is "Em breve". It only reads
  * `data/store.ts` and the wallet: nothing from `core/`.
  */
-export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePanel {
+export function createStorePanel(
+  parent: HTMLElement,
+  store: MetaStore,
+  onWalletChange?: () => void,
+): StorePanel {
   const overlay = el('div', 'store', parent)
   overlay.setAttribute('role', 'dialog')
   overlay.setAttribute('aria-modal', 'true')
@@ -65,6 +77,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   // ---- Top: back, title, wallet ----
   const header = el('div', 'store-header', overlay)
   const back = button('store-back', header, '', () => {
+    if (opening.isOpen) return
     if (detailChest) closeDetail()
     else close()
   })
@@ -197,7 +210,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   const detailName = el('h3', 'store-detail-name', infoCol)
   const detailRarity = el('div', 'store-detail-rarity', infoCol)
   el('p', 'store-detail-desc', infoCol).textContent = t().chestDesc
-  const buyBtn = button('store-buy', infoCol, '', () => soon(buyBtn))
+  const buyBtn = button('store-buy', infoCol, '', () => void buyChest())
   el('span', 'store-buy-label', buyBtn).textContent = t().buy
   const buyPrice = el('span', 'store-buy-price', buyBtn)
   currencyIcon(buyPrice, 'gem')
@@ -213,11 +226,11 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   const oddsCol = el('div', 'store-odds', detail)
   el('div', 'store-odds-heading', oddsCol).textContent = t().odds
   const oddsList = el('div', 'store-odds-list', oddsCol)
-  const oddsNote = el('p', 'store-odds-note', oddsCol)
 
   let detailChest: ChestDef | null = null
   let detailReturnCard: HTMLButtonElement | null = null
   let showcase: ChestShowcase | null = null
+  let buying = false
 
   /** Still picture in the stage (the 3D drop failed or WebGL is missing). */
   function paintStageFallback() {
@@ -261,19 +274,20 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
 
   function fillOdds(c: ChestDef) {
     oddsList.replaceChildren()
-    let pending = false
-    for (const d of CHEST_DROPS[c.id]) {
-      const row = el('div', `store-odds-row store-odds-row--${d.kind}`, oddsList)
+    oddsList.scrollTop = 0
+    const odds = CHEST_RARITY_ODDS[c.id]
+    for (const rarity of ITEM_RARITY_ORDER) {
+      const chance = odds[rarity]
+      if (!chance) continue
+      const row = el('div', 'store-odds-row', oddsList)
+      row.dataset.rarity = rarity
+      row.style.setProperty('--oc', ITEM_RARITY_COLORS[rarity])
       const top = el('div', 'store-odds-top', row)
-      el('span', 'store-odds-label', top).textContent = t().dropKinds[d.kind] ?? d.kind
-      const known = d.chance !== null
-      if (!known) pending = true
-      el('span', 'store-odds-value', top).textContent = known ? `${d.chance}%` : t().oddsUnknown
+      el('span', 'store-odds-label', top).textContent = t().itemRarities[rarity] ?? rarity
+      el('span', 'store-odds-value', top).textContent = formatChance(chance)
       const fill = el('span', 'store-odds-fill', el('div', 'store-odds-bar', row))
-      fill.style.width = known ? `${Math.min(100, Math.max(0, d.chance ?? 0))}%` : '0%'
+      fill.style.width = `${Math.min(100, Math.max(3, chance))}%`
     }
-    oddsNote.hidden = !pending
-    setText(oddsNote, t().oddsPending)
   }
 
   function openDetail(c: ChestDef, sourceCard: HTMLButtonElement) {
@@ -367,6 +381,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
 
   const toastEl = el('div', 'store-toast', overlay)
   toastEl.setAttribute('role', 'status')
+  const opening = createChestOpening(overlay, () => thumbs?.skin ?? null)
   let toastTimer = 0
   let clock = 0
   let isOpen = false
@@ -404,13 +419,54 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
     for (const node of timers) setText(node, left)
   }
 
-  function soon(card: HTMLElement) {
-    haptics.tick()
-    card.animate([{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }], { duration: 160 })
-    setText(toastEl, t().comingSoon)
+  function refreshWallet() {
+    setText(balanceValue, String(walletCoins(store)))
+    setText(gemsBalanceValue, String(walletGems(store)))
+  }
+
+  function showToast(text: string) {
+    setText(toastEl, text)
     toastEl.classList.add('show')
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1600)
+  }
+
+  function soon(card: HTMLElement) {
+    haptics.tick()
+    card.animate([{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }], { duration: 160 })
+    showToast(t().comingSoon)
+  }
+
+  async function buyChest() {
+    if (!detailChest || opening.isOpen || buying) return
+    const chest = detailChest
+    const price = chest.price
+    const gems = walletGems(store)
+    if (gems >= price) {
+      buying = true
+      try {
+        await setWalletGems(store, gems - price)
+      } finally {
+        buying = false
+      }
+      if (!isOpen || detailChest !== chest) return
+    } else if (import.meta.env.DEV) {
+      showToast(t().opening.devFree)
+    } else {
+      haptics.tick()
+      buyBtn.animate([{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }], { duration: 160 })
+      showToast(t().opening.notEnoughGems)
+      return
+    }
+    refreshWallet()
+    onWalletChange?.()
+    disposeShowcase()
+    const rewards = rollChest(chest.id, chestRng())
+    opening.open(chest, rewards, () => {
+      if (!isOpen || !detailChest) return
+      mountShowcase(detailChest)
+      buyBtn.focus({ preventScroll: true })
+    })
   }
 
   // ---- Tabs <-> scroll position ----
@@ -459,6 +515,10 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   function onKeyDown(e: KeyboardEvent) {
     // Modal: no other handler sees keys while it is open (same as the Arsenal).
     e.stopImmediatePropagation()
+    if (opening.isOpen) {
+      opening.handleKey(e)
+      return
+    }
     if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
     const key = e.key
     if (key === 'Escape') {
@@ -511,8 +571,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
     if (isOpen) return
     isOpen = true
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setText(balanceValue, String(walletCoins(store)))
-    setText(gemsBalanceValue, String(walletGems(store)))
+    refreshWallet()
     tickClock()
     clock = window.setInterval(tickClock, 1000)
     overlay.classList.add('open')
@@ -528,6 +587,7 @@ export function createStorePanel(parent: HTMLElement, store: MetaStore): StorePa
   function close() {
     if (!isOpen) return
     isOpen = false
+    opening.close()
     closeDetail(false)
     window.clearInterval(clock)
     window.clearTimeout(toastTimer)

@@ -45,6 +45,14 @@ export const strings = {
       epic: 'Épica',
       legendary: 'Lendária',
     } as Record<string, string>,
+    itemRarities: {
+      common: 'Comum',
+      uncommon: 'Incomum',
+      rare: 'Raro',
+      epic: 'Épico',
+      legendary: 'Lendário',
+      mythic: 'Mítico',
+    } as Record<string, string>,
     chests: {
       chest_common: 'Baú comum',
       chest_uncommon: 'Baú incomum',
@@ -55,14 +63,29 @@ export const strings = {
     chestDesc:
       'Abra para ganhar armas, cartas ou skins. Quanto mais raro o baú, melhores as chances.',
     odds: 'Chances',
-    oddsUnknown: '??%',
-    oddsPending: 'Itens e chances ainda em definição',
-    dropKinds: { weapon: 'Armas', card: 'Cartas', skin: 'Skins' } as Record<string, string>,
     replayHint: 'Toque no baú para ver de novo',
     buy: 'Comprar',
     offerLabel: (name: string, rarity: string, price: number) =>
       `${[name, rarity].filter(Boolean).join(', ')}, ${price} gemas`,
     keys: { close: 'Esc', items: '← →' },
+    opening: {
+      tapToOpen: 'Toque para abrir',
+      tapToContinue: 'Toque para continuar',
+      tapToBack: 'Toque para voltar',
+      skip: 'Pular',
+      summaryTitle: 'Você ganhou!',
+      kinds: {
+        weapon: 'Arma',
+        card: 'Carta',
+        weaponSkin: 'Skin de arma',
+        characterSkin: 'Skin de personagem',
+      } as Record<string, string>,
+      /** Summary grid label for both skin kinds (user request: just "Skin"). */
+      skin: 'Skin',
+      remaining: (n: number) => `${n} restantes`,
+      notEnoughGems: 'Gemas insuficientes',
+      devFree: 'Dev: aberto sem gastar gemas',
+    },
   },
   characters: {
     title: 'Personagens',
