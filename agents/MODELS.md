@@ -285,11 +285,11 @@ Three bosses to start (they drop the Mystery Box keys; see DESIGN.md "Mystery Bo
 
 | Boss | Status | Height | Width | Collision radius | Notes |
 |---|---|---|---|---|---|
-| **Brute** ("bombadão") | [provisional: first model ready for test] | ~2.00 m | ~1.68 m | ~0.85 m | 2× taller, ~2.4× wider than the soldier. Small head with the exact Zombie Walker face (+ `X X P` dead face), huge muscular shoulders/arms/fists, dirty torn yellow shirt, standard denim shorts with leather belt + brass buckle, short sturdy legs. Slowest. |
-| **Werewolf** | [idea: not modeled yet] | ~1.9 m hunched (~2.1 m upright) | ~1.2 m | ~0.7 m | Same height as the brute but lean, leaning forward, long arms: a long silhouette from above (not square). Fast. |
-| **Mage** | [idea: not modeled yet] | ~1.0 m body (~1.25 m with the hat) | cloud ~1.2 m | ~0.6 m (the cloud) | **Normal character size** (user's call), built on the Trooper template + a tall hat. **Rides a small cloud** that does the flying: cloud ~1.2 m wide, ~0.35 m thick, its top ~0.5 m above the ground (bob ~0.1 m); the mage stands on it with the Trooper animations. Separate objects: `mage` (Trooper rig) parented to a `cloud` with its own float/bob clip, so the character needs no new flying animation. The blob shadow stays on the ground under the cloud. Top reaches ~1.75 m. |
+| **Brute** ("bombadão") | [approved] | ~2.00 m | ~1.68 m | ~0.85 m | 2× taller, ~2.4× wider than the soldier. Small head with the exact Zombie Walker face (+ `X X P` dead face), huge muscular shoulders/arms/fists, dirty torn yellow shirt, standard denim shorts with leather belt + brass buckle, short sturdy legs. Slowest. |
+| **Werewolf** | [provisional until the user approves] | ~1.84 m hunched (~2.09 m upright w/ ears) | ~1.58 m rest (~2.32 m wide idle claws) | ~0.82 m | Same hulking muscular build ("bombado") as the Brute (user's call). Charcoal/silver spiky wolf fur, fierce icy-blue eyes, animated jaw & fangs, bushy tail, 4-clawed slashing paws, torn laced brown leather shorts, digitigrade legs. Fast melee predator + wind-breath special. |
+| **Mage** | [provisional until the user approves] | ~1.0 m body (~1.91 m top of wizard hat floating on cloud) | ~1.20 m (cloud ~1.05–1.20 m) | ~0.60 m (the cloud) | **Normal zombie size** with the exact Zombie Walker face (+ `X X P` dead face), long flowing snowy-white beard, starry royal-blue wizard robe & bent pointed hat with 3D gold stars, gnarled wooden staff with glowing cyan crystal, riding a stylized fluffy cartoon cloud (`cloud` bone inside `MageRig` so the whole boss stays 1 draw call). |
 
-### Boss Brute (`boss_brute`) [provisional until the user approves]
+### Boss Brute (`boss_brute`) [approved]
 
 - **Files:** `art/characters/boss_brute.blend` (generator embedded in text block `boss_brute_lib.py`), `art/characters/boss_brute.glb` / `boss_brute_game.glb` (~5.85k tris, 14 flat materials, compatible with `prepare()` single-mesh vertex-color merge), projectile `art/props/brute_rock.glb` (80 tris, r ≈ 0.35 m stylized mossy boulder). Previews: `art/previews/gemini/boss_brute/` (`brute_model_sheet.png`, `brute_attacks_sheet.png`, `brute_scale_lineup.png`).
 - **Rig:** `BruteRig`, same bone names as `ZombieRig` (`root`, `hips`, `spine`, `head`, `head_face_alive`, `head_face_dead`, `upper_arm/forearm/hand.L/R`, `thigh/foot.L/R`) plus non-deform socket **`rock_socket`** (child of `root`, scaled 0 except during `Brute_throw` frames 8–31, where it tracks the boulder between both hands).
@@ -305,11 +305,44 @@ Three bosses to start (they drop the Mystery Box keys; see DESIGN.md "Mystery Bo
 | `hit` | 0–14 (0.58 s) | no | Heavy tanky flinch |
 | `death` | 0–48 (2.00 s) | no | Heavy timber collapse backward, swaps to `X X P` dead face (`head_face_dead`) at frame 3; hold last frame |
 
+### Boss Werewolf (`boss_werewolf`) [provisional until the user approves]
+
+- **Files:** `art/characters/boss_werewolf.blend` (generator embedded in text block `boss_werewolf_lib.py`), `art/characters/boss_werewolf.glb` / `boss_werewolf_game.glb` (5,652 tris, 12 flat materials, compatible with `prepareCharacter()` single-mesh vertex-color merge). Previews: `art/previews/gemini/boss_werewolf/` (`werewolf_model_sheet.png`, `werewolf_attacks_sheet.png`) and full lineup `art/previews/gemini/boss_lineup_all.png`.
+- **Rig:** `WerewolfRig` (`root`, `hips`, `spine`, `head`, `jaw`, `tail`, `head_face_alive`, `head_face_dead`, `upper_arm/forearm/hand.L/R`, `thigh/shin/foot.L/R`) plus non-deform VFX socket **`breath_socket`** at the snout tip (child of `head`, scaled `1` during `Werewolf_blow` frames 16–36, `0` otherwise).
+- **Animations** (24 fps, actions `Werewolf_<anim>`, match by suffix):
+
+| Anim | Frames | Loop | Key timing / description |
+|---|---|---|---|
+| `howl` | 0–56 (2.33 s) | no | **Entrance animation:** crouch coil (f0–10), rears tall throwing head straight up at the moon with jaw wide open & flexed clawed arms (f14–40), settles into predator idle |
+| `idle` | 0–40 (1.67 s) | yes | Hunched predator attack stance (arms spread wide-outward, claws poised, chest breathing & snarling pant) |
+| `walk` | 0–24 (1.00 s) | yes | Brisk agile crouched predator prowl |
+| `run` | 0–16 (0.67 s) | yes | Blistering high-speed bounding wolf sprint, aggressive forward lean & tail streaming behind |
+| `claw` | 0–26 (1.08 s) | no | Fast 1-2 double paw claw slash forward: **hit 1 (right paw) at frame 7 (0.292 s)**, **hit 2 (left paw) at frame 15 (0.625 s)** |
+| `blow` | 0–48 (2.00 s) | no | **Big Bad Wolf wind-breath special:** deep chest inhale with **both arms swept far back** (f0–14), snaps snout forward blasting a sustained gale **frames 16–36 (0.667–1.500 s)** (`breath_socket` active) |
+| `hit` | 0–14 (0.58 s) | no | Fierce snarling flinch |
+| `death` | 0–44 (1.83 s) | no | Heavy beast collapse backward with bounce, swaps to `X X P` knocked-out wolf face (`head_face_dead`) at frame 3; hold last frame |
+
+### Boss Mage (`boss_mage`) [provisional until the user approves]
+
+- **Files:** `art/characters/boss_mage.blend` (generator embedded in text block `boss_mage_lib.py`), `art/characters/boss_mage.glb` / `boss_mage_game.glb` (7,134 tris, 16 flat materials, single-mesh vertex-color merge including cloud & staff), projectile `art/props/mage_lightning_orb.glb` (360 tris, crackling cyan/gold electric sphere). Previews: `art/previews/gemini/boss_mage/` (`mage_model_sheet.png`, `mage_attacks_sheet.png`) and full lineup `art/previews/gemini/boss_lineup_all.png`.
+- **Rig:** `MageRig` (`root`, `cloud`, `hips`, `spine`, `head`, `head_face_alive`, `head_face_dead`, `upper_arm/forearm/hand.L/R`, `staff` under `hand.R`, `thigh/foot.L/R`) plus two non-deform VFX sockets at the crystal tip: **`staff_tip`** (origin for `Mage_beam` lightning bolts) and **`orb_socket`** (scaled `0 → 1` during `Mage_orb` charge frames 6–23, hides at f24 when code spawns `mage_lightning_orb.glb`).
+- **Animations** (24 fps, actions `Mage_<anim>`, match by suffix):
+
+| Anim | Frames | Loop | Key timing / description |
+|---|---|---|---|
+| `idle` | 0–48 (2.00 s) | yes | **Meditating on top of the cloud:** legs folded in lotus pose, left hand relaxed open, right hand firmly gripping the arcane staff upright clear of the hat brim, gentle out-of-phase cloud bob |
+| `walk` | 0–32 (1.33 s) | yes | Gliding smoothly on the cloud **leaning slightly forward (~15°)**, staff held ready ahead |
+| `run` | 0–24 (1.00 s) | yes | Faster pursuit glide **leaning further forward (~26°)**, cloud pitched & banking |
+| `beam` | 0–44 (1.83 s) | no | Aims wizard staff **straight horizontally forward** channeling lightning bolts from `staff_tip`; **active beam window frames 10–34 (0.417–1.417 s)** with electric recoil |
+| `orb` | 0–40 (1.67 s) | no | Raises staff wide charging a lightning orb (`orb_socket` scales `0 → 1` f6–23), whips straight forward launching the orb at **release frame 23 (0.958 s)** (`orb_socket` hides at f24 when code spawns `mage_lightning_orb.glb`) |
+| `hit` | 0–14 (0.58 s) | no | Startled wobble atop the cloud |
+| `death` | 0–48 (2.00 s) | no | Cloud poofs & shrinks away (f0–14), Mage tumbles straight down onto his back resting on `z = 0` with bounce, swaps to `X X P` dead zombie face (`head_face_dead`) at frame 3; hold last frame |
+
 Why these numbers:
 - At the phone camera (distance 10, 55°) a 2 m boss fills ~20–25% of the screen height: big without hiding the action. Over ~2.5 m it starts to cover zombies and the player.
 - The base doors are ~2.5 m wide: a radius up to ~0.85 m (1.7 m across) still fits through a broken door.
 - Flying is visual only: in the simulation the mage stays on the (x, z) plane like everything else. [open] whether it may pass over low obstacles.
-- The brute and the werewolf change proportions too much for the Trooper rig: they get their own rig (same bone names where possible). The mage reuses the Trooper template and rig as is (the cloud makes it fly). Health, speed, attacks and which key each one drops are decided when bosses are implemented.
+- Keeping `cloud` and `staff` inside `MageRig` preserves the engine's 1-draw-call `prepareCharacter()` merge while still allowing independent cloud bob, banking, and dissipation on `Mage_death`. Health, speed, attacks and which key each one drops are decided when bosses are implemented.
 
 ## Props: ammo crate / Mystery Box [provisional until the user approves]
 

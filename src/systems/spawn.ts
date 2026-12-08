@@ -1,7 +1,8 @@
 import type { World } from '../core/world'
 import { deckHasFlag } from '../data/cards'
-import { enemyKinds, KIND_KNIGHT, KIND_WALKER } from '../data/enemies'
+import { bossHpForRound, enemyKinds, KIND_BRUTE, KIND_KNIGHT, KIND_WALKER } from '../data/enemies'
 import type { SpawnPointDef } from '../data/maps'
+import { enemyRadius } from './enemies'
 
 /**
  * Spawns the current round's zombies at the map's active spawn points (see data/maps.ts).
@@ -20,7 +21,7 @@ export function updateSpawn(world: World, dt: number): void {
   if (spawnEnemy(world)) r.spawned++
 }
 
-export function spawnEnemy(world: World): boolean {
+export function spawnEnemy(world: World, forcedKind?: number): boolean {
   const pool = world.enemies
   let slot = -1
   for (let i = 0; i < pool.length; i++) {
@@ -36,7 +37,14 @@ export function spawnEnemy(world: World): boolean {
   // Uniform inside a disc around the point (sqrt keeps it from bunching at the center).
   const angle = world.rng.range(0, Math.PI * 2)
   const dist = Math.sqrt(world.rng.next()) * world.map.spawnSpread
-  const limit = world.arena.halfSize - world.enemyDef.radius
+
+  e.kind = forcedKind ?? pickKind(world)
+  if (forcedKind === undefined) {
+    if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
+    if (e.kind === KIND_BRUTE) world.round.bossSpawned++
+  }
+  const kind = enemyKinds[e.kind]
+  const limit = world.arena.halfSize - enemyRadius(world, e)
   const x = clamp(point.x + Math.cos(angle) * dist, -limit, limit)
   const z = clamp(point.z + Math.sin(angle) * dist, -limit, limit)
 
@@ -46,24 +54,33 @@ export function spawnEnemy(world: World): boolean {
   e.z = z
   e.prevX = x
   e.prevZ = z
-  e.kind = pickKind(world)
-  if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
-  const kind = enemyKinds[e.kind]
-  // Mythic card: the extra health armor gives is ignored (the zombie stays armored otherwise).
-  const ignoreArmor = kind?.armored === true && deckHasFlag(world.deck, 'ignoreArmor')
-  e.hp = (world.round.enemyHp || world.enemyDef.hp) * (ignoreArmor ? 1 : (kind?.hpMul ?? 1))
+  if (kind?.fixedHp !== undefined) {
+    e.hp = bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery)
+  } else {
+    // Mythic card: the extra health armor gives is ignored (the zombie stays armored otherwise).
+    const ignoreArmor = kind?.armored === true && deckHasFlag(world.deck, 'ignoreArmor')
+    e.hp = (world.round.enemyHp || world.enemyDef.hp) * (ignoreArmor ? 1 : (kind?.hpMul ?? 1))
+  }
   e.attacking = false
   e.kbX = e.kbZ = 0
+  e.wanderX = e.wanderZ = e.wanderTimer = 0
+  e.idle = false
+  e.attack = 0
+  e.attackTimer = 0
+  e.attackDone = false
+  e.attackCooldown = 0
+  e.aimX = e.aimZ = 0
   world.activeEnemies++
   return true
 }
 
 /**
- * Knight or walker: chance = knights left / zombies left in the round, so the round's knights
- * come spread out (and all of them by the end).
+ * Boss first on boss rounds; otherwise knight or walker with chance = knights left / zombies left
+ * in the round, so the round's knights come spread out (and all of them by the end).
  */
 function pickKind(world: World): number {
   const r = world.round
+  if (r.bossSpawned < r.bossTotal) return KIND_BRUTE
   const knightsLeft = r.knightsTotal - r.knightsSpawned
   if (knightsLeft <= 0) return KIND_WALKER
   const left = Math.max(1, r.total - r.spawned)

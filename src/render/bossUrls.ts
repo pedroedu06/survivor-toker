@@ -1,0 +1,10 @@
+import bossBruteUrl from '../../art/characters/boss_brute_game.glb?url'
+import bruteRockUrl from '../../art/props/brute_rock.glb?url'
+
+/**
+ * Boss model files. Kept in a module with no imports of its own: `characters.ts` needs the list
+ * at load time and `bossView.ts` imports `characters.ts`, so defining it there made a cycle
+ * ("Cannot access 'BOSS_URLS' before initialization").
+ */
+export { bossBruteUrl, bruteRockUrl }
+export const BOSS_URLS: readonly string[] = [bossBruteUrl, bruteRockUrl]

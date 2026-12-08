@@ -1,4 +1,6 @@
 import type { World } from '../core/world'
+import { enemyKinds } from '../data/enemies'
+import { enemyRadius, maxEnemyRadius } from './enemies'
 
 /** How close (beyond touching radii) a zombie must be to hit the player. */
 const CONTACT_MARGIN = 0.1
@@ -38,14 +40,14 @@ export function updatePlayerDamage(world: World, dt: number): void {
   if (p.hurtTimer > 0) p.hurtTimer = Math.max(0, p.hurtTimer - dt)
   p.sinceHurt += dt
 
-  const touching = touchingZombie(world)
+  const contactDamage = touchingZombieDamage(world)
   // A zombie bumping into a hidden player finds them (until they leave the cover).
-  if (touching && p.hidden) {
+  if (touchingAny && p.hidden) {
     p.exposed = true
     p.hidden = false
   }
-  if (p.hurtTimer === 0 && touching) {
-    applyDamage(world, world.enemyDef.contactDamage)
+  if (p.hurtTimer === 0 && contactDamage > 0) {
+    applyDamage(world, contactDamage)
   }
 
   if (p.sinceHurt >= def.regenDelay && p.hp > 0 && p.hp < def.maxHp) {
@@ -53,18 +55,26 @@ export function updatePlayerDamage(world: World, dt: number): void {
   }
 }
 
-function touchingZombie(world: World): boolean {
+/** Module scratch set by `touchingZombieDamage` (no allocation in the loop). */
+let touchingAny = false
+
+function touchingZombieDamage(world: World): number {
   const p = world.player
-  const reach = world.playerDef.radius + world.enemyDef.radius + CONTACT_MARGIN
-  const reachSq = reach * reach
+  const maxReach = world.playerDef.radius + maxEnemyRadius(world) + CONTACT_MARGIN
   const buf = world.queryBuffer
-  const n = world.enemyHash.query(p.x, p.z, reach, buf)
+  const n = world.enemyHash.query(p.x, p.z, maxReach, buf)
+  touchingAny = false
+  let maxDmg = 0
   for (let k = 0; k < n; k++) {
     const e = world.enemies[buf[k] ?? -1]
     if (!e?.active) continue
+    const reach = world.playerDef.radius + enemyRadius(world, e) + CONTACT_MARGIN
     const dx = e.x - p.x
     const dz = e.z - p.z
-    if (dx * dx + dz * dz <= reachSq) return true
+    if (dx * dx + dz * dz > reach * reach) continue
+    touchingAny = true
+    const dmg = enemyKinds[e.kind]?.contactDamage ?? world.enemyDef.contactDamage
+    if (dmg > maxDmg) maxDmg = dmg
   }
-  return false
+  return maxDmg
 }

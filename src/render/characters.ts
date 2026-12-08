@@ -26,6 +26,8 @@ import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
 import { type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { effectiveFireRate } from '../systems/weaponStats'
+import { BOSS_URLS } from './bossUrls'
+import { type BossAssets, loadBossAssets } from './bossView'
 import { type FileProgress, onFile } from './loadProgress'
 import { createWeaponView, loadWeaponAssets, WEAPON_URLS, type WeaponTemplate } from './weapons'
 
@@ -37,22 +39,30 @@ export type CharacterTemplate = {
 
 export type CharacterAssets = {
   player: CharacterTemplate
-  /** Indexed like `enemyKinds` (walker, knight). */
-  zombies: CharacterTemplate[]
+  /** Indexed like `enemyKinds` (null for bosses, which use `bossView.ts`). */
+  zombies: (CharacterTemplate | null)[]
   /** Weapon models for the player's hand (empty if they failed to load). */
   weapons: Map<WeaponId, WeaponTemplate>
+  /** Boss models (null if they failed to load). */
+  boss: BossAssets | null
 }
 
 /** [provisional] Same "vibrant" color push as the map. */
 const SATURATION = 1.15
 
 /** Files the character assets download (for a loading bar). */
-export const CHARACTER_URLS: readonly string[] = [trooperUrl, walkerUrl, knightUrl, ...WEAPON_URLS]
+export const CHARACTER_URLS: readonly string[] = [
+  trooperUrl,
+  walkerUrl,
+  knightUrl,
+  ...WEAPON_URLS,
+  ...BOSS_URLS,
+]
 
-/** Loads the game (decimated) versions of the player and zombie models. */
+/** Loads the game (decimated) versions of the player, zombie, weapon and boss models. */
 export async function loadCharacterAssets(progress?: FileProgress): Promise<CharacterAssets> {
   const loader = new GLTFLoader()
-  const [trooper, walker, knight, weapons] = await Promise.all([
+  const [trooper, walker, knight, weapons, boss] = await Promise.all([
     loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
     loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
     loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
@@ -60,16 +70,22 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       console.error('Weapon models failed to load', e)
       return new Map<WeaponId, WeaponTemplate>()
     }),
+    loadBossAssets(progress).catch((e: unknown) => {
+      console.error('Boss models failed to load', e)
+      return null
+    }),
   ])
   const byKind: Record<string, GLTF> = { walker, knight }
   return {
-    player: prepare(trooper),
+    player: prepareCharacter(trooper),
     zombies: enemyKinds.map((k) => {
+      if (k.boss) return null
       const gltf = byKind[k.id]
       if (!gltf) throw new Error(`no model for zombie kind ${k.id}`)
-      return prepare(gltf)
+      return prepareCharacter(gltf)
     }),
     weapons,
+    boss,
   }
 }
 
@@ -79,7 +95,7 @@ const hsl = { h: 0, s: 0, l: 0 }
  * Flattens every skinned part (one per material in glTF) into ONE skinned mesh with vertex
  * colors and a single Lambert material: one draw call per character instead of ~10-13.
  */
-function prepare(gltf: GLTF): CharacterTemplate {
+export function prepareCharacter(gltf: GLTF): CharacterTemplate {
   const parts: SkinnedMesh[] = []
   gltf.scene.traverse((o) => {
     if (o instanceof SkinnedMesh) parts.push(o)
@@ -128,7 +144,7 @@ function prepare(gltf: GLTF): CharacterTemplate {
   return { root: gltf.scene, clips }
 }
 
-function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMesh } {
+export function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMesh } {
   const root = cloneSkinned(t.root)
   let mesh: SkinnedMesh | null = null
   root.traverse((o) => {
@@ -930,21 +946,23 @@ function makeZombieInstance(scene: Scene, t: CharacterTemplate): ZombieInstance 
 export function createZombiesView(
   scene: Scene,
   world: World,
-  kinds: CharacterTemplate[],
+  kinds: readonly (CharacterTemplate | null)[],
   sharedSmoke?: DeathSmoke,
 ): ZombiesView {
   const count = world.enemies.length
-  const pools: ZombieInstance[][] = kinds.map((t) =>
-    Array.from({ length: count }, () => makeZombieInstance(scene, t)),
+  const pools: (ZombieInstance[] | null)[] = kinds.map((t) =>
+    t ? Array.from({ length: count }, () => makeZombieInstance(scene, t)) : null,
   )
-  const corpsePools: CorpseSlot[][] = kinds.map((t) =>
-    Array.from({ length: CORPSE_POOL_PER_KIND }, () => ({
-      inst: makeZombieInstance(scene, t),
-      timer: 0,
-      x: 0,
-      z: 0,
-      yaw: 0,
-    })),
+  const corpsePools: (CorpseSlot[] | null)[] = kinds.map((t) =>
+    t
+      ? Array.from({ length: CORPSE_POOL_PER_KIND }, () => ({
+          inst: makeZombieInstance(scene, t),
+          timer: 0,
+          x: 0,
+          z: 0,
+          yaw: 0,
+        }))
+      : null,
   )
   const corpseCursors = kinds.map(() => 0)
   const slots: SlotState[] = Array.from({ length: count }, () => ({
@@ -1031,6 +1049,7 @@ export function createZombiesView(
           s.spawnId = 0
         }
         for (const pool of corpsePools) {
+          if (!pool) continue
           for (const c of pool) {
             c.timer = 0
             c.inst.root.visible = false
@@ -1110,6 +1129,7 @@ export function createZombiesView(
 
       // Independent corpses: always finish falling, stay on the ground, then poof into smoke.
       for (const pool of corpsePools) {
+        if (!pool) continue
         for (let i = 0; i < pool.length; i++) {
           const c = pool[i] as CorpseSlot
           if (c.timer <= 0) continue

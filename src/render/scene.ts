@@ -27,7 +27,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { World } from '../core/world'
+import { enemyKinds } from '../data/enemies'
 import { type WeaponClass, weaponList } from '../data/weapons'
+import { type BossView, createBossView } from './bossView'
 import {
   type CharacterAssets,
   createDeathSmoke,
@@ -253,6 +255,7 @@ export function createGameRenderer(
   let deathSmoke: DeathSmoke | null = null
   let playerView: PlayerView | null = null
   let zombiesView: ZombiesView | null = null
+  let bossView: BossView | null = null
   if (characters) {
     // Real models: keep only the blob shadows of the placeholders.
     body.visible = false
@@ -260,6 +263,9 @@ export function createGameRenderer(
     deathSmoke = createDeathSmoke(scene)
     playerView = createPlayerView(scene, characters.player, deathSmoke, characters.weapons)
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
+    if (characters.boss) {
+      bossView = createBossView(scene, world, characters.boss, deathSmoke)
+    }
   }
   // Mystery Box crate on `map.box`, driven by the simulated roll (`world.box`).
   const mysteryBox =
@@ -389,6 +395,7 @@ export function createGameRenderer(
         ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
         : true
       zombiesView?.update(world, alpha, dt, focus.x, focus.z)
+      bossView?.update(world, alpha, dt)
       meleeTrail.update(world, dt)
       deathSmoke?.update(dt)
       structuresView?.update(world, dt, nowMs)
@@ -404,13 +411,16 @@ export function createGameRenderer(
         if (!e?.active) continue
         const ex = e.prevX + (e.x - e.prevX) * alpha
         const ez = e.prevZ + (e.z - e.prevZ) * alpha
+        const scale = (enemyKinds[e.kind]?.radius ?? eDef.radius) / eDef.radius
         dummy.position.set(ex, 0, ez)
         dummy.rotation.y = Math.atan2(px - ex, pz - ez)
+        dummy.scale.setScalar(scale)
         dummy.updateMatrix()
         zombies.setMatrixAt(n, dummy.matrix)
         zombieShadows.setMatrixAt(n, dummy.matrix)
         n++
       }
+      dummy.scale.set(1, 1, 1)
       zombies.count = n
       zombieShadows.count = n
       zombies.instanceMatrix.needsUpdate = true
@@ -499,6 +509,7 @@ export function createGameRenderer(
       }
     },
     dispose() {
+      bossView?.dispose()
       renderer.dispose()
     },
   }

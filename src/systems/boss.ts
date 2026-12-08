@@ -1,0 +1,177 @@
+import type { Enemy, World } from '../core/world'
+import { KIND_BRUTE } from '../data/enemies'
+import type { BoxDef } from '../data/maps'
+import { applyDamage } from './damage'
+import { KB_STUN } from './enemies'
+import { pushOutOfBox } from './obstacles'
+
+export const BOSS_ATTACK_NONE = 0
+export const BOSS_ATTACK_SLAM = 1
+export const BOSS_ATTACK_THROW = 2
+
+/** Forward offset (m) from the brute's center where the thrown boulder spawns on release. */
+const ROCK_SPAWN_OFFSET = 0.7
+
+/**
+ * Boss AI and attacks (currently Zombie Brute) plus thrown boulders in flight.
+ * Runs right after `updateEnemies` (which skips moving an attacking boss while still separating it)
+ * and before `updatePlayerDamage`.
+ */
+export function updateBoss(world: World, dt: number): void {
+  const def = world.bruteDef
+  const p = world.player
+  const pool = world.enemies
+
+  for (let i = 0; i < pool.length; i++) {
+    const e = pool[i]
+    if (!e?.active || e.kind !== KIND_BRUTE) continue
+
+    if (e.attack !== BOSS_ATTACK_NONE) {
+      e.attackTimer += dt
+      if (e.attack === BOSS_ATTACK_SLAM) {
+        if (!e.attackDone && e.attackTimer >= def.slamWindup) {
+          e.attackDone = true
+          if (!p.hidden && world.round.phase !== 'failed') {
+            if (Math.hypot(p.x - e.x, p.z - e.z) <= def.slamHitRange) {
+              applyDamage(world, def.slamDamage)
+            }
+          }
+        }
+        if (e.attackTimer >= def.slamDuration) {
+          e.attack = BOSS_ATTACK_NONE
+          e.attackTimer = 0
+          e.attackDone = false
+          e.attackCooldown = def.slamCooldown
+        }
+      } else if (e.attack === BOSS_ATTACK_THROW) {
+        if (!e.attackDone) {
+          if (!p.hidden) {
+            const dx = p.x - e.x
+            const dz = p.z - e.z
+            const dist = Math.hypot(dx, dz)
+            if (dist > 1e-6) {
+              e.aimX = dx / dist
+              e.aimZ = dz / dist
+            }
+          }
+          if (e.attackTimer >= def.throwRelease) {
+            e.attackDone = true
+            spawnRock(world, e)
+          }
+        }
+        if (e.attackTimer >= def.throwDuration) {
+          e.attack = BOSS_ATTACK_NONE
+          e.attackTimer = 0
+          e.attackDone = false
+          e.attackCooldown = def.throwCooldown
+        }
+      }
+    } else {
+      if (e.attackCooldown > 0) e.attackCooldown = Math.max(0, e.attackCooldown - dt)
+      const stunned = Math.hypot(e.kbX, e.kbZ) > KB_STUN
+      if (e.attackCooldown <= 0 && !p.hidden && world.round.phase !== 'failed' && !stunned) {
+        const dx = p.x - e.x
+        const dz = p.z - e.z
+        const dist = Math.hypot(dx, dz)
+        if (dist <= def.slamRange) {
+          e.attack = BOSS_ATTACK_SLAM
+          e.attackTimer = 0
+          e.attackDone = false
+          lockAim(e, dx, dz, dist)
+        } else if (dist >= def.throwMinRange && dist <= def.throwMaxRange) {
+          e.attack = BOSS_ATTACK_THROW
+          e.attackTimer = 0
+          e.attackDone = false
+          lockAim(e, dx, dz, dist)
+        }
+      }
+    }
+
+    e.attacking = e.attack !== BOSS_ATTACK_NONE
+  }
+
+  updateBossRocks(world, dt)
+}
+
+function lockAim(e: Enemy, dx: number, dz: number, dist: number): void {
+  if (dist > 1e-6) {
+    e.aimX = dx / dist
+    e.aimZ = dz / dist
+  } else {
+    e.aimX = 0
+    e.aimZ = 1
+  }
+}
+
+function spawnRock(world: World, e: Enemy): void {
+  const rocks = world.bossRocks
+  const def = world.bruteDef
+  for (let i = 0; i < rocks.length; i++) {
+    const r = rocks[i]
+    if (!r || r.active) continue
+    const sx = e.x + e.aimX * ROCK_SPAWN_OFFSET
+    const sz = e.z + e.aimZ * ROCK_SPAWN_OFFSET
+    r.active = true
+    r.x = r.prevX = sx
+    r.z = r.prevZ = sz
+    r.vx = e.aimX * def.rockSpeed
+    r.vz = e.aimZ * def.rockSpeed
+    r.life = def.rockLife
+    return
+  }
+}
+
+function updateBossRocks(world: World, dt: number): void {
+  const rocks = world.bossRocks
+  const def = world.bruteDef
+  const p = world.player
+  const half = world.arena.halfSize
+  const hitDist = def.rockRadius + world.playerDef.radius
+  const hitDistSq = hitDist * hitDist
+
+  for (let i = 0; i < rocks.length; i++) {
+    const r = rocks[i]
+    if (!r?.active) continue
+    r.prevX = r.x
+    r.prevZ = r.z
+    r.x += r.vx * dt
+    r.z += r.vz * dt
+    r.life -= dt
+
+    if (r.life <= 0 || Math.abs(r.x) > half || Math.abs(r.z) > half) {
+      r.active = false
+      continue
+    }
+
+    const dx = p.x - r.x
+    const dz = p.z - r.z
+    if (dx * dx + dz * dz <= hitDistSq) {
+      applyDamage(world, def.rockDamage)
+      r.active = false
+      continue
+    }
+
+    if (hitsObstacle(world, r.x, r.z, def.rockRadius)) {
+      r.active = false
+    }
+  }
+}
+
+/** True when a boulder circle overlaps a static map obstacle or an intact closed base wall/door. */
+function hitsObstacle(world: World, x: number, z: number, radius: number): boolean {
+  const obstacles = world.map.obstacles
+  if (obstacles) {
+    for (let i = 0; i < obstacles.length; i++) {
+      if (pushOutOfBox(obstacles[i] as BoxDef, x, z, radius)) return true
+    }
+  }
+  const slots = world.map.slots
+  if (slots) {
+    for (let i = 0; i < slots.length; i++) {
+      const s = world.structures[i]
+      if (!s || s.hp <= 0 || s.open) continue
+      if (pushOutOfBox((slots[i] as { box: BoxDef }).box, x, z, radius)) return true
+    }
+  }
+  return false
+}

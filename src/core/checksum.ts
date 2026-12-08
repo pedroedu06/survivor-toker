@@ -67,6 +67,20 @@ export function worldChecksum(world: World): string {
     mix(e.z)
     mix(e.hp)
     mix(e.kind)
+    mix(e.attack)
+    mix(e.attackTimer)
+    mix(e.attackDone ? 1 : 0)
+    mix(e.attackCooldown)
+    mix(e.aimX)
+    mix(e.aimZ)
+  }
+  for (const r of world.bossRocks) {
+    if (!r.active) continue
+    mix(r.x)
+    mix(r.z)
+    mix(r.vx)
+    mix(r.vz)
+    mix(r.life)
   }
   return (h >>> 0).toString(16).padStart(8, '0')
 }

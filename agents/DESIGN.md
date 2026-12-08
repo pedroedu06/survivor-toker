@@ -340,7 +340,7 @@ src/
 
 ### Mystery Box (in-run)
 
-- [decided] Opened with a **key**. Specific bosses drop keys (a boss fight every 10 or 15 rounds [open]); bosses are not in the game yet.
+- [decided] Opened with a **key**. Specific bosses drop keys (boss rounds every 10 rounds [provisional, test value], see "Bosses"); which key each boss drops is [open].
   - [provisional] Until then keys are unlimited (`BOX_INFINITE_KEYS` in `data/box.ts`).
 - [decided] The box has **special weapons** from a **daily pool**: always **10 weapons**, a new pool every day (UTC day).
   - Until special weapons exist, the pool uses the default weapons.
@@ -383,6 +383,18 @@ type Character = {
   passives: Effect[] // e.g. { stat: 'fireRate', op: 'increased', value: 0.05, requiresTag: 'rifle' }
 }
 ```
+
+## Bosses
+
+Overall status: [provisional] first boss in test (user, 2026-12-08). Models and sizes in `MODELS.md` "Bosses".
+
+- [provisional] **Boss rounds every 10 rounds** (10, 20, 30...), test value (`bossEvery` in `data/rounds.ts`). A boss round is a normal round plus one boss, spawned first; it counts toward the round total, so the round ends when the boss and the zombies are dead.
+- [provisional] **Zombie Brute** (`boss_brute`), the first boss. All numbers are test values in `data/enemies.ts`:
+  - **100 HP** at round 10, **+50 HP** every boss round (150 at 20, 200 at 30, ..., `fixedHp` + `hpPerBossRound` in `data/enemies.ts`; ignores regular zombie HP scaling and armor cards). Slowest enemy; radius ~0.85 m. No contact damage: it only hurts with its attacks.
+  - **Rock throw** when the player is far: rips a boulder from the ground and throws it at where the player stands at release (frame 31). A hit takes **50 HP**.
+  - **Slam ("porradão")** when the player is close: both fists down (impact at frame 20). A hit takes **60 HP**.
+  - Takes much less melee knockback than zombies.
+- [open] Which key the brute drops, its reward (skin + special card in Story), and the Werewolf and Mage bosses.
 
 ## Cards and build
 

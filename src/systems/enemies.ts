@@ -1,6 +1,6 @@
 import { boxDistance } from '../core/navGrid'
 import type { Enemy, World } from '../core/world'
-import { enemyKinds } from '../data/enemies'
+import { enemyKinds, MAX_KIND_RADIUS } from '../data/enemies'
 import type { SlotDef } from '../data/maps'
 import { damageStructure } from './base'
 import { flow, flowDirection, updateNavField } from './navigation'
@@ -17,7 +17,17 @@ const WANDER_RADIUS = 4
 /** Melee knockback: decay rate (1/s), speed under which it stops, speed above which it stuns. */
 const KB_DECAY = 8
 const KB_STOP = 0.05
-const KB_STUN = 0.5
+export const KB_STUN = 0.5
+
+/** Collision radius of an individual enemy (falls back to `world.enemyDef.radius`). */
+export function enemyRadius(world: World, e: Enemy): number {
+  return enemyKinds[e.kind]?.radius ?? world.enemyDef.radius
+}
+
+/** Upper bound on enemy collision radius in this world (for spatial hash queries). */
+export function maxEnemyRadius(world: World): number {
+  return Math.max(world.enemyDef.radius, MAX_KIND_RADIUS)
+}
 
 /**
  * Zombies chase the player along the flow field (around the base, or to a wall to break it
@@ -49,7 +59,10 @@ export function updateEnemies(world: World, dt: number): void {
       if (kb * decay < KB_STOP) e.kbX = e.kbZ = 0
       if (kb > KB_STUN) continue
     }
-    const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1)
+    // Attacking bosses stand their ground (still separated below).
+    if (e.attack !== 0) continue
+    const kind = enemyKinds[e.kind]
+    const kindStep = step * (kind?.speedMul ?? 1)
     if (hidden) {
       wander(world, e, kindStep * def.wanderSpeed, dt)
       continue
@@ -59,9 +72,10 @@ export function updateEnemies(world: World, dt: number): void {
     flowDirection(world, e.x, e.z)
     let move = kindStep
     const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
+    const er = enemyRadius(world, e)
     if (flow.direct) move = Math.min(kindStep, toPlayer)
-    // Touching the player: attack animation (damage is in damage.ts).
-    if (toPlayer <= def.radius + world.playerDef.radius + ATTACK_REACH) e.attacking = true
+    // Touching the player: attack animation (damage is in damage.ts). Bosses set `attacking` in boss.ts.
+    if (!kind?.boss && toPlayer <= er + world.playerDef.radius + ATTACK_REACH) e.attacking = true
     e.x += flow.dx * move
     e.z += flow.dz * move
 
@@ -69,9 +83,9 @@ export function updateEnemies(world: World, dt: number): void {
     const slot = flow.nextSlot
     const slotDef: SlotDef | undefined = slot >= 0 ? world.map.slots?.[slot] : undefined
     if (slotDef) {
-      if (boxDistance(slotDef.box, e.x, e.z) <= def.radius + WALL_REACH) {
+      if (boxDistance(slotDef.box, e.x, e.z) <= er + WALL_REACH) {
         damageStructure(world, slot, def.wallDamage * dt)
-        e.attacking = true
+        if (!kind?.boss) e.attacking = true
       }
     }
   }
@@ -92,7 +106,7 @@ function wander(world: World, e: Enemy, step: number, dt: number): void {
       e.idle = false
       const angle = rng.range(0, Math.PI * 2)
       const dist = rng.range(1, WANDER_RADIUS)
-      const limit = world.arena.halfSize - world.enemyDef.radius
+      const limit = world.arena.halfSize - enemyRadius(world, e)
       e.wanderX = Math.max(-limit, Math.min(limit, e.x + Math.cos(angle) * dist))
       e.wanderZ = Math.max(-limit, Math.min(limit, e.z + Math.sin(angle) * dist))
       e.wanderTimer = rng.range(2, 4)
@@ -120,24 +134,23 @@ export function rebuildEnemyHash(world: World): void {
 
 function separate(world: World): void {
   const pool = world.enemies
-  const r = world.enemyDef.radius
-  const minDist = r * 2
+  const maxR = maxEnemyRadius(world)
   const p = world.player
-  const playerMin = r + world.playerDef.radius
-  const limit = world.arena.halfSize - r
   const buf = world.queryBuffer
 
   for (let i = 0; i < pool.length; i++) {
     const a = pool[i]
     if (!a?.active) continue
+    const ra = enemyRadius(world, a)
 
     // Zombie-zombie: each pair once (j > i), each side moves half the overlap.
-    const n = world.enemyHash.query(a.x, a.z, minDist, buf)
+    const n = world.enemyHash.query(a.x, a.z, ra + maxR, buf)
     for (let k = 0; k < n; k++) {
       const j = buf[k] ?? -1
       if (j <= i) continue
       const b = pool[j]
       if (!b?.active) continue
+      const minDist = ra + enemyRadius(world, b)
       const dx = b.x - a.x
       const dz = b.z - a.z
       const d = Math.hypot(dx, dz)
@@ -160,6 +173,7 @@ function separate(world: World): void {
     }
 
     // Zombie-player: zombies never overlap the player.
+    const playerMin = ra + world.playerDef.radius
     const pdx = a.x - p.x
     const pdz = a.z - p.z
     const pd = Math.hypot(pdx, pdz)
@@ -171,7 +185,8 @@ function separate(world: World): void {
     }
 
     // Walls, doors and props win over the crowd push.
-    resolveObstacles(world, a.x, a.z, r, false)
+    const limit = world.arena.halfSize - ra
+    resolveObstacles(world, a.x, a.z, ra, false)
     a.x = Math.max(-limit, Math.min(obstacleHit.x, limit))
     a.z = Math.max(-limit, Math.min(obstacleHit.z, limit))
   }
