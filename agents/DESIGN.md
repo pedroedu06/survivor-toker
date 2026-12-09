@@ -394,7 +394,19 @@ Overall status: [provisional] first boss in test (user, 2026-12-08). Models and 
   - **Rock throw** when the player is far: rips a boulder from the ground and throws it at where the player stands at release (frame 31). A hit takes **50 HP**.
   - **Slam ("porradão")** when the player is close: both fists down (impact at frame 20). A hit takes **60 HP**.
   - Takes much less melee knockback than zombies.
-- [open] Which key the brute drops, its reward (skin + special card in Story), and the Werewolf and Mage bosses.
+- [provisional] **Which boss comes** (user, 2026-12-09): on each boss round one boss is drawn with the seeded RNG when the round starts (`RoundState.bossKind`). The Werewolf has a **10% chance by day** and **60% by night** (`dayChance` / `nightChance` in `data/enemies.ts`, night per `isNight`); otherwise the Brute.
+- [provisional] **Werewolf** (`boss_werewolf`, user 2026-12-09). Test values in `data/enemies.ts`:
+  - Same HP rule as the Brute (100 at round 10, +50 every boss round). **Fastest enemy** (1.6x the walker, still slower than the player). No contact damage.
+  - **Howl entrance:** when it spawns it stands still and howls (`howl` clip, 2.33 s) before it hunts or attacks.
+  - **Claw combo** when close: fast 1-2 slash, **25 HP per hit** (frames 7 and 15), so up to **50 HP** if both land. The clip plays at **1.35x** (`clawSpeed`, ~0.8 s per combo) and the next combo starts after only **0.12 s** (user 2026-12-09: glued to him he must keep hitting). Within 3.5 m both bosses face the player instead of the way collisions push them.
+  - **Big Bad Wolf breath** (inspired by Little Red Riding Hood) when farther: inhales, then blows a gale **up to 10 m** in a cone in front of it (frames 16-36). It turns to the player while inhaling, then the aim locks ~0.2 s before the gale (dodge window). Hits once per blow for **30 HP**; walls do not stop it. Placeholder VFX: a flat translucent cone.
+  - Takes much less melee knockback, like the Brute.
+- [provisional] **Ranged and melee cooldowns are separate** for both bosses (user 2026-12-09): after a throw or a breath only the ranged attack waits its cooldown (`Enemy.rangedCooldown`); if the player comes close, the slam / claws start at once.
+- [provisional] **Attack warnings and feedback** (user, 2026-12-09), visual only (`render/bossView.ts`, `ui/hud.ts`), never gameplay state:
+  - **Ranged attacks are telegraphed on the ground** in red while they charge: the brute's throw shows a lane (1 m wide, `throwMaxRange` long) that follows the aim until the rock leaves the hands; the werewolf's breath shows the exact hit cone (10 m) during the inhale. An inner part fills up and pulses faster near the shot.
+  - **Brute slam ("porradão") makes the ground tremble:** at impact a dust shock ring spreads on the ground and the camera shakes (full within 6 m, fading to nothing at 22 m).
+  - **Werewolf claw marks:** each claw hit that reaches the player shows three **white** slash marks in the world, between the werewolf and the player (closer to the player), popping in and fading in ~0.45 s; the second hit is turned (other paw). Not on the screen/HUD (user, 2026-12-09).
+- [open] Which key each boss drops, their rewards (skin + special card in Story), and the Mage boss.
 
 ## Cards and build
 

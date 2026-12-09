@@ -74,7 +74,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const bossBar = el('div', 'hud-boss', top)
   bossBar.hidden = true
   const bossHeader = el('div', 'hud-boss-header', bossBar)
-  el('span', 'hud-boss-name', bossHeader).textContent = strings.bossBrute
+  const bossName = el('span', 'hud-boss-name', bossHeader)
   const bossValue = el('span', 'hud-boss-value', bossHeader)
   const bossTrack = el('div', 'hud-boss-track', bossBar)
   const bossFill = el('div', 'hud-boss-fill', bossTrack)
@@ -164,6 +164,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownLow = false
   let shownBossHp = -1
   let shownBossMax = -1
+  let shownBossId = ''
   let lastHurt = 0
   let lastReloading = false
   let bannerUntil = 0
@@ -250,14 +251,20 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       // Boss HP bar: shown while a boss is alive on the field.
       let bossHp = -1
       let bossMax = 100
+      let bossId = ''
       for (let i = 0; i < world.enemies.length; i++) {
         const e = world.enemies[i]
         if (!e?.active) continue
         const kind = enemyKinds[e.kind]
         if (!kind?.boss) continue
         bossHp = Math.ceil(e.hp)
+        bossId = kind.id
         bossMax = bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery) || 100
         break
+      }
+      if (bossId && bossId !== shownBossId) {
+        shownBossId = bossId
+        setText(bossName, strings.bossNames[bossId] ?? bossId)
       }
       if (bossHp !== shownBossHp || bossMax !== shownBossMax) {
         shownBossHp = bossHp

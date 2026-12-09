@@ -1,4 +1,5 @@
 import bossBruteUrl from '../../art/characters/boss_brute_game.glb?url'
+import bossWerewolfUrl from '../../art/characters/boss_werewolf_game.glb?url'
 import bruteRockUrl from '../../art/props/brute_rock.glb?url'
 
 /**
@@ -6,5 +7,5 @@ import bruteRockUrl from '../../art/props/brute_rock.glb?url'
  * at load time and `bossView.ts` imports `characters.ts`, so defining it there made a cycle
  * ("Cannot access 'BOSS_URLS' before initialization").
  */
-export { bossBruteUrl, bruteRockUrl }
-export const BOSS_URLS: readonly string[] = [bossBruteUrl, bruteRockUrl]
+export { bossBruteUrl, bossWerewolfUrl, bruteRockUrl }
+export const BOSS_URLS: readonly string[] = [bossBruteUrl, bossWerewolfUrl, bruteRockUrl]

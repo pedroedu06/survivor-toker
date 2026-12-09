@@ -1,5 +1,5 @@
 import type { Enemy, World } from '../core/world'
-import { KIND_BRUTE } from '../data/enemies'
+import { KIND_BRUTE, KIND_WEREWOLF } from '../data/enemies'
 import type { BoxDef } from '../data/maps'
 import { applyDamage } from './damage'
 import { KB_STUN } from './enemies'
@@ -8,12 +8,16 @@ import { pushOutOfBox } from './obstacles'
 export const BOSS_ATTACK_NONE = 0
 export const BOSS_ATTACK_SLAM = 1
 export const BOSS_ATTACK_THROW = 2
+/** Werewolf: entrance howl, 1-2 claw combo, Big Bad Wolf breath. */
+export const BOSS_ATTACK_HOWL = 3
+export const BOSS_ATTACK_CLAW = 4
+export const BOSS_ATTACK_BLOW = 5
 
 /** Forward offset (m) from the brute's center where the thrown boulder spawns on release. */
 const ROCK_SPAWN_OFFSET = 0.7
 
 /**
- * Boss AI and attacks (currently Zombie Brute) plus thrown boulders in flight.
+ * Boss AI and attacks (Zombie Brute, Werewolf) plus thrown boulders in flight.
  * Runs right after `updateEnemies` (which skips moving an attacking boss while still separating it)
  * and before `updatePlayerDamage`.
  */
@@ -24,7 +28,13 @@ export function updateBoss(world: World, dt: number): void {
 
   for (let i = 0; i < pool.length; i++) {
     const e = pool[i]
-    if (!e?.active || e.kind !== KIND_BRUTE) continue
+    if (!e?.active) continue
+    if (e.rangedCooldown > 0) e.rangedCooldown = Math.max(0, e.rangedCooldown - dt)
+    if (e.kind === KIND_WEREWOLF) {
+      updateWerewolf(world, e, dt)
+      continue
+    }
+    if (e.kind !== KIND_BRUTE) continue
 
     if (e.attack !== BOSS_ATTACK_NONE) {
       e.attackTimer += dt
@@ -63,7 +73,9 @@ export function updateBoss(world: World, dt: number): void {
           e.attack = BOSS_ATTACK_NONE
           e.attackTimer = 0
           e.attackDone = false
-          e.attackCooldown = def.throwCooldown
+          // Ranged cooldown only: the slam is ready right away if the player comes close.
+          e.attackCooldown = 0
+          e.rangedCooldown = def.throwCooldown
         }
       }
     } else {
@@ -78,7 +90,11 @@ export function updateBoss(world: World, dt: number): void {
           e.attackTimer = 0
           e.attackDone = false
           lockAim(e, dx, dz, dist)
-        } else if (dist >= def.throwMinRange && dist <= def.throwMaxRange) {
+        } else if (
+          e.rangedCooldown <= 0 &&
+          dist >= def.throwMinRange &&
+          dist <= def.throwMaxRange
+        ) {
           e.attack = BOSS_ATTACK_THROW
           e.attackTimer = 0
           e.attackDone = false
@@ -91,6 +107,103 @@ export function updateBoss(world: World, dt: number): void {
   }
 
   updateBossRocks(world, dt)
+}
+
+function updateWerewolf(world: World, e: Enemy, dt: number): void {
+  const def = world.werewolfDef
+  const p = world.player
+  const canHit = !p.hidden && world.round.phase !== 'failed'
+
+  if (e.attack !== BOSS_ATTACK_NONE) {
+    // The claw clip plays faster than authored (clip time advances by clawSpeed).
+    e.attackTimer += e.attack === BOSS_ATTACK_CLAW ? dt * def.clawSpeed : dt
+    if (e.attack === BOSS_ATTACK_HOWL) {
+      if (e.attackTimer >= def.howlDuration) endAttack(e, 0)
+    } else if (e.attack === BOSS_ATTACK_CLAW) {
+      // attackDone marks hit 1; the second hit is checked by crossing clawHit2 this step.
+      if (!e.attackDone && e.attackTimer >= def.clawHit1) {
+        e.attackDone = true
+        if (canHit && Math.hypot(p.x - e.x, p.z - e.z) <= def.clawHitRange) {
+          applyDamage(world, def.clawDamage)
+        }
+      }
+      if (e.attackTimer >= def.clawHit2 && e.attackTimer - dt * def.clawSpeed < def.clawHit2) {
+        if (canHit && Math.hypot(p.x - e.x, p.z - e.z) <= def.clawHitRange) {
+          applyDamage(world, def.clawDamage)
+        }
+      }
+      if (e.attackTimer >= def.clawDuration) endAttack(e, def.clawCooldown)
+    } else if (e.attack === BOSS_ATTACK_BLOW) {
+      // Inhale: keep turning to the player; the aim locks a moment before the gale (dodge window).
+      if (e.attackTimer < def.blowAimLock && !p.hidden) {
+        const dx = p.x - e.x
+        const dz = p.z - e.z
+        const dist = Math.hypot(dx, dz)
+        if (dist > 1e-6) {
+          e.aimX = dx / dist
+          e.aimZ = dz / dist
+        }
+      }
+      if (
+        !e.attackDone &&
+        canHit &&
+        e.attackTimer >= def.blowStart &&
+        e.attackTimer <= def.blowEnd
+      ) {
+        if (inBreathCone(world, e)) {
+          e.attackDone = true
+          applyDamage(world, def.blowDamage)
+        }
+      }
+      if (e.attackTimer >= def.blowDuration) {
+        // Ranged cooldown only: the claws are ready right away if the player comes close.
+        endAttack(e, 0)
+        e.rangedCooldown = def.blowCooldown
+      }
+    }
+  } else {
+    if (e.attackCooldown > 0) e.attackCooldown = Math.max(0, e.attackCooldown - dt)
+    const stunned = Math.hypot(e.kbX, e.kbZ) > KB_STUN
+    if (e.attackCooldown <= 0 && canHit && !stunned) {
+      const dx = p.x - e.x
+      const dz = p.z - e.z
+      const dist = Math.hypot(dx, dz)
+      if (dist <= def.clawRange) {
+        startAttack(e, BOSS_ATTACK_CLAW, dx, dz, dist)
+      } else if (e.rangedCooldown <= 0 && dist >= def.blowMinRange && dist <= def.blowMaxRange) {
+        startAttack(e, BOSS_ATTACK_BLOW, dx, dz, dist)
+      }
+    }
+  }
+
+  e.attacking = e.attack !== BOSS_ATTACK_NONE
+}
+
+/** True when the player overlaps the gale: a cone along the locked aim, up to `blowRange`. */
+function inBreathCone(world: World, e: Enemy): boolean {
+  const def = world.werewolfDef
+  const p = world.player
+  const pr = world.playerDef.radius
+  const dx = p.x - e.x
+  const dz = p.z - e.z
+  const along = dx * e.aimX + dz * e.aimZ
+  if (along < 0 || along > def.blowRange + pr) return false
+  const side = Math.abs(dx * e.aimZ - dz * e.aimX)
+  return side <= along * Math.tan(def.blowHalfAngle) + pr
+}
+
+function startAttack(e: Enemy, attack: number, dx: number, dz: number, dist: number): void {
+  e.attack = attack
+  e.attackTimer = 0
+  e.attackDone = false
+  lockAim(e, dx, dz, dist)
+}
+
+function endAttack(e: Enemy, cooldown: number): void {
+  e.attack = BOSS_ATTACK_NONE
+  e.attackTimer = 0
+  e.attackDone = false
+  e.attackCooldown = cooldown
 }
 
 function lockAim(e: Enemy, dx: number, dz: number, dist: number): void {

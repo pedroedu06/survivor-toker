@@ -1,7 +1,14 @@
 import type { World } from '../core/world'
 import { deckHasFlag } from '../data/cards'
-import { bossHpForRound, enemyKinds, KIND_BRUTE, KIND_KNIGHT, KIND_WALKER } from '../data/enemies'
+import {
+  bossHpForRound,
+  enemyKinds,
+  KIND_KNIGHT,
+  KIND_WALKER,
+  KIND_WEREWOLF,
+} from '../data/enemies'
 import type { SpawnPointDef } from '../data/maps'
+import { BOSS_ATTACK_HOWL } from './boss'
 import { enemyRadius } from './enemies'
 
 /**
@@ -39,11 +46,11 @@ export function spawnEnemy(world: World, forcedKind?: number): boolean {
   const dist = Math.sqrt(world.rng.next()) * world.map.spawnSpread
 
   e.kind = forcedKind ?? pickKind(world)
+  const kind = enemyKinds[e.kind]
   if (forcedKind === undefined) {
     if (e.kind === KIND_KNIGHT) world.round.knightsSpawned++
-    if (e.kind === KIND_BRUTE) world.round.bossSpawned++
+    if (kind?.boss) world.round.bossSpawned++
   }
-  const kind = enemyKinds[e.kind]
   const limit = world.arena.halfSize - enemyRadius(world, e)
   const x = clamp(point.x + Math.cos(angle) * dist, -limit, limit)
   const z = clamp(point.z + Math.sin(angle) * dist, -limit, limit)
@@ -65,10 +72,12 @@ export function spawnEnemy(world: World, forcedKind?: number): boolean {
   e.kbX = e.kbZ = 0
   e.wanderX = e.wanderZ = e.wanderTimer = 0
   e.idle = false
-  e.attack = 0
+  // The werewolf enters howling (stands still, no attacks) before it hunts.
+  e.attack = e.kind === KIND_WEREWOLF ? BOSS_ATTACK_HOWL : 0
   e.attackTimer = 0
   e.attackDone = false
   e.attackCooldown = 0
+  e.rangedCooldown = 0
   e.aimX = e.aimZ = 0
   world.activeEnemies++
   return true
@@ -80,7 +89,7 @@ export function spawnEnemy(world: World, forcedKind?: number): boolean {
  */
 function pickKind(world: World): number {
   const r = world.round
-  if (r.bossSpawned < r.bossTotal) return KIND_BRUTE
+  if (r.bossSpawned < r.bossTotal) return r.bossKind
   const knightsLeft = r.knightsTotal - r.knightsSpawned
   if (knightsLeft <= 0) return KIND_WALKER
   const left = Math.max(1, r.total - r.spawned)

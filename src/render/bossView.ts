@@ -1,44 +1,117 @@
-import { type AnimationAction, AnimationMixer, LoopOnce, type Object3D, type Scene } from 'three'
+import {
+  type AnimationAction,
+  AnimationMixer,
+  CanvasTexture,
+  CircleGeometry,
+  ConeGeometry,
+  DoubleSide,
+  LoopOnce,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  PlaneGeometry,
+  RingGeometry,
+  type Scene,
+  Sprite,
+  SpriteMaterial,
+} from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MAX_BOSS_ROCKS, type World } from '../core/world'
-import { KIND_BRUTE } from '../data/enemies'
-import { BOSS_ATTACK_NONE, BOSS_ATTACK_SLAM, BOSS_ATTACK_THROW } from '../systems/boss'
+import { type BruteDef, KIND_BRUTE, KIND_WEREWOLF, type WerewolfDef } from '../data/enemies'
+import {
+  BOSS_ATTACK_BLOW,
+  BOSS_ATTACK_CLAW,
+  BOSS_ATTACK_HOWL,
+  BOSS_ATTACK_NONE,
+  BOSS_ATTACK_SLAM,
+  BOSS_ATTACK_THROW,
+} from '../systems/boss'
+import { bossBruteUrl, bossWerewolfUrl, bruteRockUrl } from './bossUrls'
 import {
   type CharacterTemplate,
   cloneCharacter,
   type DeathSmoke,
   prepareCharacter,
 } from './characters'
-import { bossBruteUrl, bruteRockUrl } from './bossUrls'
 import { type FileProgress, onFile } from './loadProgress'
 import { vibrant } from './mapAssets'
 
-/** Files downloaded for the Zombie Brute and its thrown boulder (for the loading bar). */
+/** Files downloaded for the bosses and the brute's thrown boulder (for the loading bar). */
 export { BOSS_URLS } from './bossUrls'
 
 export type BossAssets = {
   brute: CharacterTemplate
+  werewolf: CharacterTemplate
   rock: Object3D
 }
 
 export type BossView = {
   update(world: World, alpha: number, dt: number): void
+  /** Camera shake offset (m) for this frame from the brute's slam tremor (0 when calm). */
+  shake(out: { x: number; z: number }): void
   dispose(): void
 }
 
-/** Small dedicated pool for Zombie Brutes (5.85k tris each — never allocated per enemy slot). */
-const BRUTE_POOL_SIZE = 2
-/** Death clip is 48 frames at 24 fps (2.0 s) + brief hold on the ground before poofing into smoke. */
-const BRUTE_CORPSE_DURATION = 3.2
+/** Small dedicated pool per boss kind (~6k tris each — never allocated per enemy slot). */
+const BOSS_POOL_SIZE = 2
+/** Death clip is ~2 s at 24 fps + brief hold on the ground before poofing into smoke. */
+const BOSS_CORPSE_DURATION = 3.2
+/** Clips that play once (the rest loop). */
+const ONCE_CLIPS = new Set(['death', 'slam', 'throw', 'hit', 'howl', 'claw', 'blow'])
+/** [provisional] Breath gale placeholder: snout height/offset, opacity, fade in/out (s). */
+const BREATH_Y = 1.35
+const BREATH_FORWARD = 0.6
+const BREATH_OPACITY = 0.32
+const BREATH_FADE = 0.15
+/** Flattens the gale cone into a wide sheet of wind. */
+const BREATH_FLATTEN = 0.4
+/** [provisional] Ground warning of ranged attacks (brute throw lane, werewolf breath cone). */
+const WARN_Y = 0.04
+const WARN_COLOR = 0xff3322
+const WARN_OPACITY = 0.18
+const WARN_FILL_OPACITY = 0.32
+const WARN_PULSE_HZ = 6
+/** Throw lane width (m): a bit wider than the boulder. */
+const THROW_LANE_WIDTH = 1.0
+/** [provisional] Slam tremor: shock ring on the ground + camera shake that fades with distance. */
+const SHOCK_DURATION = 0.55
+const SHOCK_RADIUS = 4.5
+const SHOCK_COLOR = 0xc9a26b
+const SHAKE_DURATION = 0.5
+const SHAKE_AMPLITUDE = 0.35
+const SHAKE_FALLOFF_NEAR = 6
+const SHAKE_FALLOFF_FAR = 22
+const SHAKE_HZ = 26
+/**
+ * [provisional] Werewolf claw marks: white slashes floating between the werewolf and the player on
+ * each claw hit that reaches the player (visual only). Position along wolf -> player, height, size.
+ */
+const CLAW_ALONG = 0.6
+const CLAW_Y = 0.9
+const CLAW_SIZE = 1.5
+const CLAW_DURATION = 0.45
 const MOVE_SPEED_MIN = 0.2
 const FADE = 0.16
 const ROCK_FLIGHT_Y = 1.1
 const ROCK_SPIN_X = 3.2
 const ROCK_SPIN_Z = 2.1
 
-type BruteInstance = {
+type BossInstance = {
+  kind: number
   root: Object3D
   heldRock: Object3D | null
+  breath: Mesh | null
+  /** Ground warning (outline + filling part) of the ranged attack, child of the root. */
+  warn: Mesh | null
+  warnFill: Mesh | null
+  /** Slam shock ring (in the scene, placed at the impact). */
+  shock: Mesh | null
+  shockTimer: number
+  lastDone: boolean
+  /** Claw marks sprite (werewolf only, in the scene) and the combo hit already shown. */
+  claw: Sprite | null
+  clawTimer: number
+  clawStage: number
   mixer: AnimationMixer
   actions: Map<string, AnimationAction>
   current: AnimationAction | null
@@ -54,26 +127,167 @@ type BruteInstance = {
   corpseTimer: number
 }
 
-/** Loads the Zombie Brute game model and its thrown rock prop (vibrant Lambert materials). */
+/** Loads the boss game models and the brute's rock prop (vibrant Lambert materials). */
 export async function loadBossAssets(progress?: FileProgress): Promise<BossAssets> {
   const loader = new GLTFLoader()
-  const [bruteGltf, rockGltf] = await Promise.all([
+  const [bruteGltf, werewolfGltf, rockGltf] = await Promise.all([
     loader.loadAsync(bossBruteUrl, onFile(progress, bossBruteUrl)),
+    loader.loadAsync(bossWerewolfUrl, onFile(progress, bossWerewolfUrl)),
     loader.loadAsync(bruteRockUrl, onFile(progress, bruteRockUrl)),
   ])
   vibrant(rockGltf.scene)
   return {
     brute: prepareCharacter(bruteGltf),
+    werewolf: prepareCharacter(werewolfGltf),
     rock: rockGltf.scene,
   }
 }
 
-function makeBruteInstance(scene: Scene, assets: BossAssets): BruteInstance {
-  const { root } = cloneCharacter(assets.brute)
+/**
+ * [provisional] Big Bad Wolf breath placeholder: a flat translucent cone from the snout that
+ * matches the gameplay cone (`blowRange`, `blowHalfAngle`). Child of the boss root, so it follows
+ * the locked aim yaw.
+ */
+function makeBreath(def: WerewolfDef): Mesh {
+  const length = def.blowRange
+  const radius = Math.tan(def.blowHalfAngle) * length
+  const geometry = new ConeGeometry(radius, length, 20, 1, true)
+  // Apex at the origin, opening along +Z (the model's forward).
+  geometry.rotateX(-Math.PI / 2)
+  geometry.translate(0, 0, length / 2)
+  const material = new MeshBasicMaterial({
+    color: 0xdff1ff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(0, BREATH_Y, BREATH_FORWARD)
+  mesh.scale.set(1, BREATH_FLATTEN, 1)
+  mesh.visible = false
+  return mesh
+}
+
+function warnMaterial(opacity: number): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    color: WARN_COLOR,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+}
+
+/**
+ * Flat ground warning pointing along +Z from the boss (lane for the throw, sector for the breath).
+ * Returns the outline and the part that fills up as the attack charges (scaled on Z).
+ */
+function makeWarning(kind: number, bruteDef: BruteDef, wolfDef: WerewolfDef): [Mesh, Mesh] {
+  const make = (opacity: number) => {
+    let geometry: PlaneGeometry | CircleGeometry
+    if (kind === KIND_WEREWOLF) {
+      const a = wolfDef.blowHalfAngle
+      // Sector centered on +Z once laid flat (circle angles start at +X, counter-clockwise).
+      geometry = new CircleGeometry(wolfDef.blowRange, 24, Math.PI / 2 - a, a * 2)
+    } else {
+      geometry = new PlaneGeometry(THROW_LANE_WIDTH, bruteDef.throwMaxRange)
+      geometry.translate(0, bruteDef.throwMaxRange / 2, 0)
+    }
+    // Lay flat: local +Y becomes +Z (forward).
+    geometry.rotateX(Math.PI / 2)
+    const mesh = new Mesh(geometry, warnMaterial(opacity))
+    mesh.position.y = WARN_Y
+    mesh.visible = false
+    mesh.renderOrder = 1
+    return mesh
+  }
+  return [make(WARN_OPACITY), make(WARN_FILL_OPACITY)]
+}
+
+/** Three white curved slashes drawn once on a canvas (shared texture for every claw sprite). */
+let clawTexture: CanvasTexture | null = null
+function getClawTexture(): CanvasTexture {
+  if (clawTexture) return clawTexture
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#ffffff'
+    ctx.shadowColor = 'rgba(255,255,255,0.8)'
+    ctx.shadowBlur = 6
+    for (let i = 0; i < 3; i++) {
+      const o = (i - 1) * 26
+      ctx.lineWidth = i === 1 ? 9 : 7
+      ctx.beginPath()
+      ctx.moveTo(30 + o, 14)
+      ctx.quadraticCurveTo(52 + o, 64, 98 + o, 114)
+      ctx.stroke()
+    }
+  }
+  clawTexture = new CanvasTexture(canvas)
+  return clawTexture
+}
+
+function makeClaw(): Sprite {
+  const sprite = new Sprite(
+    new SpriteMaterial({ map: getClawTexture(), transparent: true, depthWrite: false }),
+  )
+  sprite.visible = false
+  sprite.renderOrder = 2
+  return sprite
+}
+
+function makeShock(): Mesh {
+  const geometry = new RingGeometry(0.8, 1, 32)
+  geometry.rotateX(-Math.PI / 2)
+  const mesh = new Mesh(
+    geometry,
+    new MeshBasicMaterial({
+      color: SHOCK_COLOR,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  )
+  mesh.position.y = WARN_Y
+  mesh.visible = false
+  return mesh
+}
+
+function makeBossInstance(
+  scene: Scene,
+  assets: BossAssets,
+  kind: number,
+  world: World,
+): BossInstance {
+  const template = kind === KIND_WEREWOLF ? assets.werewolf : assets.brute
+  const { root } = cloneCharacter(template)
   root.visible = false
   scene.add(root)
 
-  const socket = root.getObjectByName('rock_socket')
+  let breath: Mesh | null = null
+  if (kind === KIND_WEREWOLF) {
+    breath = makeBreath(world.werewolfDef)
+    root.add(breath)
+  }
+  const [warn, warnFill] = makeWarning(kind, world.bruteDef, world.werewolfDef)
+  root.add(warn, warnFill)
+  let shock: Mesh | null = null
+  if (kind === KIND_BRUTE) {
+    shock = makeShock()
+    scene.add(shock)
+  }
+  let claw: Sprite | null = null
+  if (kind === KIND_WEREWOLF) {
+    claw = makeClaw()
+    scene.add(claw)
+  }
+
+  const socket = kind === KIND_BRUTE ? root.getObjectByName('rock_socket') : undefined
   let heldRock: Object3D | null = null
   if (socket) {
     heldRock = assets.rock.clone(true)
@@ -84,9 +298,11 @@ function makeBruteInstance(scene: Scene, assets: BossAssets): BruteInstance {
 
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
-  for (const [name, clip] of assets.brute.clips) {
+  for (const [name, clip] of template.clips) {
     const action = mixer.clipAction(clip)
-    if (name === 'death' || name === 'slam' || name === 'throw' || name === 'hit') {
+    // The sim plays the werewolf claw faster than authored (attack timer = clip time).
+    if (name === 'claw') action.timeScale = world.werewolfDef.clawSpeed
+    if (ONCE_CLIPS.has(name)) {
       action.setLoop(LoopOnce, 1)
       action.clampWhenFinished = name !== 'hit'
     }
@@ -94,8 +310,18 @@ function makeBruteInstance(scene: Scene, assets: BossAssets): BruteInstance {
   }
 
   return {
+    kind,
     root,
     heldRock,
+    breath,
+    warn,
+    warnFill,
+    shock,
+    shockTimer: 0,
+    lastDone: false,
+    claw,
+    clawTimer: 0,
+    clawStage: 0,
     mixer,
     actions,
     current: null,
@@ -112,9 +338,41 @@ function makeBruteInstance(scene: Scene, assets: BossAssets): BruteInstance {
   }
 }
 
+/** Center distance under which a boss faces the player instead of its movement. */
+function faceRange(world: World, kind: number): number {
+  return kind === KIND_WEREWOLF ? world.werewolfDef.faceRange : world.bruteDef.slamRange + 1
+}
+
+/** Clip for a boss attack (empty when none). */
+function attackClip(attack: number): string {
+  switch (attack) {
+    case BOSS_ATTACK_SLAM:
+      return 'slam'
+    case BOSS_ATTACK_THROW:
+      return 'throw'
+    case BOSS_ATTACK_HOWL:
+      return 'howl'
+    case BOSS_ATTACK_CLAW:
+      return 'claw'
+    case BOSS_ATTACK_BLOW:
+      return 'blow'
+    default:
+      return ''
+  }
+}
+
+/** Breath gale opacity for a blow at `t` seconds (fades in/out around the gale window). */
+function breathOpacity(def: WerewolfDef, t: number): number {
+  if (t < def.blowStart || t > def.blowEnd + BREATH_FADE) return 0
+  const fadeIn = Math.min(1, (t - def.blowStart) / BREATH_FADE)
+  const fadeOut = t > def.blowEnd ? 1 - (t - def.blowEnd) / BREATH_FADE : 1
+  return BREATH_OPACITY * Math.max(0, Math.min(fadeIn, fadeOut))
+}
+
 /**
- * Renders active Zombie Brutes (small pool of 2) and their in-flight boulders (`world.bossRocks`,
- * pool of 8), reusing the shared death smoke on corpse cleanup.
+ * Renders active bosses (a small pool of 2 per kind: Zombie Brute, Werewolf), the werewolf's breath
+ * and the brute's in-flight boulders (`world.bossRocks`, pool of 8), reusing the shared death smoke
+ * on corpse cleanup.
  */
 export function createBossView(
   scene: Scene,
@@ -122,9 +380,12 @@ export function createBossView(
   assets: BossAssets,
   smoke?: DeathSmoke | null,
 ): BossView {
-  const pool: BruteInstance[] = Array.from({ length: BRUTE_POOL_SIZE }, () =>
-    makeBruteInstance(scene, assets),
-  )
+  const pool: BossInstance[] = []
+  for (const kind of [KIND_BRUTE, KIND_WEREWOLF]) {
+    for (let i = 0; i < BOSS_POOL_SIZE; i++) {
+      pool.push(makeBossInstance(scene, assets, kind, world))
+    }
+  }
   const rockCount = Math.max(MAX_BOSS_ROCKS, world.bossRocks.length)
   const rockMeshes: Object3D[] = Array.from({ length: rockCount }, () => {
     const mesh = assets.rock.clone(true)
@@ -134,8 +395,120 @@ export function createBossView(
   })
 
   let lastTick = world.tick
+  let shakeTimer = 0
+  let shakeStrength = 0
+  let shakeTime = 0
 
-  const switchTo = (inst: BruteInstance, name: string, time = 0, forceRestart = false) => {
+  const hideWarning = (inst: BossInstance) => {
+    if (inst.warn) inst.warn.visible = false
+    if (inst.warnFill) inst.warnFill.visible = false
+  }
+
+  /**
+   * Ground warning while a ranged attack charges: shown from the attack start until the rock leaves
+   * the hands / the gale starts; the inner part fills up and pulses faster near the end.
+   */
+  const updateWarning = (
+    inst: BossInstance,
+    world: World,
+    attack: number,
+    t: number,
+    done: boolean,
+  ) => {
+    let progress = -1
+    if (attack === BOSS_ATTACK_THROW && !done) progress = t / world.bruteDef.throwRelease
+    else if (attack === BOSS_ATTACK_BLOW && t < world.werewolfDef.blowStart) {
+      progress = t / world.werewolfDef.blowStart
+    }
+    if (progress < 0 || !inst.warn || !inst.warnFill) {
+      hideWarning(inst)
+      return
+    }
+    const p = Math.max(0.02, Math.min(1, progress))
+    const pulse = 0.75 + 0.25 * Math.sin(t * WARN_PULSE_HZ * Math.PI * 2 * (0.5 + p))
+    inst.warn.visible = true
+    inst.warnFill.visible = true
+    inst.warnFill.scale.set(1, 1, p)
+    ;(inst.warn.material as MeshBasicMaterial).opacity = WARN_OPACITY * pulse
+    ;(inst.warnFill.material as MeshBasicMaterial).opacity = WARN_FILL_OPACITY * pulse
+  }
+
+  /** Slam impact: shock ring at the boss and a camera shake that fades with distance to the player. */
+  const startTremor = (inst: BossInstance, world: World) => {
+    if (inst.shock) {
+      inst.shockTimer = SHOCK_DURATION
+      inst.shock.position.x = inst.x + Math.sin(inst.yaw) * 0.9
+      inst.shock.position.z = inst.z + Math.cos(inst.yaw) * 0.9
+    }
+    const p = world.player
+    const d = Math.hypot(p.x - inst.x, p.z - inst.z)
+    const k =
+      d <= SHAKE_FALLOFF_NEAR
+        ? 1
+        : Math.max(0, 1 - (d - SHAKE_FALLOFF_NEAR) / (SHAKE_FALLOFF_FAR - SHAKE_FALLOFF_NEAR))
+    if (k > 0 && k >= shakeStrength * (shakeTimer / SHAKE_DURATION)) {
+      shakeStrength = k
+      shakeTimer = SHAKE_DURATION
+    }
+  }
+
+  /**
+   * Claw combo: when a hit moment passes (and reaches the player, as in the sim) show white slash
+   * marks between the werewolf and the player; the second hit is mirrored (other paw).
+   */
+  const updateClawHits = (inst: BossInstance, world: World, attack: number, t: number) => {
+    if (!inst.claw) return
+    if (attack !== BOSS_ATTACK_CLAW) {
+      inst.clawStage = 0
+      return
+    }
+    const def = world.werewolfDef
+    const stage = t >= def.clawHit2 ? 2 : t >= def.clawHit1 ? 1 : 0
+    if (stage > inst.clawStage) {
+      const p = world.player
+      if (!p.hidden && Math.hypot(p.x - inst.x, p.z - inst.z) <= def.clawHitRange) {
+        inst.claw.position.set(
+          inst.x + (p.x - inst.x) * CLAW_ALONG,
+          CLAW_Y,
+          inst.z + (p.z - inst.z) * CLAW_ALONG,
+        )
+        inst.claw.material.rotation = stage === 2 ? Math.PI / 2 : 0
+        inst.clawTimer = CLAW_DURATION
+      }
+    }
+    inst.clawStage = stage
+  }
+
+  const updateClawMarks = (inst: BossInstance, dt: number) => {
+    if (!inst.claw) return
+    if (inst.clawTimer <= 0) {
+      inst.claw.visible = false
+      return
+    }
+    inst.clawTimer = Math.max(0, inst.clawTimer - dt)
+    const k = 1 - inst.clawTimer / CLAW_DURATION
+    // Pops in fast, then fades.
+    const s = CLAW_SIZE * (0.7 + 0.3 * Math.min(1, k * 5))
+    inst.claw.visible = true
+    inst.claw.scale.set(s, s, 1)
+    inst.claw.material.opacity = 1 - k * k
+  }
+
+  const updateShock = (inst: BossInstance, dt: number) => {
+    if (!inst.shock) return
+    if (inst.shockTimer <= 0) {
+      inst.shock.visible = false
+      return
+    }
+    inst.shockTimer = Math.max(0, inst.shockTimer - dt)
+    const k = 1 - inst.shockTimer / SHOCK_DURATION
+    const r = 0.6 + k * SHOCK_RADIUS
+    inst.shock.visible = inst.shockTimer > 0
+    inst.shock.scale.set(r, 1, r)
+    ;(inst.shock.material as MeshBasicMaterial).opacity = 0.7 * (1 - k)
+  }
+
+  const switchTo = (inst: BossInstance, name: string, time = 0, forceRestart = false) => {
     const next = inst.actions.get(name)
     if (!next) return
     if (!forceRestart && next === inst.current) return
@@ -148,13 +521,16 @@ export function createBossView(
     inst.currentName = name
   }
 
-  const startCorpse = (inst: BruteInstance) => {
+  const startCorpse = (inst: BossInstance) => {
     inst.mode = 'corpse'
     inst.slot = -1
     inst.spawnId = 0
     inst.lastAttack = BOSS_ATTACK_NONE
-    inst.corpseTimer = BRUTE_CORPSE_DURATION
+    inst.corpseTimer = BOSS_CORPSE_DURATION
     if (inst.heldRock) inst.heldRock.visible = false
+    if (inst.breath) inst.breath.visible = false
+    hideWarning(inst)
+    inst.lastDone = false
     inst.root.visible = true
     inst.root.position.set(inst.x, 0, inst.z)
     inst.root.rotation.y = inst.yaw
@@ -184,18 +560,28 @@ export function createBossView(
       inst.mixer.stopAllAction()
       inst.root.visible = false
       if (inst.heldRock) inst.heldRock.visible = false
+      if (inst.breath) inst.breath.visible = false
+      hideWarning(inst)
+      inst.lastDone = false
+      inst.shockTimer = 0
+      if (inst.shock) inst.shock.visible = false
+      inst.clawTimer = 0
+      inst.clawStage = 0
+      if (inst.claw) inst.claw.visible = false
     }
     for (const rock of rockMeshes) rock.visible = false
+    shakeTimer = 0
+    shakeStrength = 0
   }
 
-  const acquireInstance = (): BruteInstance | null => {
+  const acquireInstance = (kind: number): BossInstance | null => {
     for (const inst of pool) {
-      if (inst.mode === 'free') return inst
+      if (inst.kind === kind && inst.mode === 'free') return inst
     }
-    // Reuse the oldest corpse if another brute spawns while one is still lying on the ground.
-    let oldest: BruteInstance | null = null
+    // Reuse the oldest corpse if another boss spawns while one is still lying on the ground.
+    let oldest: BossInstance | null = null
     for (const inst of pool) {
-      if (inst.mode !== 'corpse') continue
+      if (inst.kind !== kind || inst.mode !== 'corpse') continue
       if (!oldest || inst.corpseTimer < oldest.corpseTimer) oldest = inst
     }
     return oldest
@@ -203,25 +589,25 @@ export function createBossView(
 
   return {
     update(world, alpha, dt) {
-      // Run restarted: clear live brutes, corpses and boulders without triggering death clips.
+      // Run restarted: clear live bosses, corpses and boulders without triggering death clips.
       if (world.tick < lastTick) resetAll()
       lastTick = world.tick
 
       const p = world.player
 
-      // 1. Check whether any currently tracked live brute died or had its slot reused.
+      // 1. Check whether any currently tracked live boss died or had its slot reused.
       for (const inst of pool) {
         if (inst.mode !== 'live') continue
         const e = world.enemies[inst.slot]
-        if (!e?.active || e.spawnId !== inst.spawnId || e.kind !== KIND_BRUTE) {
+        if (!e?.active || e.spawnId !== inst.spawnId || e.kind !== inst.kind) {
           startCorpse(inst)
         }
       }
 
-      // 2. Assign any newly spawned brute enemy to a pool instance.
+      // 2. Assign any newly spawned boss to a pool instance of its kind.
       for (let i = 0; i < world.enemies.length; i++) {
         const e = world.enemies[i]
-        if (!e?.active || e.kind !== KIND_BRUTE) continue
+        if (!e?.active || (e.kind !== KIND_BRUTE && e.kind !== KIND_WEREWOLF)) continue
         let tracked = false
         for (const inst of pool) {
           if (inst.mode === 'live' && inst.slot === i && inst.spawnId === e.spawnId) {
@@ -230,8 +616,8 @@ export function createBossView(
           }
         }
         if (tracked) continue
-        const inst = acquireInstance()
-        if (!inst) break
+        const inst = acquireInstance(e.kind)
+        if (!inst) continue
         inst.mode = 'live'
         inst.slot = i
         inst.spawnId = e.spawnId
@@ -244,11 +630,12 @@ export function createBossView(
         inst.mixer.stopAllAction()
         inst.current = null
         inst.currentName = ''
-        switchTo(inst, 'walk', 0, true)
+        const entry = attackClip(e.attack)
+        switchTo(inst, entry || 'walk', e.attackTimer, true)
         inst.mixer.update(0)
       }
 
-      // 3. Update live brutes and corpses.
+      // 3. Update live bosses and corpses.
       for (const inst of pool) {
         if (inst.mode === 'live') {
           const e = world.enemies[inst.slot]
@@ -262,6 +649,9 @@ export function createBossView(
           if (e.attack !== BOSS_ATTACK_NONE) {
             if (e.aimX !== 0 || e.aimZ !== 0) inst.yaw = Math.atan2(e.aimX, e.aimZ)
             else inst.yaw = Math.atan2(p.x - x, p.z - z)
+          } else if (Math.hypot(p.x - x, p.z - z) <= faceRange(world, inst.kind)) {
+            // Close to the player: face them, never the direction collisions push it to.
+            inst.yaw = Math.atan2(p.x - x, p.z - z)
           } else if (speed > MOVE_SPEED_MIN) {
             inst.yaw = Math.atan2(vx, vz)
           }
@@ -276,8 +666,21 @@ export function createBossView(
             inst.heldRock.visible = e.attack === BOSS_ATTACK_THROW && !e.attackDone
           }
 
-          if (e.attack === BOSS_ATTACK_SLAM || e.attack === BOSS_ATTACK_THROW) {
-            const clipName = e.attack === BOSS_ATTACK_SLAM ? 'slam' : 'throw'
+          if (inst.breath) {
+            const opacity =
+              e.attack === BOSS_ATTACK_BLOW ? breathOpacity(world.werewolfDef, e.attackTimer) : 0
+            inst.breath.visible = opacity > 0
+            ;(inst.breath.material as MeshBasicMaterial).opacity = opacity
+          }
+
+          updateWarning(inst, world, e.attack, e.attackTimer, e.attackDone)
+          if (e.attack === BOSS_ATTACK_SLAM && e.attackDone && !inst.lastDone)
+            startTremor(inst, world)
+          inst.lastDone = e.attackDone
+          updateClawHits(inst, world, e.attack, e.attackTimer)
+
+          const clipName = attackClip(e.attack)
+          if (clipName) {
             const restarted = inst.lastAttack !== e.attack || inst.currentName !== clipName
             if (restarted) {
               switchTo(inst, clipName, e.attackTimer, true)
@@ -289,7 +692,7 @@ export function createBossView(
               )
             }
           } else if (speed > MOVE_SPEED_MIN) {
-            switchTo(inst, 'walk')
+            switchTo(inst, inst.kind === KIND_WEREWOLF ? 'run' : 'walk')
           } else {
             switchTo(inst, 'idle')
           }
@@ -313,6 +716,12 @@ export function createBossView(
             smoke?.spawn(inst.x, inst.z, inst.yaw)
           }
         }
+        updateShock(inst, dt)
+        updateClawMarks(inst, dt)
+      }
+      if (shakeTimer > 0) {
+        shakeTimer = Math.max(0, shakeTimer - dt)
+        shakeTime += dt
       }
 
       // 4. Update in-flight boulders.
@@ -334,13 +743,40 @@ export function createBossView(
         }
       }
     },
+    shake(out) {
+      if (shakeTimer <= 0) {
+        out.x = out.z = 0
+        return
+      }
+      const a = SHAKE_AMPLITUDE * shakeStrength * (shakeTimer / SHAKE_DURATION)
+      const w = shakeTime * SHAKE_HZ * Math.PI * 2
+      out.x = a * Math.sin(w)
+      out.z = a * Math.sin(w * 1.37 + 1.1)
+    },
     dispose() {
       for (const inst of pool) {
+        for (const m of [inst.warn, inst.warnFill, inst.shock]) {
+          if (!m) continue
+          m.removeFromParent()
+          m.geometry.dispose()
+          ;(m.material as MeshBasicMaterial).dispose()
+        }
+        if (inst.claw) {
+          inst.claw.removeFromParent()
+          inst.claw.material.dispose()
+        }
         inst.mixer.stopAllAction()
         inst.mixer.uncacheRoot(inst.root)
         inst.root.removeFromParent()
       }
       for (const rock of rockMeshes) rock.removeFromParent()
+      clawTexture?.dispose()
+      clawTexture = null
+      for (const inst of pool) {
+        if (!inst.breath) continue
+        inst.breath.geometry.dispose()
+        ;(inst.breath.material as MeshBasicMaterial).dispose()
+      }
     },
   }
 }

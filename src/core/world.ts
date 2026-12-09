@@ -4,7 +4,15 @@ import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
 import type { CharacterDef } from '../data/characters'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
-import { type BruteDef, brute as defaultBrute, type EnemyDef, walker } from '../data/enemies'
+import {
+  type BruteDef,
+  brute as defaultBrute,
+  werewolf as defaultWerewolf,
+  type EnemyDef,
+  KIND_BRUTE,
+  type WerewolfDef,
+  walker,
+} from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
 import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
@@ -155,7 +163,7 @@ export type Enemy = {
   prevX: number
   prevZ: number
   hp: number
-  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight, 2 brute). */
+  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight, 2 brute, 3 werewolf). */
   kind: number
   /** Hitting the player or a wall this step (render: attack animation). Not gameplay state. */
   attacking: boolean
@@ -167,7 +175,7 @@ export type Enemy = {
   wanderZ: number
   wanderTimer: number
   idle: boolean
-  /** Boss attack in progress: 0 none, 1 slam, 2 throw. */
+  /** Boss attack in progress (`BOSS_ATTACK_*` in systems/boss.ts; 0 none). */
   attack: number
   /** Seconds since the current boss attack started. */
   attackTimer: number
@@ -175,6 +183,8 @@ export type Enemy = {
   attackDone: boolean
   /** Seconds until the boss may start another attack. */
   attackCooldown: number
+  /** Seconds until the boss may use its ranged attack again (melee only waits `attackCooldown`). */
+  rangedCooldown: number
   /** Locked aim/facing unit vector for the current boss attack. */
   aimX: number
   aimZ: number
@@ -217,6 +227,8 @@ export type RoundState = {
   /** Bosses in this round and how many already spawned. */
   bossTotal: number
   bossSpawned: number
+  /** Which boss kind this round brings (drawn when the round starts). */
+  bossKind: number
   /** Seconds between spawns this round. */
   spawnInterval: number
   /** Why the run ended, when phase is 'failed'. */
@@ -245,6 +257,7 @@ export type World = {
   initialWeapon: WeaponDef
   enemyDef: EnemyDef
   bruteDef: BruteDef
+  werewolfDef: WerewolfDef
   spawnDef: SpawnDef
   roundsDef: RoundsDef
   round: RoundState
@@ -345,6 +358,7 @@ export type WorldOptions = {
   loadout?: readonly WeaponDef[]
   enemyDef?: EnemyDef
   bruteDef?: BruteDef
+  werewolfDef?: WerewolfDef
   spawnDef?: SpawnDef
   roundsDef?: RoundsDef
   economyDef?: EconomyDef
@@ -371,6 +385,7 @@ function initialRound(): RoundState {
     knightsSpawned: 0,
     bossTotal: 0,
     bossSpawned: 0,
+    bossKind: KIND_BRUTE,
     spawnInterval: 0,
     failReason: null,
     lastReward: 0,
@@ -490,6 +505,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.attackTimer = 0
     e.attackDone = false
     e.attackCooldown = 0
+    e.rangedCooldown = 0
     e.aimX = e.aimZ = 0
   }
   world.activeProjectiles = 0
@@ -602,6 +618,7 @@ export function createWorld(options: WorldOptions = {}): World {
       attackTimer: 0,
       attackDone: false,
       attackCooldown: 0,
+      rangedCooldown: 0,
       aimX: 0,
       aimZ: 0,
     })
@@ -627,6 +644,7 @@ export function createWorld(options: WorldOptions = {}): World {
     initialWeapon: weapon,
     enemyDef,
     bruteDef: options.bruteDef ?? defaultBrute,
+    werewolfDef: options.werewolfDef ?? defaultWerewolf,
     spawnDef: options.spawnDef ?? defaultSpawn,
     roundsDef: options.roundsDef ?? defaultRounds,
     round: initialRound(),

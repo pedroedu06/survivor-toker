@@ -34,7 +34,7 @@ export const enemies = { walker } as const
  * above (radius, damage) and scale life/speed; bosses override radius, fixed HP and contact damage.
  */
 export type EnemyKindDef = {
-  id: 'walker' | 'knight' | 'brute'
+  id: 'walker' | 'knight' | 'brute' | 'werewolf'
   hpMul: number
   speedMul: number
   /** Armor stops piercing shots (unless the weapon pierces armor). */
@@ -67,6 +67,18 @@ export const enemyKinds: readonly EnemyKindDef[] = [
     contactDamage: 0,
     boss: true,
   },
+  // Second boss: same HP rule as the brute, the fastest enemy (still slower than the player), attack-only.
+  {
+    id: 'werewolf',
+    hpMul: 1,
+    speedMul: 1.6,
+    armored: false,
+    radius: 0.82,
+    fixedHp: 100,
+    hpPerBossRound: 50,
+    contactDamage: 0,
+    boss: true,
+  },
 ]
 
 /**
@@ -84,6 +96,7 @@ export function bossHpForRound(kind: EnemyKindDef, round: number, bossEvery: num
 export const KIND_WALKER = 0
 export const KIND_KNIGHT = 1
 export const KIND_BRUTE = 2
+export const KIND_WEREWOLF = 3
 
 /** Largest explicit per-kind collision radius (for broad-phase hash queries). */
 export const MAX_KIND_RADIUS = enemyKinds.reduce((max, k) => Math.max(max, k.radius ?? 0), 0)
@@ -135,4 +148,72 @@ export const brute: BruteDef = {
   rockRadius: 0.35,
   rockDamage: 50,
   rockLife: 2.0,
+}
+
+/** [provisional] Attack tuning for the Werewolf boss (`boss_werewolf`). Tune by playing. */
+export type WerewolfDef = {
+  /** Chance that a boss round brings the werewolf instead of the brute, by day and by night. */
+  dayChance: number
+  nightChance: number
+  /** Entrance howl (56 frames at 24 fps): stands still, no attacks. */
+  howlDuration: number
+  /** Start the claw combo when center distance to player <= this (m). */
+  clawRange: number
+  /** Claw clip playback speed (1 = as authored). Hit and duration times below are clip times. */
+  clawSpeed: number
+  /** Hit moments in the claw clip (frames 7 and 15 at 24 fps), in seconds. */
+  clawHit1: number
+  clawHit2: number
+  /** Total duration of the claw clip (26 frames at 24 fps), in seconds. */
+  clawDuration: number
+  /** Damage per claw hit (two hits = full combo). */
+  clawDamage: number
+  /** Player takes a claw hit if still within this center distance at the hit moment (m). */
+  clawHitRange: number
+  /** Real seconds between combos. */
+  clawCooldown: number
+  /** Bosses turn to face the player (not their sliding direction) within this center distance (m). */
+  faceRange: number
+  /** Start the breath when player center distance is between min and max (m). */
+  blowMinRange: number
+  blowMaxRange: number
+  /** The inhale turns to the player until this moment (s), then the aim locks: a short dodge window. */
+  blowAimLock: number
+  /** Gale window in the blow clip (frames 16-36 at 24 fps), in seconds. */
+  blowStart: number
+  blowEnd: number
+  /** Total duration of the blow clip (48 frames at 24 fps), in seconds. */
+  blowDuration: number
+  /** Gale reach from the werewolf's center (m) and cone half-angle (radians). */
+  blowRange: number
+  blowHalfAngle: number
+  /** Damage of one blow (hits at most once per blow). */
+  blowDamage: number
+  blowCooldown: number
+}
+
+export const werewolf: WerewolfDef = {
+  dayChance: 0.1,
+  nightChance: 0.6,
+  howlDuration: 2.333,
+  // Werewolf radius (0.82) + player radius (0.45) + ~0.7 m reach.
+  clawRange: 2.3,
+  clawSpeed: 1.35,
+  clawHit1: 0.292,
+  clawHit2: 0.625,
+  clawDuration: 1.083,
+  clawDamage: 25,
+  clawHitRange: 2.4,
+  clawCooldown: 0.12,
+  faceRange: 3.5,
+  blowMinRange: 3.5,
+  blowMaxRange: 9,
+  blowAimLock: 0.45,
+  blowStart: 0.667,
+  blowEnd: 1.5,
+  blowDuration: 2.0,
+  blowRange: 10,
+  blowHalfAngle: 0.38,
+  blowDamage: 30,
+  blowCooldown: 4,
 }

@@ -59,6 +59,7 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   small(roundRow, '+10 zumbis', () => actions.dev('spawn:10'))
   small(roundRow, '+50 zumbis', () => actions.dev('spawn:50'))
   small(roundRow, '+1 boss', () => actions.dev('boss'))
+  small(roundRow, '+1 lobisomem', () => actions.dev('boss:werewolf'))
   // Infinite time: the round / intermission clock stops (the game keeps running).
   const freezeButton = small(roundRow, 'Tempo: normal', () =>
     actions.dev(freezeOn ? 'freeze:0' : 'freeze:1'),

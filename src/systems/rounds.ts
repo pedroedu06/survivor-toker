@@ -1,7 +1,9 @@
 import type { InputState } from '../core/input'
 import type { World } from '../core/world'
+import { KIND_BRUTE, KIND_WEREWOLF } from '../data/enemies'
 import { activePointCount } from '../data/maps'
 import { isBossRound, knightCount } from '../data/rounds'
+import { isNight } from './dayNight'
 import { payRoundReward } from './economy'
 
 /** Starts round `n`: computes how many zombies, how strong and how fast they spawn. */
@@ -24,7 +26,15 @@ export function startRound(world: World, n: number): void {
     def.spawnIntervalStart - def.spawnIntervalPerRound * n,
   )
   r.spawnMask = pickSpawnPoints(world, n)
+  r.bossKind = r.bossTotal > 0 ? pickBossKind(world, n) : KIND_BRUTE
   world.spawnTimer = 0
+}
+
+/** Which boss a boss round brings: the werewolf hunts mostly at night (seeded RNG). */
+function pickBossKind(world: World, n: number): number {
+  const def = world.werewolfDef
+  const chance = isNight({ number: n, phase: 'active' }) ? def.nightChance : def.dayChance
+  return world.rng.next() < chance ? KIND_WEREWOLF : KIND_BRUTE
 }
 
 /**

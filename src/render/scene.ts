@@ -256,6 +256,7 @@ export function createGameRenderer(
   let playerView: PlayerView | null = null
   let zombiesView: ZombiesView | null = null
   let bossView: BossView | null = null
+  const shake = { x: 0, z: 0 }
   if (characters) {
     // Real models: keep only the blob shadows of the placeholders.
     body.visible = false
@@ -377,8 +378,14 @@ export function createGameRenderer(
         focus.x = fx
         focus.z = fz
       }
-      camera.position.set(focus.x, camOffsetY * zoom, focus.z + camOffsetZ * zoom)
-      camera.lookAt(focus.x, 0, focus.z)
+      // Brute slam tremor: shake the whole view (offset only, the focus itself stays exact).
+      bossView?.shake(shake)
+      camera.position.set(
+        focus.x + shake.x,
+        camOffsetY * zoom,
+        focus.z + camOffsetZ * zoom + shake.z,
+      )
+      camera.lookAt(focus.x + shake.x, 0, focus.z + shake.z)
       spawnIndicators.update(world, px, pz, nowMs)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
