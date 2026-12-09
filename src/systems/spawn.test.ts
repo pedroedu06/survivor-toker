@@ -49,7 +49,8 @@ describe('updateSpawn', () => {
   })
 
   test('zombies spawn with the round HP', () => {
-    const world = roundWorld(10)
+    // Round 9 (non-boss round; round 10 spawns the Zombie Brute with fixed HP first).
+    const world = roundWorld(9)
     run(world, 1)
     expect(world.enemies.find((e) => e.active)?.hp).toBeCloseTo(world.round.enemyHp)
   })

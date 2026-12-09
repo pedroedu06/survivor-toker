@@ -25,6 +25,12 @@ Status: **[decided]** final · **[provisional]** guess until tested · **[idea]*
 - Biggest project risk: 3D art and animation cost. Real models only come in once the game loop is already fun with placeholders.
 - [provisional] Camera distance by screen size (`render/scene.ts`): **10** on phones (short side < 500 px), 11.5 on tablets, 13 on PC. The player reads ~30% bigger on a phone.
 
+### Weather
+
+- [provisional] **Rain** (user, 2026-12-09): only on **boss rounds** (every 10), with a **20% chance** (`RAIN.chance` in `data/weather.ts`). Rain is when the **Mage** boss will come (to be implemented next): a rainy boss round will bring the Mage. Rule `isRaining(seed, round, bossEvery)` in `systems/weather.ts`: pure (hash of seed and round, no RNG draw), so replays do not change.
+- [provisional] Look (`render/dayNight.ts`, visual only): simple falling streaks (one draw call) around the player; by day the sky turns **overcast gray**, at night it gets **a little darker**, not much (`RAIN_DAY` / `RAIN_NIGHT`). Fades in/out in ~2.5 s.
+- DEV panel: "Chuva: auto / sim / não" forces the look (visual only, not in the replay).
+
 ### Day and night
 
 - [decided] **10 rounds of day, 10 rounds of night**, alternating: rounds 1-10 day, 11-20 night, 21-30 day, and so on.
@@ -340,7 +346,7 @@ src/
 
 ### Mystery Box (in-run)
 
-- [decided] Opened with a **key**. Specific bosses drop keys (a boss fight every 10 or 15 rounds [open]); bosses are not in the game yet.
+- [decided] Opened with a **key**. Specific bosses drop keys (boss rounds every 10 rounds [provisional, test value], see "Bosses"); which key each boss drops is [open].
   - [provisional] Until then keys are unlimited (`BOX_INFINITE_KEYS` in `data/box.ts`).
 - [decided] The box has **special weapons** from a **daily pool**: always **10 weapons**, a new pool every day (UTC day).
   - Until special weapons exist, the pool uses the default weapons.
@@ -383,6 +389,34 @@ type Character = {
   passives: Effect[] // e.g. { stat: 'fireRate', op: 'increased', value: 0.05, requiresTag: 'rifle' }
 }
 ```
+
+## Bosses
+
+Overall status: [provisional] first boss in test (user, 2026-12-08). Models and sizes in `MODELS.md` "Bosses".
+
+- [provisional] **Boss rounds every 10 rounds** (10, 20, 30...), test value (`bossEvery` in `data/rounds.ts`). A boss round is a normal round plus one boss, spawned first; it counts toward the round total, so the round ends when the boss and the zombies are dead.
+- [provisional] **Zombie Brute** (`boss_brute`), the first boss. All numbers are test values in `data/enemies.ts`:
+  - **100 HP** at round 10, **+50 HP** every boss round (150 at 20, 200 at 30, ..., `fixedHp` + `hpPerBossRound` in `data/enemies.ts`; ignores regular zombie HP scaling and armor cards). Slowest enemy; radius ~0.85 m. No contact damage: it only hurts with its attacks.
+  - **Rock throw** when the player is far: rips a boulder from the ground and throws it at where the player stands at release (frame 31). A hit takes **50 HP**.
+  - **Slam ("porradão")** when the player is close: both fists down (impact at frame 20). A hit takes **60 HP**.
+  - Takes much less melee knockback than zombies.
+- [provisional] **Which boss comes** (user, 2026-12-09): on each boss round one boss is drawn with the seeded RNG when the round starts (`RoundState.bossKind`). The Werewolf has a **10% chance by day** and **60% by night** (`dayChance` / `nightChance` in `data/enemies.ts`, night per `isNight`); otherwise the Brute.
+- [provisional] **Werewolf** (`boss_werewolf`, user 2026-12-09). Test values in `data/enemies.ts`:
+  - Same HP rule as the Brute (100 at round 10, +50 every boss round). **Fastest enemy** (1.6x the walker, still slower than the player). No contact damage.
+  - **Howl entrance:** when it spawns it stands still and howls (`howl` clip, 2.33 s) before it hunts or attacks.
+  - **Claw combo** when close: fast 1-2 slash, **25 HP per hit** (frames 7 and 15), so up to **50 HP** if both land. The clip plays at **1.35x** (`clawSpeed`, ~0.8 s per combo) and the next combo starts after only **0.12 s** (user 2026-12-09: glued to him he must keep hitting). Within 3.5 m both bosses face the player instead of the way collisions push them.
+  - **Big Bad Wolf breath** (inspired by Little Red Riding Hood) when farther: inhales, then blows a gale **up to 10 m** in a cone in front of it (frames 16-36). It turns to the player while inhaling, then the aim locks ~0.2 s before the gale (dodge window). Hits once per blow for **30 HP**; walls do not stop it. Placeholder VFX: a flat translucent cone.
+  - Takes much less melee knockback, like the Brute.
+- [provisional] **Ranged and melee cooldowns are separate** for both bosses (user 2026-12-09): after a throw or a breath only the ranged attack waits its cooldown (`Enemy.rangedCooldown`); if the player comes close, the slam / claws start at once.
+- [provisional] **Attack warnings and feedback** (user, 2026-12-09), visual only (`render/bossView.ts`, `ui/hud.ts`), never gameplay state:
+  - **Ranged attacks are telegraphed on the ground** in red while they charge: the brute's throw shows a lane (1 m wide, `throwMaxRange` long) that follows the aim until the rock leaves the hands; the werewolf's breath shows the exact hit cone (10 m) during the inhale. An inner part fills up and pulses faster near the shot.
+  - **Brute slam ("porradão") makes the ground tremble:** at impact a dust shock ring spreads on the ground and the camera shakes (full within 6 m, fading to nothing at 22 m).
+  - **Werewolf claw marks:** each claw hit that reaches the player shows three **white** slash marks in the world, between the werewolf and the player (closer to the player), popping in and fading in ~0.45 s; the second hit is turned (other paw). Not on the screen/HUD (user, 2026-12-09).
+- [provisional] **Mage** (`boss_mage`, user 2026-12-09). Comes **with the rain**: a boss round that rains (20%, see "Weather") always brings the Mage; otherwise the Werewolf/Brute rule applies (so the Werewolf's 10%/60% now counts the rounds without rain). It also rains while any Mage is alive (e.g. spawned from the DEV panel). Test values in `data/enemies.ts` (`mage`):
+  - Same HP rule as the other bosses (100 at round 10, +50 every boss round). Slower than a walker (0.9x); a ranged caster that stops chasing ~4 m from the player (`keepDistance`).
+  - **Lightning** when the player is within **6 m** (was 5 m; user 2026-12-09): a channel of auto-aimed bolts ("aimbot"), **one every second, 10 HP each, 5 bolts = up to 50 HP in 5 s** (at 0.5, 1.5, 2.5, 3.5 and 4.5 s, inside the 5 s `beam` clip's active window, frames 10-108). If the player **leaves the 6 m range** (or hides) the channel **breaks** at once and the cooldown starts (user 2026-12-09). Cooldown **1 s** (was 5 s: with the player close the mage stood still too long; user 2026-12-09). Look: one continuous, crackling **white** beam from the staff tip to the player for the whole active window ("ziiiip", user 2026-12-09), not separate shots; the damage still lands once per second.
+  - **Lightning orb** when farther (6-16 m): thrown like the brute's rock (release at frame 23), **60 HP** on hit, stopped by walls, with the same red lane warning on the ground. Own ranged cooldown (3.5 s), separate from the lightning.
+- [open] Which key each boss drops and their rewards (skin + special card in Story).
 
 ## Cards and build
 

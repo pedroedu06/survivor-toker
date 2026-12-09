@@ -1,7 +1,8 @@
 import type { World } from '../core/world'
-import { enemyKinds } from '../data/enemies'
+import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
 import type { WeaponDef } from '../data/weapons'
 import { damageEnemy } from './collision'
+import { enemyRadius, maxEnemyRadius } from './enemies'
 import { effectiveDamage } from './weaponStats'
 
 const DEG = Math.PI / 180
@@ -22,15 +23,16 @@ export function updateMelee(world: World, dt: number): void {
   if (w.kind !== 'melee') return // weapon swapped mid-swing: nothing to hit with
 
   const damage = effectiveDamage(world)
-  const reach = w.meleeRange + world.enemyDef.radius
+  const maxReach = w.meleeRange + maxEnemyRadius(world)
   const cosHalf = Math.cos((w.meleeArcDeg / 2) * DEG)
   const buf = world.queryBuffer
-  const n = world.enemyHash.query(p.x, p.z, reach, buf)
+  const n = world.enemyHash.query(p.x, p.z, maxReach, buf)
   for (let k = 0; k < n; k++) {
     const e = world.enemies[buf[k] ?? -1]
     if (!e?.active) continue
     const dx = e.x - p.x
     const dz = e.z - p.z
+    const reach = w.meleeRange + enemyRadius(world, e)
     if (!insideArc(dx, dz, p.swingX, p.swingZ, reach, cosHalf)) continue
     damageEnemy(world, e, damage)
     if (!e.active) continue
@@ -38,7 +40,9 @@ export function updateMelee(world: World, dt: number): void {
     const d = Math.hypot(dx, dz)
     const nx = d > 1e-6 ? dx / d : p.swingX
     const nz = d > 1e-6 ? dz / d : p.swingZ
-    const push = w.knockback * ((enemyKinds[e.kind]?.armored ?? false) ? 0.5 : 1)
+    const kind = enemyKinds[e.kind]
+    const kbMul = kind?.boss ? BOSS_KNOCKBACK_MUL : kind?.armored ? 0.5 : 1
+    const push = w.knockback * kbMul
     e.kbX = nx * push
     e.kbZ = nz * push
   }
@@ -59,13 +63,14 @@ export function updateMelee(world: World, dt: number): void {
 /** True if any live zombie is inside the melee arc in the facing direction (auto-fire check). */
 export function zombieInReach(world: World, w: WeaponDef): boolean {
   const p = world.player
-  const reach = w.meleeRange + world.enemyDef.radius
+  const maxReach = w.meleeRange + maxEnemyRadius(world)
   const cosHalf = Math.cos((w.meleeArcDeg / 2) * DEG)
   const buf = world.queryBuffer
-  const n = world.enemyHash.query(p.x, p.z, reach, buf)
+  const n = world.enemyHash.query(p.x, p.z, maxReach, buf)
   for (let k = 0; k < n; k++) {
     const e = world.enemies[buf[k] ?? -1]
     if (!e?.active) continue
+    const reach = w.meleeRange + enemyRadius(world, e)
     if (insideArc(e.x - p.x, e.z - p.z, p.facingX, p.facingZ, reach, cosHalf)) return true
   }
   return false

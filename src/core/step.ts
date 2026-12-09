@@ -1,4 +1,5 @@
 import { applyBaseCommand, updateDoors } from '../systems/base'
+import { updateBoss } from '../systems/boss'
 import { updateBox } from '../systems/box'
 import { updateCollision } from '../systems/collision'
 import { updatePlayerDamage } from '../systems/damage'
@@ -37,7 +38,8 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   updateMovement(world, input, dt) // + walls/obstacles
   updateHide(world) // trees/bushes
   updateEnemies(world, dt) // flow field, wander, wall attacks; rebuilds the enemy spatial hash
-  updatePlayerDamage(world, dt)
+  updateBoss(world, dt) // boss attacks (slam, rock throw) and boulders in flight
+  if (!isFailed(world)) updatePlayerDamage(world, dt)
   if (isFailed(world)) {
     // Died this step: freeze right here.
     world.tick++

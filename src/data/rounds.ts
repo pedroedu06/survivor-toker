@@ -18,6 +18,8 @@ export type RoundsDef = {
    * share = min(maxShare, startShare + sharePerRound * (round - fromRound)), at least 1.
    */
   knights: { fromRound: number; startShare: number; sharePerRound: number; maxShare: number }
+  /** A boss spawns every N rounds (10, 20, 30...). 0 disables boss rounds. */
+  bossEvery: number
 }
 
 export const rounds: RoundsDef = {
@@ -30,6 +32,12 @@ export const rounds: RoundsDef = {
   spawnIntervalPerRound: 0.05,
   spawnIntervalMin: 0.25,
   knights: { fromRound: 10, startShare: 0.1, sharePerRound: 0.02, maxShare: 0.5 },
+  bossEvery: 10,
+}
+
+/** True when `round` is a boss round (every `bossEvery` rounds, starting at `bossEvery`). */
+export function isBossRound(def: RoundsDef, round: number): boolean {
+  return def.bossEvery > 0 && round > 0 && round % def.bossEvery === 0
 }
 
 /** How many of a round's `total` zombies are knights. */

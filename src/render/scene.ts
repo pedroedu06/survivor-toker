@@ -27,7 +27,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { World } from '../core/world'
+import { enemyKinds } from '../data/enemies'
 import { type WeaponClass, weaponList } from '../data/weapons'
+import { type BossView, createBossView } from './bossView'
 import {
   type CharacterAssets,
   createDeathSmoke,
@@ -113,6 +115,7 @@ export type GameRenderer = {
   setTurretPlacement(placement: TurretPlacement): void
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
   setNightOverride(night: boolean | null): void
+  setRainOverride(rain: boolean | null): void
   dispose(): void
 }
 
@@ -253,6 +256,8 @@ export function createGameRenderer(
   let deathSmoke: DeathSmoke | null = null
   let playerView: PlayerView | null = null
   let zombiesView: ZombiesView | null = null
+  let bossView: BossView | null = null
+  const shake = { x: 0, z: 0 }
   if (characters) {
     // Real models: keep only the blob shadows of the placeholders.
     body.visible = false
@@ -260,6 +265,9 @@ export function createGameRenderer(
     deathSmoke = createDeathSmoke(scene)
     playerView = createPlayerView(scene, characters.player, deathSmoke, characters.weapons)
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
+    if (characters.boss) {
+      bossView = createBossView(scene, world, characters.boss, deathSmoke)
+    }
   }
   // Mystery Box crate on `map.box`, driven by the simulated roll (`world.box`).
   const mysteryBox =
@@ -371,8 +379,14 @@ export function createGameRenderer(
         focus.x = fx
         focus.z = fz
       }
-      camera.position.set(focus.x, camOffsetY * zoom, focus.z + camOffsetZ * zoom)
-      camera.lookAt(focus.x, 0, focus.z)
+      // Brute slam tremor: shake the whole view (offset only, the focus itself stays exact).
+      bossView?.shake(shake)
+      camera.position.set(
+        focus.x + shake.x,
+        camOffsetY * zoom,
+        focus.z + camOffsetZ * zoom + shake.z,
+      )
+      camera.lookAt(focus.x + shake.x, 0, focus.z + shake.z)
       spawnIndicators.update(world, px, pz, nowMs)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
@@ -389,6 +403,7 @@ export function createGameRenderer(
         ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
         : true
       zombiesView?.update(world, alpha, dt, focus.x, focus.z)
+      bossView?.update(world, alpha, dt)
       meleeTrail.update(world, dt)
       deathSmoke?.update(dt)
       structuresView?.update(world, dt, nowMs)
@@ -404,13 +419,16 @@ export function createGameRenderer(
         if (!e?.active) continue
         const ex = e.prevX + (e.x - e.prevX) * alpha
         const ez = e.prevZ + (e.z - e.prevZ) * alpha
+        const scale = (enemyKinds[e.kind]?.radius ?? eDef.radius) / eDef.radius
         dummy.position.set(ex, 0, ez)
         dummy.rotation.y = Math.atan2(px - ex, pz - ez)
+        dummy.scale.setScalar(scale)
         dummy.updateMatrix()
         zombies.setMatrixAt(n, dummy.matrix)
         zombieShadows.setMatrixAt(n, dummy.matrix)
         n++
       }
+      dummy.scale.set(1, 1, 1)
       zombies.count = n
       zombieShadows.count = n
       zombies.instanceMatrix.needsUpdate = true
@@ -485,6 +503,9 @@ export function createGameRenderer(
     setNightOverride(night) {
       dayNight?.setOverride(night)
     },
+    setRainOverride(rain) {
+      dayNight?.setRainOverride(rain)
+    },
     setTurretPlacement(next) {
       placement = next
     },
@@ -499,6 +520,7 @@ export function createGameRenderer(
       }
     },
     dispose() {
+      bossView?.dispose()
       renderer.dispose()
     },
   }

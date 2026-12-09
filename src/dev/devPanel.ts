@@ -10,6 +10,7 @@ export type DevPanelActions = {
   setBot(on: boolean): void
   /** Visual only: force night (true) / day (false), or follow the rounds (null). */
   setNight(night: boolean | null): void
+  setRain(rain: boolean | null): void
   startPerfTest(): void
   copyRun(): void
   pasteRun(): void
@@ -58,6 +59,9 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   small(roundRow, 'Fim da rodada', () => actions.dev('endRound'))
   small(roundRow, '+10 zumbis', () => actions.dev('spawn:10'))
   small(roundRow, '+50 zumbis', () => actions.dev('spawn:50'))
+  small(roundRow, '+1 boss', () => actions.dev('boss'))
+  small(roundRow, '+1 lobisomem', () => actions.dev('boss:werewolf'))
+  small(roundRow, '+1 mago', () => actions.dev('boss:mage'))
   // Infinite time: the round / intermission clock stops (the game keeps running).
   const freezeButton = small(roundRow, 'Tempo: normal', () =>
     actions.dev(freezeOn ? 'freeze:0' : 'freeze:1'),
@@ -103,6 +107,20 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
     if (!mode) return
     nightButton.textContent = mode.label
     actions.setNight(mode.value)
+  })
+  // Rain look: auto (rounds) -> on -> off -> auto.
+  const RAIN_MODES: Array<{ label: string; value: boolean | null }> = [
+    { label: 'Chuva: auto', value: null },
+    { label: 'Chuva: sim', value: true },
+    { label: 'Chuva: não', value: false },
+  ]
+  let rainMode = 0
+  const rainButton = small(toolsRow, RAIN_MODES[0]?.label ?? '', () => {
+    rainMode = (rainMode + 1) % RAIN_MODES.length
+    const mode = RAIN_MODES[rainMode]
+    if (!mode) return
+    rainButton.textContent = mode.label
+    actions.setRain(mode.value)
   })
   const status = el('div', 'dev-status', panel)
 

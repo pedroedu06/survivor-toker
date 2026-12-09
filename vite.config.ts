@@ -19,6 +19,10 @@ export default defineConfig({
   base: './',
   server: {
     host: true,
+    watch: {
+      // Ignore temporary agent worktrees so their tsconfig/files never trigger dev full-reloads.
+      ignored: ['**/.alethe/**', '**/.claude/**'],
+    },
   },
   define: {
     __BUILD__: JSON.stringify(buildId()),

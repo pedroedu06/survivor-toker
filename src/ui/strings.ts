@@ -2,6 +2,10 @@
 export const strings = {
   round: (n: number) => `Rodada ${n}`,
   zombiesLeft: (n: number) => `${n} zumbis`,
+  bossNames: { brute: 'Zumbi Bruto', werewolf: 'Lobisomem', mage: 'Mago' } as Record<
+    string,
+    string
+  >,
   roundCleared: (n: number) => `Rodada ${n} concluída!`,
   intermission: 'Intervalo',
   nextRoundIn: (time: string) => `Próxima rodada em ${time}`,

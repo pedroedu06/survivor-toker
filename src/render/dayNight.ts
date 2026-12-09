@@ -8,6 +8,8 @@ import {
   type Fog,
   type HemisphereLight,
   InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
@@ -18,14 +20,19 @@ import {
 } from 'three'
 import type { World } from '../core/world'
 import { DAY, FIREFLIES, NIGHT, PLAYER_LIGHT, TRANSITION_SECONDS } from '../data/dayNight'
+import { KIND_MAGE } from '../data/enemies'
 import { decodeHideGrid } from '../data/maps'
+import { RAIN, RAIN_DAY, RAIN_NIGHT } from '../data/weather'
 import { isNight } from '../systems/dayNight'
+import { isRaining } from '../systems/weather'
 
 export type DayNight = {
   /** Call once per rendered frame with the player's (interpolated) position. */
   update(world: World, dt: number, px: number, pz: number): void
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
   setOverride(night: boolean | null): void
+  /** Debug: force rain on (true) / off (false), or follow the rounds (null). Visual only. */
+  setRainOverride(rain: boolean | null): void
   /** How dark it is now: 0 = day, 1 = night (eased, follows the dusk / dawn). */
   night(): number
 }
@@ -118,7 +125,37 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
 
   const day = colors3(DAY)
   const night = colors3(NIGHT)
+  const rainDay = colors3(RAIN_DAY)
+  const rainNight = colors3(RAIN_NIGHT)
   const tmp = new Color()
+  const tmp2 = new Color()
+
+  // Rain: simple streaks (one LineSegments draw call) in a box that follows the player; they
+  // fall, drift a little and wrap back to the top. Hidden when dry.
+  const rainCount = RAIN.drops
+  const rainBase = new Float32Array(rainCount * 3)
+  for (let i = 0; i < rainCount; i++) {
+    rainBase[i * 3] = (Math.random() * 2 - 1) * RAIN.halfSize
+    rainBase[i * 3 + 1] = Math.random() * RAIN.height
+    rainBase[i * 3 + 2] = (Math.random() * 2 - 1) * RAIN.halfSize
+  }
+  const rainPos = new Float32Array(rainCount * 6)
+  const rainGeo = new BufferGeometry()
+  rainGeo.setAttribute('position', new BufferAttribute(rainPos, 3))
+  const rainMat = new LineBasicMaterial({
+    color: RAIN.color,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    fog: false,
+  })
+  const rain = new LineSegments(rainGeo, rainMat)
+  rain.frustumCulled = false
+  rain.visible = false
+  scene.add(rain)
+  let rainAmount = 0
+  let rainOverride: boolean | null = null
+  let rainFall = 0
 
   let amount = 0
   let shown = -1
@@ -126,21 +163,63 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
   let lastSeed = Number.NaN
   let time = 0
 
-  const apply = (t: number) => {
-    lights.background.lerpColors(day.sky, night.sky, t)
-    lights.fog.color.copy(lights.background)
-    lights.sun.color.lerpColors(day.sun, night.sun, t)
-    lights.sun.intensity = lerp(DAY.sunIntensity, NIGHT.sunIntensity, t)
-    lights.hemi.color.lerpColors(day.hemiSky, night.hemiSky, t)
-    lights.hemi.groundColor.lerpColors(day.hemiGround, night.hemiGround, t)
-    lights.hemi.intensity = lerp(DAY.hemiIntensity, NIGHT.hemiIntensity, t)
+  /** Day/night blend `t`, then toward the rainy look by `r` (gray by day, a bit darker by night). */
+  const mix = (out: Color, key: 'sky' | 'sun' | 'hemiSky' | 'hemiGround', t: number, r: number) => {
+    out.lerpColors(day[key], night[key], t)
+    if (r > 0) {
+      tmp2.lerpColors(rainDay[key], rainNight[key], t)
+      out.lerp(tmp2, r)
+    }
   }
-  apply(0)
+  const mixValue = (key: 'sunIntensity' | 'hemiIntensity', t: number, r: number) =>
+    lerp(lerp(DAY[key], NIGHT[key], t), lerp(RAIN_DAY[key], RAIN_NIGHT[key], t), r)
+  const apply = (t: number, r: number) => {
+    mix(lights.background, 'sky', t, r)
+    lights.fog.color.copy(lights.background)
+    mix(lights.sun.color, 'sun', t, r)
+    lights.sun.intensity = mixValue('sunIntensity', t, r)
+    mix(lights.hemi.color, 'hemiSky', t, r)
+    mix(lights.hemi.groundColor, 'hemiGround', t, r)
+    lights.hemi.intensity = mixValue('hemiIntensity', t, r)
+  }
+  apply(0, 0)
+  let shownRain = -1
+
+  function updateRain(dt: number, px: number, pz: number) {
+    rain.visible = rainAmount > 0.01
+    if (!rain.visible) return
+    rainMat.opacity = RAIN.opacity * rainAmount
+    rainFall = (rainFall + dt * RAIN.speed) % RAIN.height
+    const drift = (rainFall / RAIN.speed) * RAIN.drift
+    const size = RAIN.halfSize * 2
+    const dx = (RAIN.drift / RAIN.speed) * RAIN.length
+    for (let i = 0; i < rainCount; i++) {
+      const b = i * 3
+      // Each drop falls from its own start height and wraps at the ground; x/z wrap in the box
+      // around the player, so the rain never ends at the box edge.
+      let y = (rainBase[b + 1] ?? 0) - rainFall
+      if (y < 0) y += RAIN.height
+      const x = px + wrap((rainBase[b] ?? 0) + drift - px, size)
+      const z = pz + wrap((rainBase[b + 2] ?? 0) - pz, size)
+      const k = i * 6
+      rainPos[k] = x
+      rainPos[k + 1] = y + RAIN.length
+      rainPos[k + 2] = z
+      rainPos[k + 3] = x + dx
+      rainPos[k + 4] = y
+      rainPos[k + 5] = z
+    }
+    const attr = rainGeo.getAttribute('position')
+    attr.needsUpdate = true
+  }
 
   return {
     night: () => Math.max(shown, 0),
     setOverride(night) {
       override = night
+    },
+    setRainOverride(next) {
+      rainOverride = next
     },
     update(world, dt, px, pz) {
       time += dt
@@ -150,13 +229,28 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
         lastSeed = world.seed
         if (override === null && world.round.number <= 1) amount = target
       }
+      // Rain fades in/out over a couple of seconds (a new run starts at the right weather).
+      const rainTarget =
+        (rainOverride ??
+        (isRaining(world.seed, world.round.number, world.roundsDef.bossEvery) || mageAlive(world)))
+          ? 1
+          : 0
+      if (world.round.number <= 1 && world.tick < 2) rainAmount = rainTarget
+      const rainStep = dt / RAIN.fadeSeconds
+      rainAmount =
+        rainTarget > rainAmount
+          ? Math.min(rainTarget, rainAmount + rainStep)
+          : Math.max(rainTarget, rainAmount - rainStep)
+      updateRain(dt, px, pz)
+
       const step = dt / TRANSITION_SECONDS
       amount = target > amount ? Math.min(target, amount + step) : Math.max(target, amount - step)
       // Smooth (ease in-out) so the dusk does not start or end abruptly.
       const t = amount * amount * (3 - 2 * amount)
-      if (Math.abs(t - shown) > 0.002) {
+      if (Math.abs(t - shown) > 0.002 || Math.abs(rainAmount - shownRain) > 0.002) {
         shown = t
-        apply(t)
+        shownRain = rainAmount
+        apply(t, rainAmount)
       }
 
       playerLight.position.set(px, PLAYER_LIGHT.height, pz)
@@ -294,4 +388,18 @@ export function fireflySpots(world: World): Array<{ x: number; z: number }> {
     if (out.every((o) => (o.x - c.x) ** 2 + (o.z - c.z) ** 2 >= gap2)) out.push(c)
   }
   return out
+}
+
+/** Wraps `v` into [-size/2, size/2). */
+function wrap(v: number, size: number): number {
+  return v - size * Math.floor(v / size + 0.5)
+}
+
+/** It always rains while a Mage boss is on the field (also when spawned from the DEV panel). */
+function mageAlive(world: World): boolean {
+  for (let i = 0; i < world.enemies.length; i++) {
+    const e = world.enemies[i]
+    if (e?.active && e.kind === KIND_MAGE) return true
+  }
+  return false
 }

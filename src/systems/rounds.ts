@@ -1,8 +1,11 @@
 import type { InputState } from '../core/input'
 import type { World } from '../core/world'
+import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF } from '../data/enemies'
 import { activePointCount } from '../data/maps'
-import { knightCount } from '../data/rounds'
+import { isBossRound, knightCount } from '../data/rounds'
+import { isNight } from './dayNight'
 import { payRoundReward } from './economy'
+import { isRaining } from './weather'
 
 /** Starts round `n`: computes how many zombies, how strong and how fast they spawn. */
 export function startRound(world: World, n: number): void {
@@ -15,14 +18,30 @@ export function startRound(world: World, n: number): void {
   r.spawned = 0
   r.killed = 0
   r.enemyHp = world.enemyDef.hp * def.hpGrowth ** n
-  r.knightsTotal = knightCount(def, n, r.total)
+  r.bossTotal = isBossRound(def, n) ? 1 : 0
+  r.bossSpawned = 0
+  r.knightsTotal = Math.min(Math.max(0, r.total - r.bossTotal), knightCount(def, n, r.total))
   r.knightsSpawned = 0
   r.spawnInterval = Math.max(
     def.spawnIntervalMin,
     def.spawnIntervalStart - def.spawnIntervalPerRound * n,
   )
   r.spawnMask = pickSpawnPoints(world, n)
+  r.bossKind = r.bossTotal > 0 ? pickBossKind(world, n) : KIND_BRUTE
   world.spawnTimer = 0
+}
+
+/**
+ * Which boss a boss round brings: the mage when it rains (20% of boss rounds, `isRaining`);
+ * otherwise the werewolf hunts mostly at night (seeded RNG), else the brute.
+ */
+function pickBossKind(world: World, n: number): number {
+  const def = world.werewolfDef
+  const chance = isNight({ number: n, phase: 'active' }) ? def.nightChance : def.dayChance
+  // Always draw, so the RNG stream is the same whether or not the mage comes.
+  const wolf = world.rng.next() < chance
+  if (isRaining(world.seed, n, world.roundsDef.bossEvery)) return KIND_MAGE
+  return wolf ? KIND_WEREWOLF : KIND_BRUTE
 }
 
 /**

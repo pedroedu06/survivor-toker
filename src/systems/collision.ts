@@ -1,5 +1,6 @@
 import type { Enemy, Projectile, World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
+import { enemyRadius, maxEnemyRadius } from './enemies'
 
 /**
  * Projectile vs zombie (each projectile carries its damage: player weapon or turret).
@@ -11,23 +12,22 @@ import { enemyKinds } from '../data/enemies'
 export function updateCollision(world: World): void {
   const projectiles = world.projectiles
   const enemies = world.enemies
-  const enemyRadius = world.enemyDef.radius
+  const maxR = maxEnemyRadius(world)
   const buf = world.queryBuffer
 
   for (let i = 0; i < projectiles.length; i++) {
     const pr = projectiles[i]
     if (!pr?.active) continue
 
-    const hitDist = enemyRadius + pr.radius
-    const hitDistSq = hitDist * hitDist
-    const n = world.enemyHash.query(pr.x, pr.z, hitDist, buf)
+    const n = world.enemyHash.query(pr.x, pr.z, maxR + pr.radius, buf)
     for (let k = 0; k < n; k++) {
       const index = buf[k] ?? -1
       const e = enemies[index]
       if (!e?.active) continue
+      const hitDist = enemyRadius(world, e) + pr.radius
       const dx = e.x - pr.x
       const dz = e.z - pr.z
-      if (dx * dx + dz * dz > hitDistSq) continue
+      if (dx * dx + dz * dz > hitDist * hitDist) continue
       if (alreadyHit(pr, e.spawnId)) continue
 
       const armored = enemyKinds[e.kind]?.armored ?? false
@@ -68,15 +68,14 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
 function explode(world: World, pr: Projectile, target: Enemy): void {
   const buf = world.blastBuffer
   const r = pr.blastRadius
-  const reach = r + world.enemyDef.radius
-  const reachSq = reach * reach
-  const n = world.enemyHash.query(pr.x, pr.z, reach, buf)
+  const n = world.enemyHash.query(pr.x, pr.z, r + maxEnemyRadius(world), buf)
   for (let k = 0; k < n; k++) {
     const e = world.enemies[buf[k] ?? -1]
     if (!e?.active || e === target) continue
+    const reach = r + enemyRadius(world, e)
     const dx = e.x - pr.x
     const dz = e.z - pr.z
-    if (dx * dx + dz * dz <= reachSq) damageEnemy(world, e, pr.blastDamage)
+    if (dx * dx + dz * dz <= reach * reach) damageEnemy(world, e, pr.blastDamage)
   }
   const b = world.blasts[world.blastCursor]
   if (b) {

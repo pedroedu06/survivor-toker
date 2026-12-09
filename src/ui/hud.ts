@@ -1,5 +1,6 @@
 import type { World } from '../core/world'
 import { BOX_INFINITE_KEYS } from '../data/box'
+import { bossHpForRound, enemyKinds } from '../data/enemies'
 import { createBoxHud } from './boxHud'
 import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
@@ -70,6 +71,13 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const vitals = el('div', 'hud-vitals', top)
   const shieldChip = createChip(vitals, 'hud-chip--shield', '🛡️')
   const healthChip = createChip(vitals, 'hud-chip--health', '❤️')
+  const bossBar = el('div', 'hud-boss', top)
+  bossBar.hidden = true
+  const bossHeader = el('div', 'hud-boss-header', bossBar)
+  const bossName = el('span', 'hud-boss-name', bossHeader)
+  const bossValue = el('span', 'hud-boss-value', bossHeader)
+  const bossTrack = el('div', 'hud-boss-track', bossBar)
+  const bossFill = el('div', 'hud-boss-fill', bossTrack)
 
   // Top right: Mystery Box keys next to the coins.
   const wallet = el('div', 'hud-wallet', root)
@@ -154,6 +162,9 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownReload = -1
   let shownAuto: boolean | null = null
   let shownLow = false
+  let shownBossHp = -1
+  let shownBossMax = -1
+  let shownBossId = ''
   let lastHurt = 0
   let lastReloading = false
   let bannerUntil = 0
@@ -171,6 +182,9 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         failShowAt = 0
         shownCoins = -1
         shownKeys = -1
+        shownBossHp = -1
+        shownBossMax = -1
+        bossBar.hidden = true
         lastHurt = 0
       }
       shownTick = world.tick
@@ -233,6 +247,34 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
       shieldChip.set(p.shield, world.playerDef.maxShield)
       healthChip.set(p.hp, world.playerDef.maxHp)
+
+      // Boss HP bar: shown while a boss is alive on the field.
+      let bossHp = -1
+      let bossMax = 100
+      let bossId = ''
+      for (let i = 0; i < world.enemies.length; i++) {
+        const e = world.enemies[i]
+        if (!e?.active) continue
+        const kind = enemyKinds[e.kind]
+        if (!kind?.boss) continue
+        bossHp = Math.ceil(e.hp)
+        bossId = kind.id
+        bossMax = bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery) || 100
+        break
+      }
+      if (bossId && bossId !== shownBossId) {
+        shownBossId = bossId
+        setText(bossName, strings.bossNames[bossId] ?? bossId)
+      }
+      if (bossHp !== shownBossHp || bossMax !== shownBossMax) {
+        shownBossHp = bossHp
+        shownBossMax = bossMax
+        bossBar.hidden = bossHp < 0
+        if (bossHp >= 0) {
+          setText(bossValue, `${bossHp}/${bossMax}`)
+          bossFill.style.width = `${Math.max(0, Math.min(100, (bossHp / bossMax) * 100))}%`
+        }
+      }
 
       // Damage feedback: red flash + short vibration; red pulse while health is low.
       if (p.hurtTimer > lastHurt && r.phase !== 'failed') {

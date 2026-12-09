@@ -4,7 +4,17 @@ import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
 import type { CharacterDef } from '../data/characters'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
-import { type EnemyDef, walker } from '../data/enemies'
+import {
+  type BruteDef,
+  brute as defaultBrute,
+  mage as defaultMage,
+  werewolf as defaultWerewolf,
+  type EnemyDef,
+  KIND_BRUTE,
+  type MageDef,
+  type WerewolfDef,
+  walker,
+} from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
 import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
@@ -30,6 +40,8 @@ const HASH_CELL_SIZE = 2
 const BLAST_RING = 16
 /** Melee slashes remembered for the render effect. */
 const SLASH_RING = 8
+/** Fixed pool size for boulders thrown by the Zombie Brute. */
+export const MAX_BOSS_ROCKS = 8
 
 export type Player = {
   x: number
@@ -131,6 +143,23 @@ export type Blast = {
   tick: number
 }
 
+/** A boulder thrown by a boss (fixed pool on `World.bossRocks`). */
+export type BossRock = {
+  active: boolean
+  x: number
+  z: number
+  prevX: number
+  prevZ: number
+  vx: number
+  vz: number
+  /** Seconds left before the boulder vanishes. */
+  life: number
+  /** What flies: 0 brute boulder, 1 mage lightning orb (render model, radius, damage). */
+  type: number
+  radius: number
+  damage: number
+}
+
 export type Enemy = {
   active: boolean
   /** Monotonic id set on spawn (>= 1). Render: detects slot reuse; collision: pierced zombies. */
@@ -140,7 +169,7 @@ export type Enemy = {
   prevX: number
   prevZ: number
   hp: number
-  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight). */
+  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight, 2 brute, 3 werewolf, 4 mage). */
   kind: number
   /** Hitting the player or a wall this step (render: attack animation). Not gameplay state. */
   attacking: boolean
@@ -152,6 +181,19 @@ export type Enemy = {
   wanderZ: number
   wanderTimer: number
   idle: boolean
+  /** Boss attack in progress (`BOSS_ATTACK_*` in systems/boss.ts; 0 none). */
+  attack: number
+  /** Seconds since the current boss attack started. */
+  attackTimer: number
+  /** Whether the impact or rock release of the current boss attack already happened. */
+  attackDone: boolean
+  /** Seconds until the boss may start another attack. */
+  attackCooldown: number
+  /** Seconds until the boss may use its ranged attack again (melee only waits `attackCooldown`). */
+  rangedCooldown: number
+  /** Locked aim/facing unit vector for the current boss attack. */
+  aimX: number
+  aimZ: number
 }
 
 /** One breakable piece of the base (same index as `map.slots`). */
@@ -188,6 +230,11 @@ export type RoundState = {
   /** Knights (armored zombies) in this round and how many already spawned. */
   knightsTotal: number
   knightsSpawned: number
+  /** Bosses in this round and how many already spawned. */
+  bossTotal: number
+  bossSpawned: number
+  /** Which boss kind this round brings (drawn when the round starts). */
+  bossKind: number
   /** Seconds between spawns this round. */
   spawnInterval: number
   /** Why the run ended, when phase is 'failed'. */
@@ -215,6 +262,9 @@ export type World = {
   initialLoadout: readonly WeaponDef[]
   initialWeapon: WeaponDef
   enemyDef: EnemyDef
+  bruteDef: BruteDef
+  werewolfDef: WerewolfDef
+  mageDef: MageDef
   spawnDef: SpawnDef
   roundsDef: RoundsDef
   round: RoundState
@@ -222,6 +272,7 @@ export type World = {
   /** Fixed-size pools. Never grow; inactive slots are reused. */
   projectiles: Projectile[]
   enemies: Enemy[]
+  bossRocks: BossRock[]
   activeProjectiles: number
   activeEnemies: number
   /** Monotonic counter for `Enemy.spawnId`. */
@@ -313,6 +364,9 @@ export type WorldOptions = {
   /** [primary, secondary, melee]. Default: `defaultLoadout`. */
   loadout?: readonly WeaponDef[]
   enemyDef?: EnemyDef
+  bruteDef?: BruteDef
+  werewolfDef?: WerewolfDef
+  mageDef?: MageDef
   spawnDef?: SpawnDef
   roundsDef?: RoundsDef
   economyDef?: EconomyDef
@@ -337,6 +391,9 @@ function initialRound(): RoundState {
     enemyHp: 0,
     knightsTotal: 0,
     knightsSpawned: 0,
+    bossTotal: 0,
+    bossSpawned: 0,
+    bossKind: KIND_BRUTE,
     spawnInterval: 0,
     failReason: null,
     lastReward: 0,
@@ -402,6 +459,15 @@ export function clearProjectile(p: Projectile): void {
   p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
 }
 
+/** Empties a boss rock slot so a reused slot never keeps stale velocity or position. */
+export function clearBossRock(r: BossRock): void {
+  r.active = false
+  r.x = r.z = r.prevX = r.prevZ = r.vx = r.vz = r.life = 0
+  r.type = 0
+  r.radius = 0
+  r.damage = 0
+}
+
 /** Puts every base piece back at tier 1, full life; removes turrets. */
 function resetBase(world: World): void {
   const hp = tierDef(1).hp
@@ -432,6 +498,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.loadout = world.initialLoadout.slice()
   world.player = initialPlayer(world.playerDef, world.map, world.weapon, world.loadout)
   for (const p of world.projectiles) clearProjectile(p)
+  for (const r of world.bossRocks) clearBossRock(r)
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
   for (const s of world.slashes) s.tick = -1
@@ -445,6 +512,12 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.kind = 0
     e.attacking = false
     e.kbX = e.kbZ = 0
+    e.attack = 0
+    e.attackTimer = 0
+    e.attackDone = false
+    e.attackCooldown = 0
+    e.rangedCooldown = 0
+    e.aimX = e.aimZ = 0
   }
   world.activeProjectiles = 0
   world.activeEnemies = 0
@@ -552,7 +625,20 @@ export function createWorld(options: WorldOptions = {}): World {
       wanderZ: 0,
       wanderTimer: 0,
       idle: false,
+      attack: 0,
+      attackTimer: 0,
+      attackDone: false,
+      attackCooldown: 0,
+      rangedCooldown: 0,
+      aimX: 0,
+      aimZ: 0,
     })
+  }
+  const bossRocks: BossRock[] = []
+  for (let i = 0; i < MAX_BOSS_ROCKS; i++) {
+    const r = {} as BossRock
+    clearBossRock(r)
+    bossRocks.push(r)
   }
   const enemyDef = options.enemyDef ?? walker
 
@@ -568,12 +654,16 @@ export function createWorld(options: WorldOptions = {}): World {
     initialLoadout: loadout.slice(),
     initialWeapon: weapon,
     enemyDef,
+    bruteDef: options.bruteDef ?? defaultBrute,
+    werewolfDef: options.werewolfDef ?? defaultWerewolf,
+    mageDef: options.mageDef ?? defaultMage,
     spawnDef: options.spawnDef ?? defaultSpawn,
     roundsDef: options.roundsDef ?? defaultRounds,
     round: initialRound(),
     player: initialPlayer(options.playerDef ?? defaultPlayer, map, weapon, loadout),
     projectiles,
     enemies,
+    bossRocks,
     activeProjectiles: 0,
     activeEnemies: 0,
     nextEnemyId: 0,
