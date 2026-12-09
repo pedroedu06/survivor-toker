@@ -25,6 +25,12 @@ Status: **[decided]** final · **[provisional]** guess until tested · **[idea]*
 - Biggest project risk: 3D art and animation cost. Real models only come in once the game loop is already fun with placeholders.
 - [provisional] Camera distance by screen size (`render/scene.ts`): **10** on phones (short side < 500 px), 11.5 on tablets, 13 on PC. The player reads ~30% bigger on a phone.
 
+### Weather
+
+- [provisional] **Rain** (user, 2026-12-09): only on **boss rounds** (every 10), with a **20% chance** (`RAIN.chance` in `data/weather.ts`). Rain is when the **Mage** boss will come (to be implemented next): a rainy boss round will bring the Mage. Rule `isRaining(seed, round, bossEvery)` in `systems/weather.ts`: pure (hash of seed and round, no RNG draw), so replays do not change.
+- [provisional] Look (`render/dayNight.ts`, visual only): simple falling streaks (one draw call) around the player; by day the sky turns **overcast gray**, at night it gets **a little darker**, not much (`RAIN_DAY` / `RAIN_NIGHT`). Fades in/out in ~2.5 s.
+- DEV panel: "Chuva: auto / sim / não" forces the look (visual only, not in the replay).
+
 ### Day and night
 
 - [decided] **10 rounds of day, 10 rounds of night**, alternating: rounds 1-10 day, 11-20 night, 21-30 day, and so on.
@@ -406,7 +412,11 @@ Overall status: [provisional] first boss in test (user, 2026-12-08). Models and 
   - **Ranged attacks are telegraphed on the ground** in red while they charge: the brute's throw shows a lane (1 m wide, `throwMaxRange` long) that follows the aim until the rock leaves the hands; the werewolf's breath shows the exact hit cone (10 m) during the inhale. An inner part fills up and pulses faster near the shot.
   - **Brute slam ("porradão") makes the ground tremble:** at impact a dust shock ring spreads on the ground and the camera shakes (full within 6 m, fading to nothing at 22 m).
   - **Werewolf claw marks:** each claw hit that reaches the player shows three **white** slash marks in the world, between the werewolf and the player (closer to the player), popping in and fading in ~0.45 s; the second hit is turned (other paw). Not on the screen/HUD (user, 2026-12-09).
-- [open] Which key each boss drops, their rewards (skin + special card in Story), and the Mage boss.
+- [provisional] **Mage** (`boss_mage`, user 2026-12-09). Comes **with the rain**: a boss round that rains (20%, see "Weather") always brings the Mage; otherwise the Werewolf/Brute rule applies (so the Werewolf's 10%/60% now counts the rounds without rain). It also rains while any Mage is alive (e.g. spawned from the DEV panel). Test values in `data/enemies.ts` (`mage`):
+  - Same HP rule as the other bosses (100 at round 10, +50 every boss round). Slower than a walker (0.9x); a ranged caster that stops chasing ~4 m from the player (`keepDistance`).
+  - **Lightning** when the player is within **6 m** (was 5 m; user 2026-12-09): a channel of auto-aimed bolts ("aimbot"), **one every second, 10 HP each, 5 bolts = up to 50 HP in 5 s** (at 0.5, 1.5, 2.5, 3.5 and 4.5 s, inside the 5 s `beam` clip's active window, frames 10-108). If the player **leaves the 6 m range** (or hides) the channel **breaks** at once and the cooldown starts (user 2026-12-09). Cooldown **1 s** (was 5 s: with the player close the mage stood still too long; user 2026-12-09). Look: one continuous, crackling **white** beam from the staff tip to the player for the whole active window ("ziiiip", user 2026-12-09), not separate shots; the damage still lands once per second.
+  - **Lightning orb** when farther (6-16 m): thrown like the brute's rock (release at frame 23), **60 HP** on hit, stopped by walls, with the same red lane warning on the ground. Own ranged cooldown (3.5 s), separate from the lightning.
+- [open] Which key each boss drops and their rewards (skin + special card in Story).
 
 ## Cards and build
 

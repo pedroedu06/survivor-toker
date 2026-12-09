@@ -362,6 +362,7 @@ export function createGame(options: GameOptions): Game {
           botOn = on
         },
         setNight: (night) => renderer.setNightOverride(night),
+        setRain: (rain) => renderer.setRainOverride(rain),
         startPerfTest: () => {
           // Full horde + bot + god, measured for 30 s at normal speed.
           perfGodWasOn = world.debugGod

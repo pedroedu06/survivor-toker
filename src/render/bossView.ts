@@ -1,10 +1,14 @@
 import {
   type AnimationAction,
   AnimationMixer,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   ConeGeometry,
   DoubleSide,
+  Line,
+  LineBasicMaterial,
   LoopOnce,
   Mesh,
   MeshBasicMaterial,
@@ -14,19 +18,23 @@ import {
   type Scene,
   Sprite,
   SpriteMaterial,
+  Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MAX_BOSS_ROCKS, type World } from '../core/world'
-import { type BruteDef, KIND_BRUTE, KIND_WEREWOLF, type WerewolfDef } from '../data/enemies'
+import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF, type WerewolfDef } from '../data/enemies'
 import {
+  BOSS_ATTACK_BEAM,
   BOSS_ATTACK_BLOW,
   BOSS_ATTACK_CLAW,
   BOSS_ATTACK_HOWL,
   BOSS_ATTACK_NONE,
+  BOSS_ATTACK_ORB,
   BOSS_ATTACK_SLAM,
   BOSS_ATTACK_THROW,
+  PROJECTILE_ORB,
 } from '../systems/boss'
-import { bossBruteUrl, bossWerewolfUrl, bruteRockUrl } from './bossUrls'
+import { bossBruteUrl, bossMageUrl, bossWerewolfUrl, bruteRockUrl, mageOrbUrl } from './bossUrls'
 import {
   type CharacterTemplate,
   cloneCharacter,
@@ -42,7 +50,9 @@ export { BOSS_URLS } from './bossUrls'
 export type BossAssets = {
   brute: CharacterTemplate
   werewolf: CharacterTemplate
+  mage: CharacterTemplate
   rock: Object3D
+  orb: Object3D
 }
 
 export type BossView = {
@@ -57,7 +67,16 @@ const BOSS_POOL_SIZE = 2
 /** Death clip is ~2 s at 24 fps + brief hold on the ground before poofing into smoke. */
 const BOSS_CORPSE_DURATION = 3.2
 /** Clips that play once (the rest loop). */
-const ONCE_CLIPS = new Set(['death', 'slam', 'throw', 'hit', 'howl', 'claw', 'blow'])
+const ONCE_CLIPS = new Set(['death', 'slam', 'throw', 'hit', 'howl', 'claw', 'blow', 'beam', 'orb'])
+/** [provisional] Lightning bolt flash per zap: duration (s), jagged points, jitter (m), target height. */
+/** Beam clip active window start (frame 10) and how often the beam re-jags (s). */
+const BEAM_ACTIVE_START = 0.417
+const BOLT_CRACKLE = 0.035
+const BOLT_POINTS = 10
+const BOLT_JITTER = 0.35
+const BOLT_TARGET_Y = 0.8
+const ORB_FLIGHT_Y = 1.2
+const ORB_SPIN = 4
 /** [provisional] Breath gale placeholder: snout height/offset, opacity, fade in/out (s). */
 const BREATH_Y = 1.35
 const BREATH_FORWARD = 0.6
@@ -100,6 +119,11 @@ type BossInstance = {
   kind: number
   root: Object3D
   heldRock: Object3D | null
+  /** Mage lightning: two jagged lines (core + glow), flash timer, last zap shown, staff tip. */
+  bolts: Line[]
+  boltTimer: number
+  boltZap: number
+  staffTip: Object3D | null
   breath: Mesh | null
   /** Ground warning (outline + filling part) of the ranged attack, child of the root. */
   warn: Mesh | null
@@ -130,16 +154,21 @@ type BossInstance = {
 /** Loads the boss game models and the brute's rock prop (vibrant Lambert materials). */
 export async function loadBossAssets(progress?: FileProgress): Promise<BossAssets> {
   const loader = new GLTFLoader()
-  const [bruteGltf, werewolfGltf, rockGltf] = await Promise.all([
+  const [bruteGltf, werewolfGltf, mageGltf, rockGltf, orbGltf] = await Promise.all([
     loader.loadAsync(bossBruteUrl, onFile(progress, bossBruteUrl)),
     loader.loadAsync(bossWerewolfUrl, onFile(progress, bossWerewolfUrl)),
+    loader.loadAsync(bossMageUrl, onFile(progress, bossMageUrl)),
     loader.loadAsync(bruteRockUrl, onFile(progress, bruteRockUrl)),
+    loader.loadAsync(mageOrbUrl, onFile(progress, mageOrbUrl)),
   ])
   vibrant(rockGltf.scene)
+  vibrant(orbGltf.scene)
   return {
     brute: prepareCharacter(bruteGltf),
     werewolf: prepareCharacter(werewolfGltf),
+    mage: prepareCharacter(mageGltf),
     rock: rockGltf.scene,
+    orb: orbGltf.scene,
   }
 }
 
@@ -183,7 +212,9 @@ function warnMaterial(opacity: number): MeshBasicMaterial {
  * Flat ground warning pointing along +Z from the boss (lane for the throw, sector for the breath).
  * Returns the outline and the part that fills up as the attack charges (scaled on Z).
  */
-function makeWarning(kind: number, bruteDef: BruteDef, wolfDef: WerewolfDef): [Mesh, Mesh] {
+function makeWarning(kind: number, world: World): [Mesh, Mesh] {
+  const wolfDef = world.werewolfDef
+  const laneLength = kind === KIND_MAGE ? world.mageDef.orbMaxRange : world.bruteDef.throwMaxRange
   const make = (opacity: number) => {
     let geometry: PlaneGeometry | CircleGeometry
     if (kind === KIND_WEREWOLF) {
@@ -191,8 +222,8 @@ function makeWarning(kind: number, bruteDef: BruteDef, wolfDef: WerewolfDef): [M
       // Sector centered on +Z once laid flat (circle angles start at +X, counter-clockwise).
       geometry = new CircleGeometry(wolfDef.blowRange, 24, Math.PI / 2 - a, a * 2)
     } else {
-      geometry = new PlaneGeometry(THROW_LANE_WIDTH, bruteDef.throwMaxRange)
-      geometry.translate(0, bruteDef.throwMaxRange / 2, 0)
+      geometry = new PlaneGeometry(THROW_LANE_WIDTH, laneLength)
+      geometry.translate(0, laneLength / 2, 0)
     }
     // Lay flat: local +Y becomes +Z (forward).
     geometry.rotateX(Math.PI / 2)
@@ -264,7 +295,8 @@ function makeBossInstance(
   kind: number,
   world: World,
 ): BossInstance {
-  const template = kind === KIND_WEREWOLF ? assets.werewolf : assets.brute
+  const template =
+    kind === KIND_WEREWOLF ? assets.werewolf : kind === KIND_MAGE ? assets.mage : assets.brute
   const { root } = cloneCharacter(template)
   root.visible = false
   scene.add(root)
@@ -274,7 +306,7 @@ function makeBossInstance(
     breath = makeBreath(world.werewolfDef)
     root.add(breath)
   }
-  const [warn, warnFill] = makeWarning(kind, world.bruteDef, world.werewolfDef)
+  const [warn, warnFill] = makeWarning(kind, world)
   root.add(warn, warnFill)
   let shock: Mesh | null = null
   if (kind === KIND_BRUTE) {
@@ -287,11 +319,13 @@ function makeBossInstance(
     scene.add(claw)
   }
 
-  const socket = kind === KIND_BRUTE ? root.getObjectByName('rock_socket') : undefined
+  // The held projectile follows its socket (the clip scales it in/out): brute rock, mage orb.
+  const socketName = kind === KIND_BRUTE ? 'rock_socket' : kind === KIND_MAGE ? 'orb_socket' : ''
+  const socket = socketName ? root.getObjectByName(socketName) : undefined
   let heldRock: Object3D | null = null
   if (socket) {
-    heldRock = assets.rock.clone(true)
-    heldRock.rotation.x = Math.PI / 2
+    heldRock = (kind === KIND_MAGE ? assets.orb : assets.rock).clone(true)
+    if (kind === KIND_BRUTE) heldRock.rotation.x = Math.PI / 2
     heldRock.visible = false
     socket.add(heldRock)
   }
@@ -313,6 +347,10 @@ function makeBossInstance(
     kind,
     root,
     heldRock,
+    bolts: kind === KIND_MAGE ? makeBolts(scene) : [],
+    boltTimer: 0,
+    boltZap: 0,
+    staffTip: kind === KIND_MAGE ? (root.getObjectByName('staff_tip') ?? null) : null,
     breath,
     warn,
     warnFill,
@@ -340,8 +378,34 @@ function makeBossInstance(
 
 /** Center distance under which a boss faces the player instead of its movement. */
 function faceRange(world: World, kind: number): number {
-  return kind === KIND_WEREWOLF ? world.werewolfDef.faceRange : world.bruteDef.slamRange + 1
+  if (kind === KIND_WEREWOLF) return world.werewolfDef.faceRange
+  if (kind === KIND_MAGE) return world.mageDef.beamRange + 3
+  return world.bruteDef.slamRange + 1
 }
+
+/** Two jagged white lightning lines (core + softer glow), hidden until the beam is on. */
+function makeBolts(scene: Scene): Line[] {
+  return [0xffffff, 0xffffff].map((color, i) => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(BOLT_POINTS * 3), 3))
+    const line = new Line(
+      geometry,
+      new LineBasicMaterial({
+        color,
+        transparent: true,
+        opacity: i === 0 ? 1 : 0.6,
+        depthWrite: false,
+      }),
+    )
+    line.frustumCulled = false
+    line.visible = false
+    line.renderOrder = 3
+    scene.add(line)
+    return line
+  })
+}
+
+const boltFrom = new Vector3()
 
 /** Clip for a boss attack (empty when none). */
 function attackClip(attack: number): string {
@@ -356,6 +420,10 @@ function attackClip(attack: number): string {
       return 'claw'
     case BOSS_ATTACK_BLOW:
       return 'blow'
+    case BOSS_ATTACK_BEAM:
+      return 'beam'
+    case BOSS_ATTACK_ORB:
+      return 'orb'
     default:
       return ''
   }
@@ -381,7 +449,7 @@ export function createBossView(
   smoke?: DeathSmoke | null,
 ): BossView {
   const pool: BossInstance[] = []
-  for (const kind of [KIND_BRUTE, KIND_WEREWOLF]) {
+  for (const kind of [KIND_BRUTE, KIND_WEREWOLF, KIND_MAGE]) {
     for (let i = 0; i < BOSS_POOL_SIZE; i++) {
       pool.push(makeBossInstance(scene, assets, kind, world))
     }
@@ -393,6 +461,59 @@ export function createBossView(
     scene.add(mesh)
     return mesh
   })
+  const orbMeshes: Object3D[] = Array.from({ length: rockCount }, () => {
+    const mesh = assets.orb.clone(true)
+    mesh.visible = false
+    scene.add(mesh)
+    return mesh
+  })
+
+  /**
+   * Mage lightning: one continuous white beam ("ziiiip") from the staff tip to the player during
+   * the clip's active window, re-jagged a few dozen times a second so it crackles (toward the
+   * player up to the beam's reach when out of range). Damage still lands per zap in the sim.
+   */
+  const updateBolts = (inst: BossInstance, world: World, attack: number, t: number, dt: number) => {
+    if (inst.bolts.length === 0) return
+    const def = world.mageDef
+    const lastZap = def.beamFirstZap + (def.beamZaps - 1) * def.beamInterval
+    const active = attack === BOSS_ATTACK_BEAM && t >= BEAM_ACTIVE_START && t <= lastZap + 0.05
+    for (const line of inst.bolts) line.visible = active
+    if (!active) {
+      inst.boltTimer = 0
+      return
+    }
+    inst.boltTimer -= dt
+    if (inst.boltTimer <= 0) {
+      inst.boltTimer = BOLT_CRACKLE
+      const p = world.player
+      if (inst.staffTip) inst.staffTip.getWorldPosition(boltFrom)
+      else boltFrom.set(inst.x, 1.4, inst.z)
+      let tx = p.x
+      let tz = p.z
+      const dx = tx - inst.x
+      const dz = tz - inst.z
+      const d = Math.hypot(dx, dz)
+      if (d > def.beamHitRange && d > 1e-6) {
+        tx = inst.x + (dx / d) * def.beamHitRange
+        tz = inst.z + (dz / d) * def.beamHitRange
+      }
+      for (const line of inst.bolts) {
+        const pos = line.geometry.getAttribute('position') as BufferAttribute
+        for (let k = 0; k < BOLT_POINTS; k++) {
+          const f = k / (BOLT_POINTS - 1)
+          const j = k === 0 || k === BOLT_POINTS - 1 ? 0 : BOLT_JITTER
+          pos.setXYZ(
+            k,
+            boltFrom.x + (tx - boltFrom.x) * f + (Math.random() * 2 - 1) * j,
+            boltFrom.y + (BOLT_TARGET_Y - boltFrom.y) * f + (Math.random() * 2 - 1) * j * 0.5,
+            boltFrom.z + (tz - boltFrom.z) * f + (Math.random() * 2 - 1) * j,
+          )
+        }
+        pos.needsUpdate = true
+      }
+    }
+  }
 
   let lastTick = world.tick
   let shakeTimer = 0
@@ -417,6 +538,7 @@ export function createBossView(
   ) => {
     let progress = -1
     if (attack === BOSS_ATTACK_THROW && !done) progress = t / world.bruteDef.throwRelease
+    else if (attack === BOSS_ATTACK_ORB && !done) progress = t / world.mageDef.orbRelease
     else if (attack === BOSS_ATTACK_BLOW && t < world.werewolfDef.blowStart) {
       progress = t / world.werewolfDef.blowStart
     }
@@ -529,6 +651,9 @@ export function createBossView(
     inst.corpseTimer = BOSS_CORPSE_DURATION
     if (inst.heldRock) inst.heldRock.visible = false
     if (inst.breath) inst.breath.visible = false
+    for (const line of inst.bolts) line.visible = false
+    inst.boltTimer = 0
+    inst.boltZap = 0
     hideWarning(inst)
     inst.lastDone = false
     inst.root.visible = true
@@ -561,6 +686,9 @@ export function createBossView(
       inst.root.visible = false
       if (inst.heldRock) inst.heldRock.visible = false
       if (inst.breath) inst.breath.visible = false
+      for (const line of inst.bolts) line.visible = false
+      inst.boltTimer = 0
+      inst.boltZap = 0
       hideWarning(inst)
       inst.lastDone = false
       inst.shockTimer = 0
@@ -570,6 +698,7 @@ export function createBossView(
       if (inst.claw) inst.claw.visible = false
     }
     for (const rock of rockMeshes) rock.visible = false
+    for (const orb of orbMeshes) orb.visible = false
     shakeTimer = 0
     shakeStrength = 0
   }
@@ -607,7 +736,12 @@ export function createBossView(
       // 2. Assign any newly spawned boss to a pool instance of its kind.
       for (let i = 0; i < world.enemies.length; i++) {
         const e = world.enemies[i]
-        if (!e?.active || (e.kind !== KIND_BRUTE && e.kind !== KIND_WEREWOLF)) continue
+        if (
+          !e?.active ||
+          (e.kind !== KIND_BRUTE && e.kind !== KIND_WEREWOLF && e.kind !== KIND_MAGE)
+        ) {
+          continue
+        }
         let tracked = false
         for (const inst of pool) {
           if (inst.mode === 'live' && inst.slot === i && inst.spawnId === e.spawnId) {
@@ -663,7 +797,8 @@ export function createBossView(
           inst.root.rotation.y = inst.yaw
 
           if (inst.heldRock) {
-            inst.heldRock.visible = e.attack === BOSS_ATTACK_THROW && !e.attackDone
+            inst.heldRock.visible =
+              (e.attack === BOSS_ATTACK_THROW || e.attack === BOSS_ATTACK_ORB) && !e.attackDone
           }
 
           if (inst.breath) {
@@ -678,18 +813,17 @@ export function createBossView(
             startTremor(inst, world)
           inst.lastDone = e.attackDone
           updateClawHits(inst, world, e.attack, e.attackTimer)
+          updateBolts(inst, world, e.attack, e.attackTimer, dt)
 
           const clipName = attackClip(e.attack)
           if (clipName) {
             const restarted = inst.lastAttack !== e.attack || inst.currentName !== clipName
+            const ct = e.attackTimer
             if (restarted) {
-              switchTo(inst, clipName, e.attackTimer, true)
-            } else if (inst.current && Math.abs(inst.current.time - e.attackTimer) > 0.05) {
+              switchTo(inst, clipName, ct, true)
+            } else if (inst.current && Math.abs(inst.current.time - ct) > 0.05) {
               // Keep impact/release frames locked to simulation time (even at 0.5x/2x/5x speed).
-              inst.current.time = Math.min(
-                e.attackTimer,
-                Math.max(0, inst.current.getClip().duration - 1e-4),
-              )
+              inst.current.time = Math.min(ct, Math.max(0, inst.current.getClip().duration - 1e-4))
             }
           } else if (speed > MOVE_SPEED_MIN) {
             switchTo(inst, inst.kind === KIND_WEREWOLF ? 'run' : 'walk')
@@ -727,17 +861,24 @@ export function createBossView(
       // 4. Update in-flight boulders.
       for (let i = 0; i < world.bossRocks.length; i++) {
         const r = world.bossRocks[i]
-        const mesh = rockMeshes[i]
-        if (!mesh) continue
+        const rockMesh = rockMeshes[i]
+        const orbMesh = orbMeshes[i]
+        if (!rockMesh || !orbMesh) continue
+        const isOrb = r?.type === PROJECTILE_ORB
+        const mesh = isOrb ? orbMesh : rockMesh
+        ;(isOrb ? rockMesh : orbMesh).visible = false
         if (r?.active) {
           mesh.visible = true
           mesh.position.set(
             r.prevX + (r.x - r.prevX) * alpha,
-            ROCK_FLIGHT_Y,
+            isOrb ? ORB_FLIGHT_Y : ROCK_FLIGHT_Y,
             r.prevZ + (r.z - r.prevZ) * alpha,
           )
-          mesh.rotation.x += dt * ROCK_SPIN_X
-          mesh.rotation.z += dt * ROCK_SPIN_Z
+          if (isOrb) mesh.rotation.y += dt * ORB_SPIN
+          else {
+            mesh.rotation.x += dt * ROCK_SPIN_X
+            mesh.rotation.z += dt * ROCK_SPIN_Z
+          }
         } else {
           mesh.visible = false
         }
@@ -761,6 +902,11 @@ export function createBossView(
           m.geometry.dispose()
           ;(m.material as MeshBasicMaterial).dispose()
         }
+        for (const line of inst.bolts) {
+          line.removeFromParent()
+          line.geometry.dispose()
+          ;(line.material as LineBasicMaterial).dispose()
+        }
         if (inst.claw) {
           inst.claw.removeFromParent()
           inst.claw.material.dispose()
@@ -770,6 +916,7 @@ export function createBossView(
         inst.root.removeFromParent()
       }
       for (const rock of rockMeshes) rock.removeFromParent()
+      for (const orb of orbMeshes) orb.removeFromParent()
       clawTexture?.dispose()
       clawTexture = null
       for (const inst of pool) {

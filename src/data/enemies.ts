@@ -34,7 +34,7 @@ export const enemies = { walker } as const
  * above (radius, damage) and scale life/speed; bosses override radius, fixed HP and contact damage.
  */
 export type EnemyKindDef = {
-  id: 'walker' | 'knight' | 'brute' | 'werewolf'
+  id: 'walker' | 'knight' | 'brute' | 'werewolf' | 'mage'
   hpMul: number
   speedMul: number
   /** Armor stops piercing shots (unless the weapon pierces armor). */
@@ -47,6 +47,8 @@ export type EnemyKindDef = {
   hpPerBossRound?: number
   /** Contact damage override (defaults to `EnemyDef.contactDamage`; 0 = attack-only). */
   contactDamage?: number
+  /** Stops chasing when this close to the player (m, center distance); ranged bosses keep away. */
+  keepDistance?: number
   /** True for bosses (separate render pool, reduced melee knockback, boss HUD). */
   boss?: boolean
 }
@@ -79,6 +81,19 @@ export const enemyKinds: readonly EnemyKindDef[] = [
     contactDamage: 0,
     boss: true,
   },
+  // Third boss (comes with the rain): ranged caster on a cloud, keeps ~4 m from the player.
+  {
+    id: 'mage',
+    hpMul: 1,
+    speedMul: 0.9,
+    armored: false,
+    radius: 0.6,
+    fixedHp: 100,
+    hpPerBossRound: 50,
+    contactDamage: 0,
+    keepDistance: 4,
+    boss: true,
+  },
 ]
 
 /**
@@ -97,6 +112,7 @@ export const KIND_WALKER = 0
 export const KIND_KNIGHT = 1
 export const KIND_BRUTE = 2
 export const KIND_WEREWOLF = 3
+export const KIND_MAGE = 4
 
 /** Largest explicit per-kind collision radius (for broad-phase hash queries). */
 export const MAX_KIND_RADIUS = enemyKinds.reduce((max, k) => Math.max(max, k.radius ?? 0), 0)
@@ -216,4 +232,56 @@ export const werewolf: WerewolfDef = {
   blowHalfAngle: 0.38,
   blowDamage: 30,
   blowCooldown: 4,
+}
+
+/** [provisional] Attack tuning for the Mage boss (`boss_mage`). Tune by playing. */
+export type MageDef = {
+  /** Lightning: starts when the player is within this center distance (m). */
+  beamRange: number
+  /**
+   * Auto-aimed bolts: the first at `beamFirstZap` s, then one every `beamInterval` s, `beamDamage`
+   * each, `beamZaps` per channel, all inside the beam clip's active window (frames 10-108).
+   */
+  beamFirstZap: number
+  beamInterval: number
+  beamDamage: number
+  beamZaps: number
+  /** A bolt reaches the player within this center distance (m); farther, it misses (fizzles). */
+  beamHitRange: number
+  /** Beam clip duration (120 frames at 24 fps): the channel ends with it. */
+  beamDuration: number
+  /** Seconds after a channel before the next lightning. */
+  beamCooldown: number
+  /** Lightning orb thrown when the player is between min and max center distance (m). */
+  orbMinRange: number
+  orbMaxRange: number
+  /** Orb release moment in the orb clip (frame 23 at 24 fps) and clip duration (40 frames), s. */
+  orbRelease: number
+  orbDuration: number
+  orbCooldown: number
+  /** Orb speed (m/s), collision radius (m), damage and max flight time (s). */
+  orbSpeed: number
+  orbRadius: number
+  orbDamage: number
+  orbLife: number
+}
+
+export const mage: MageDef = {
+  beamRange: 6,
+  beamFirstZap: 0.5,
+  beamInterval: 1,
+  beamDamage: 10,
+  beamZaps: 5,
+  beamHitRange: 8,
+  beamDuration: 5,
+  beamCooldown: 1,
+  orbMinRange: 6,
+  orbMaxRange: 16,
+  orbRelease: 0.958,
+  orbDuration: 1.667,
+  orbCooldown: 3.5,
+  orbSpeed: 10,
+  orbRadius: 0.4,
+  orbDamage: 60,
+  orbLife: 2.2,
 }

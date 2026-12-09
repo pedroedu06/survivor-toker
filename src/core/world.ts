@@ -7,9 +7,11 @@ import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
 import {
   type BruteDef,
   brute as defaultBrute,
+  mage as defaultMage,
   werewolf as defaultWerewolf,
   type EnemyDef,
   KIND_BRUTE,
+  type MageDef,
   type WerewolfDef,
   walker,
 } from '../data/enemies'
@@ -152,6 +154,10 @@ export type BossRock = {
   vz: number
   /** Seconds left before the boulder vanishes. */
   life: number
+  /** What flies: 0 brute boulder, 1 mage lightning orb (render model, radius, damage). */
+  type: number
+  radius: number
+  damage: number
 }
 
 export type Enemy = {
@@ -163,7 +169,7 @@ export type Enemy = {
   prevX: number
   prevZ: number
   hp: number
-  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight, 2 brute, 3 werewolf). */
+  /** Zombie type: index in `enemyKinds` (0 walker, 1 knight, 2 brute, 3 werewolf, 4 mage). */
   kind: number
   /** Hitting the player or a wall this step (render: attack animation). Not gameplay state. */
   attacking: boolean
@@ -258,6 +264,7 @@ export type World = {
   enemyDef: EnemyDef
   bruteDef: BruteDef
   werewolfDef: WerewolfDef
+  mageDef: MageDef
   spawnDef: SpawnDef
   roundsDef: RoundsDef
   round: RoundState
@@ -359,6 +366,7 @@ export type WorldOptions = {
   enemyDef?: EnemyDef
   bruteDef?: BruteDef
   werewolfDef?: WerewolfDef
+  mageDef?: MageDef
   spawnDef?: SpawnDef
   roundsDef?: RoundsDef
   economyDef?: EconomyDef
@@ -455,6 +463,9 @@ export function clearProjectile(p: Projectile): void {
 export function clearBossRock(r: BossRock): void {
   r.active = false
   r.x = r.z = r.prevX = r.prevZ = r.vx = r.vz = r.life = 0
+  r.type = 0
+  r.radius = 0
+  r.damage = 0
 }
 
 /** Puts every base piece back at tier 1, full life; removes turrets. */
@@ -645,6 +656,7 @@ export function createWorld(options: WorldOptions = {}): World {
     enemyDef,
     bruteDef: options.bruteDef ?? defaultBrute,
     werewolfDef: options.werewolfDef ?? defaultWerewolf,
+    mageDef: options.mageDef ?? defaultMage,
     spawnDef: options.spawnDef ?? defaultSpawn,
     roundsDef: options.roundsDef ?? defaultRounds,
     round: initialRound(),

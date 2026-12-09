@@ -74,6 +74,10 @@ export function updateEnemies(world: World, dt: number): void {
     const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
     const er = enemyRadius(world, e)
     if (flow.direct) move = Math.min(kindStep, toPlayer)
+    // Ranged bosses hold their distance once they see the player (direct line).
+    if (flow.direct && kind?.keepDistance !== undefined) {
+      move = Math.max(0, Math.min(move, toPlayer - kind.keepDistance))
+    }
     // Touching the player: attack animation (damage is in damage.ts). Bosses set `attacking` in boss.ts.
     if (!kind?.boss && toPlayer <= er + world.playerDef.radius + ATTACK_REACH) e.attacking = true
     e.x += flow.dx * move

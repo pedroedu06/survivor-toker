@@ -14,6 +14,7 @@ import { applyDevCommands } from './dev'
 import { rebuildEnemyHash, updateEnemies } from './enemies'
 import { startRound } from './rounds'
 import { updateSpawn } from './spawn'
+import { isRaining } from './weather'
 
 function placeWolf(world: World, x: number, z: number) {
   const e = world.enemies[0]
@@ -51,22 +52,29 @@ function steps(seconds: number): number {
 }
 
 describe('werewolf boss pick', () => {
-  test('about 10% of day boss rounds and over 50% of night boss rounds bring the werewolf', () => {
+  test('without rain (no mage): ~10% of day and over 50% of night boss rounds bring the werewolf', () => {
     let day = 0
+    let dayRounds = 0
     let night = 0
-    const runs = 2000
-    for (let seed = 1; seed <= runs; seed++) {
-      const w10 = createWorld({ seed })
-      startRound(w10, 10) // rounds 1-10: day
-      if (w10.round.bossKind === KIND_WEREWOLF) day++
-      const w20 = createWorld({ seed })
-      startRound(w20, 20) // rounds 11-20: night
-      if (w20.round.bossKind === KIND_WEREWOLF) night++
+    let nightRounds = 0
+    for (let seed = 1; seed <= 2500; seed++) {
+      if (!isRaining(seed, 10, 10)) {
+        const w10 = createWorld({ seed })
+        startRound(w10, 10) // rounds 1-10: day
+        dayRounds++
+        if (w10.round.bossKind === KIND_WEREWOLF) day++
+      }
+      if (!isRaining(seed, 20, 10)) {
+        const w20 = createWorld({ seed })
+        startRound(w20, 20) // rounds 11-20: night
+        nightRounds++
+        if (w20.round.bossKind === KIND_WEREWOLF) night++
+      }
     }
-    expect(day / runs).toBeGreaterThan(0.06)
-    expect(day / runs).toBeLessThan(0.14)
-    expect(night / runs).toBeGreaterThan(0.5)
-    expect(night / runs).toBeLessThan(0.7)
+    expect(day / dayRounds).toBeGreaterThan(0.06)
+    expect(day / dayRounds).toBeLessThan(0.14)
+    expect(night / nightRounds).toBeGreaterThan(0.5)
+    expect(night / nightRounds).toBeLessThan(0.7)
   })
 
   test('the drawn boss is the one that spawns first, entering with the howl', () => {

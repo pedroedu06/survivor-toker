@@ -1,6 +1,6 @@
 import { clearBossRock, type World } from '../core/world'
 import { RARITY_ORDER, type Rarity } from '../data/box'
-import { KIND_BRUTE, KIND_WEREWOLF } from '../data/enemies'
+import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF } from '../data/enemies'
 import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
 import { getWeapon } from '../data/weapons'
@@ -19,6 +19,7 @@ import { equipWeapon } from './weapons'
  *   round:N   jump to round N      spawn:N         spawn N extra zombies now
  *   boss      spawn one Zombie Brute now (active round only)
  *   boss:werewolf  spawn one Werewolf now (active round only)
+ *   boss:mage      spawn one Mage now (active round only; it rains while a mage is alive)
  *   killAll   kill every zombie    heal            full HP and shield
  *   endRound  clear the current round (goes to the intermission)
  *   potions   +1 of each potion (up to the max)
@@ -65,7 +66,9 @@ export function applyDevCommands(world: World, commands: string): void {
         break
       case 'boss':
         if (world.round.phase === 'active' && world.round.number > 0) {
-          if (spawnEnemy(world, arg === 'werewolf' ? KIND_WEREWOLF : KIND_BRUTE)) {
+          const bossKind =
+            arg === 'werewolf' ? KIND_WEREWOLF : arg === 'mage' ? KIND_MAGE : KIND_BRUTE
+          if (spawnEnemy(world, bossKind)) {
             world.round.total++
             world.round.spawned++
           }

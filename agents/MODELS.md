@@ -333,7 +333,7 @@ Three bosses to start (they drop the Mystery Box keys; see DESIGN.md "Mystery Bo
 | `idle` | 0–48 (2.00 s) | yes | **Meditating on top of the cloud:** legs folded in lotus pose, left hand relaxed open, right hand firmly gripping the arcane staff upright clear of the hat brim, gentle out-of-phase cloud bob |
 | `walk` | 0–32 (1.33 s) | yes | Gliding smoothly on the cloud **leaning slightly forward (~15°)**, staff held ready ahead |
 | `run` | 0–24 (1.00 s) | yes | Faster pursuit glide **leaning further forward (~26°)**, cloud pitched & banking |
-| `beam` | 0–44 (1.83 s) | no | Aims wizard staff **straight horizontally forward** channeling lightning bolts from `staff_tip`; **active beam window frames 10–34 (0.417–1.417 s)** with electric recoil |
+| `beam` | 0–120 (5.00 s) | no | Aims wizard staff **straight horizontally forward** channeling sustained lightning bolts from `staff_tip`; **active beam window frames 10–108 (0.417–4.500 s)** with electric recoil |
 | `orb` | 0–40 (1.67 s) | no | Raises staff wide charging a lightning orb (`orb_socket` scales `0 → 1` f6–23), whips straight forward launching the orb at **release frame 23 (0.958 s)** (`orb_socket` hides at f24 when code spawns `mage_lightning_orb.glb`) |
 | `hit` | 0–14 (0.58 s) | no | Startled wobble atop the cloud |
 | `death` | 0–48 (2.00 s) | no | Cloud poofs & shrinks away (f0–14), Mage tumbles straight down onto his back resting on `z = 0` with bounce, swaps to `X X P` dead zombie face (`head_face_dead`) at frame 3; hold last frame |

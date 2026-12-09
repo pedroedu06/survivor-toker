@@ -115,6 +115,7 @@ export type GameRenderer = {
   setTurretPlacement(placement: TurretPlacement): void
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
   setNightOverride(night: boolean | null): void
+  setRainOverride(rain: boolean | null): void
   dispose(): void
 }
 
@@ -501,6 +502,9 @@ export function createGameRenderer(
     resize,
     setNightOverride(night) {
       dayNight?.setOverride(night)
+    },
+    setRainOverride(rain) {
+      dayNight?.setRainOverride(rain)
     },
     setTurretPlacement(next) {
       placement = next
