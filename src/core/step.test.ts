@@ -107,7 +107,7 @@ describe('stepWorld', () => {
   test('performance reference: full horde step time', () => {
     const world = createWorld({
       seed: 3,
-      spawnDef: { maxAlive: 120 },
+      spawnDef: { maxAlive: 50 },
       // Huge round that spawns one zombie per step.
       roundsDef: {
         ...rounds,
@@ -129,7 +129,7 @@ describe('stepWorld', () => {
     console.log(
       `[perf] ${world.activeEnemies} zombies, ${world.activeProjectiles} projectiles: ${msPerStep.toFixed(3)} ms/step`,
     )
-    expect(world.activeEnemies).toBeGreaterThan(100)
+    expect(world.activeEnemies).toBeGreaterThanOrEqual(world.spawnDef.maxAlive)
     // Generous bound: a 60 Hz frame is 16.7 ms, the sim must use a small slice of it.
     expect(msPerStep).toBeLessThan(4)
   })

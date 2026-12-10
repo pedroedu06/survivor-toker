@@ -370,7 +370,7 @@ export function createGame(options: GameOptions): Game {
           botOn = true
           const r = world.round
           const start = r.phase === 'active' ? '' : `round:${Math.max(1, r.number + 1)};`
-          input.requestDev(`${start}god:1;heal;spawn:120`)
+          input.requestDev(`${start}god:1;heal;spawn:${world.spawnDef.maxAlive}`)
           perf.start(30)
         },
         copyRun: () => copyRun(),
@@ -483,8 +483,9 @@ export function createGame(options: GameOptions): Game {
 
     if (perf.running) {
       // Keep the horde full while measuring.
-      if (now - lastTopUp > 1000 && world.activeEnemies < 110) {
-        input.requestDev(`spawn:${120 - world.activeEnemies}`)
+      const horde = world.spawnDef.maxAlive
+      if (now - lastTopUp > 1000 && world.activeEnemies < horde - 5) {
+        input.requestDev(`spawn:${horde - world.activeEnemies}`)
         lastTopUp = now
       }
       const result = perf.sample(now, sample)

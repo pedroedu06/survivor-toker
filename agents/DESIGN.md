@@ -225,7 +225,7 @@ src/
 - [decided] Record the run's input log (seed + inputs) for replay, bug reproduction, ranking validation and future co-op.
 - [decided] Content and balancing live in `data/` (JSON/TS), never hardcoded in systems.
 - [decided] Performance: object pooling, spatial hash for collision (circle vs circle, no physics engine), zero allocation inside the loop, DPR capped at 2.
-- [provisional] Budget: ~150 MB RAM, ~120 active enemies, few draw calls, low triangle count per zombie. Measure on device.
+- [provisional] Budget: ~150 MB RAM, **50 active enemies** (was ~120; user 2026-12-09: fewer on screen so characters, weapons and zombies can get more detail; the APK estimate is ~14 MB, so there is room), enemy pool 64 (`arena.maxEnemies`), few draw calls, low triangle count per zombie. Measure on device.
 - [decided] Menus and HUD in DOM/CSS. World in Three.
 - [decided] Save in IndexedDB or Capacitor Preferences (not localStorage), with a `version` field and migrations.
 - [decided] Separate the definition of a card/skin/character (data) from what the player owns (list of ids in the save).
@@ -247,7 +247,7 @@ src/
 - [decided] Each round has a time limit. Killing every zombie of the round ends it early. If the time runs out with zombies alive: **mission failed**: a "mission failed" screen with "Jogar de novo" and "Voltar ao lobby" (see "Lobby").
 - [decided] Intermission between rounds with a **skip button**; when it ends, the next round starts. Round 1 starts right away. No zombies during the intermission.
 - [decided] Zombies get stronger the further you go, so the player needs upgrades (weapon, cards).
-- [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max 120 alive at once, the rest spawn as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
+- [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max **50** alive at once, `spawn.maxAlive`; the rest of the round waits and spawns as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
 - [decided] Between rounds: use the box, sell cards, use the shop.
 - [decided] Kills give **points** (spent on the Mystery Box) and **XP** (level up, pick 1 of 3 cards).
 
@@ -564,7 +564,7 @@ const hp = baseHp * enemyGrowth ** round
 - [decided] **Everything that changes the game goes through the input** (`InputState`), dev commands included (`systems/dev.ts`). So the input log is the whole run and replays are exact.
 - [decided] **"Copy run"** (pause menu for everyone, dev panel in debug): copies a short summary + seed + input log (only changes, quantized) + build + checksum + invariant problems + recent JS errors. Pasting it in a chat reproduces the run: `bun run replay run.txt` (headless) or "Paste run" in the dev panel (in the browser).
 - [decided] **Bug hunting:** invariants (`core/invariants.ts`) checked every 30 ticks in debug (red toast + included in the run), JS error capture, and a headless soak test (`bun run soak`: bot + random commands, invariants every step, failing runs saved to `runs/`).
-- [decided] **Performance test** (dev panel): god + bot + a 120-zombie horde for 30 s, reports avg/min/1%-low FPS, sim/render ms and draw calls. Target: 60 fps with ~100 zombies on a mid-range phone.
+- [decided] **Performance test** (dev panel): god + bot + a full horde (`maxAlive`, 50) for 30 s, reports avg/min/1%-low FPS, sim/render ms and draw calls. Target: 60 fps with 50 zombies on a mid-range phone.
 - [decided] **Pause**: ⏸ button, Esc/P on PC, automatic when the app goes to the background. Menu: continue, restart, copy run.
 
 ## How to test

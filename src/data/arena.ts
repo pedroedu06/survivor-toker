@@ -11,5 +11,6 @@ export type ArenaDef = {
 export const arena: ArenaDef = {
   halfSize: 30,
   maxProjectiles: 256,
-  maxEnemies: 128,
+  // maxAlive (50) + room for bosses and DEV-spawned extras; also sizes the zombie render pools.
+  maxEnemies: 64,
 }

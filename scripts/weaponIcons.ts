@@ -106,11 +106,53 @@ function encode(w: number, h: number, px: Uint8Array) {
   ])
 }
 
+/** Background color: the most common one (a corner may differ a bit from the rest). */
+function background(px: Uint8Array): [number, number, number] {
+  const count = new Map<number, number>()
+  let best = 0
+  let bestCount = 0
+  for (let i = 0; i < px.length; i += 4) {
+    const key = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!
+    const n = (count.get(key) ?? 0) + 1
+    count.set(key, n)
+    if (n > bestCount) {
+      best = key
+      bestCount = n
+    }
+  }
+  return [best >> 16, (best >> 8) & 255, best & 255]
+}
+
+/** Clears specks (connected groups under `minSize` pixels): one stray pixel breaks the crop. */
+function removeSpecks(alpha: Float32Array, w: number, h: number, minSize: number) {
+  const seen = new Uint8Array(w * h)
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || alpha[start] === 0) continue
+    seen[start] = 1
+    const group = [start]
+    for (let k = 0; k < group.length; k++) {
+      const p = group[k]!
+      const x = p % w
+      const near = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]
+      for (const q of near) {
+        if (q < 0 || q >= w * h || seen[q] || alpha[q] === 0) continue
+        seen[q] = 1
+        group.push(q)
+      }
+    }
+    if (group.length < minSize) for (const p of group) alpha[p] = 0
+  }
+}
+
+/** Color distance still taken as background (render noise), and the smallest real part (px). */
+const BG_NOISE = 12
+const MIN_PART = 50
+
 const [inDir, outDir, ...ids] = process.argv.slice(2)
 const H = 72
 for (const id of ids) {
   const { w, h, px } = decode(`${inDir}/${id}.png`)
-  const bg = [px[0]!, px[1]!, px[2]!]
+  const bg = background(px)
   const alpha = new Float32Array(w * h)
   let x0 = w,
     y0 = h,
@@ -121,9 +163,11 @@ for (const id of ids) {
       Math.abs(px[i * 4]! - bg[0]!) +
       Math.abs(px[i * 4 + 1]! - bg[1]!) +
       Math.abs(px[i * 4 + 2]! - bg[2]!)
-    const a = Math.min(1, Math.max(0, (d - 6) / 30))
-    alpha[i] = a
-    if (a > 0.5) {
+    alpha[i] = Math.min(1, Math.max(0, (d - BG_NOISE) / 30))
+  }
+  removeSpecks(alpha, w, h, MIN_PART)
+  for (let i = 0; i < w * h; i++) {
+    if (alpha[i]! > 0.5) {
       const x = i % w,
         y = (i / w) | 0
       if (x < x0) x0 = x
