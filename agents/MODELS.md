@@ -23,7 +23,7 @@ Every character, skin and enemy (zombies included) is built from this mold. Do n
 - **Style:** smooth shading, flat saturated colors, one material per color (`<Character>_<Part>`), no textures. Details (pouches, buckles, patches) sit **on** the surface (raycast placement), never sunk into or poking through it. Clothing (vest, belt) is a shell built from the body shape so the body never shows through.
 - **Detail discipline (mandatory for HD upgrades):** NEVER add floating, disconnected, or arbitrary filler parts just to spend polygons. Before adding any accessory, strap, flap, lump, or prop, verify two things: (1) is it physically grounded/attached cleanly to the character (zero floating bits)? and (2) is it genuinely useful and readable for the character's silhouette and story? If not, leave it out.
 - **Face:** black oval eyes with a small white highlight, brows, thin arc mouth, all placed on the head surface. Soldier: slanted "angry" brows + smile. No muzzle/snout shape.
-- **Triangles:** upgraded HD Trooper **~29.4k tris** (29,422 tris, 22 flat materials merged into 1 draw call by `prepareCharacter()`, generator embedded in `trooper_hd_upgrade.py`, previews in `art/previews/gemini/trooper_hd/`). Since only 1 player Trooper is on screen, the higher detail budget stays lightweight while keeping common zombies decimated (≤ 2–3k) for hordes.
+- **Triangles:** upgraded HD Trooper **~32.8k tris** (32,774 tris, 22 flat materials merged into 1 draw call by `prepareCharacter()`, generator embedded in `trooper_hd_upgrade.py`, previews in `art/previews/gemini/trooper_hd/`). Since only 1 player Trooper is on screen, the higher detail budget stays lightweight while keeping common zombies decimated (≤ 2–3k) for hordes.
 
 ## Rig (same for every character)
 
@@ -127,6 +127,23 @@ Known issue: the trooper's `blink` clip also keys `head_face_dead` at scale 1. T
 Game usage (Three.js): `AnimationMixer`; `idle`/`run` cross-fade by speed; `shoot` should be layered on the upper body (arms/spine) over `run`; `hit` is a short additive/one-shot; `death` clamps on the last frame (`clampWhenFinished = true`, `LoopOnce`).
 
 Known limitation: from the top-down game camera the arms are mostly hidden under the head, so `shoot` and `melee` read through the weapon in the hand, not the arms.
+
+## Playable characters [provisional until the user approves]
+
+All playable characters share the exact Trooper body proportions, `TrooperRig` bone hierarchy (including all 6 face bones and `weapon.R` socket), single-mesh flat-material `prepareCharacter()` merge, and **all 57 standard Trooper gameplay animations** (core locomotion/hit/death/melee + all 16 weapon `hold_*`, `fire_*`, `reload_*`, `pump_*`, `bolt_*` clips renamed `<MeshName>_*`). Each character adds its own **custom lobby clips** (`<MeshName>_lobby_*`), stripped by `prepareCharacter()` to `lobby_*`.
+
+Preview lineup: `art/previews/gemini/playable_lineup.png`.
+
+| Character | Files | Mesh | Tris | Mats | GLB | Lobby weapon | Custom lobby clips (24 fps) |
+|---|---|---|---|---|---|---|---|
+| **Ninja** | `art/characters/ninja.blend` / `.glb` / `_game.glb` | `Ninja` | 18,396 | 16 | 1,301 KB | `katana` | `lobby_idle` (0–64, 2.67 s, loop: hands pressed together praying cleanly in front of chest via natural shoulder protraction; `weapon.R` scaled `0.001` so katana stays sheathed on back); `lobby_katana` (0–128, 5.33 s, one-shot: draws katana from back, 360° blade spin, holds katana **horizontally** across chest while running left hand along the blade edge with focused squint, diagonal slash, sheathes back) |
+| **Cowboy** | `art/characters/cowboy.blend` / `.glb` / `_game.glb` | `Cowboy` | 18,264 | 20 | 1,341 KB | `revolver` | `lobby_idle` (0–64, 2.67 s, loop: gunslinger showdown stance hovering over right-hip holster; `weapon.R` scaled `0.001`); `lobby_revolver` (0–104, 4.33 s, one-shot: quick-draw, 720° double trigger-guard flourish spin, dead-eye aim with left-eye squint, reverse spin, holsters back into hip belt) |
+| **Pirate** | `art/characters/pirate.blend` / `.glb` / `_game.glb` | `Pirate` | 17,036 | 20 | 1,276 KB | `knife` *(placeholder until cutlass)* | `lobby_idle` (0–64, 2.67 s, loop: sea-dog swagger holding blade ready); `lobby_threaten` (0–84, 3.50 s, one-shot: menacing double blade sweep left → right); `lobby_arrr` (0–80, 3.33 s, one-shot: throws head back, both arms wide & high skyward with squinting pirate laugh `"AHHHRRR!"`) |
+
+Design details (all following Detail Discipline — zero floating parts, `FrontSide` backface-culling verified, Trooper-matched sleek dark smiles):
+- **Ninja:** fitted matte-black shinobi **durag / skullcap** with raised charcoal midline seam, soft hem cuff, and draped rear durag cape, topped with a bold red shinobi headband (riveted steel forehead plate & twin back tails layered over the durag), black-and-white **Adidas Tang Jacket** (Mandarin collar, 4 horizontal white *pankou* frog-button closures, white 3-stripes down sleeves, chest emblem), black pants, utility belt with left **shuriken** pouch & right **kunai** sheaths, and a back-slung katana inside a strapped sword bag/scabbard. Previews: `art/previews/gemini/char_ninja/`.
+- **Cowboy:** wide-brimmed pinched-crown Stetson hat with leather band & brass buckle, classic Western horseshoe mustache, red-burgundy-navy buffalo plaid flannel shirt with snapped chest pockets & pearl buttons, crimson neck bandana, blue jeans, wide western belt with large gold rodeo buckle + dropped leather holster belt with brass cartridges & right-hip holster, brown western boots with spurs. Previews: `art/previews/gemini/char_cowboy/`.
+- **Pirate:** wide gold-trimmed captain hat with centered skull & crossbones and sweeping crimson feather plume over a red knotted bandana, eye patch over the right eye (`-X`, keeping left eye `+X` open/blinking/winking), curled mustache & cleanly spaced chin goatee below the mouth, gold hoop earring, open crimson captain's frock coat with gold lapels, buttons, epaulettes & folded cuffs over a laced cream shirt, crimson/gold sash, heavy brass-buckled belt with left-hip scabbard, dark breeches & tall folded-cuff buccaneer boots. Previews: `art/previews/gemini/char_pirate/`.
 
 ## Weapons
 
@@ -271,7 +288,7 @@ Same template and rig as the Trooper (bone names identical), rig object `ZombieR
 | Model | Files | Tris |
 |---|---|---|
 | Walker (organic draped torn shirt w/ jagged frayed-thread rips, collar, button placket, belt, bandages, stitched patch & limb scars, bare feet w/ nails) | `art/characters/zombie_walker.blend` / `.glb` / `_game.glb` | 8,573 |
-| Knight (walker + `ZombieKnightArmor`: open-face helmet with red crest, breastplate, pauldrons, vambraces, greaves, tabard) | `art/characters/zombie_knight.blend` / `.glb` | ~28k |
+| Knight (solid-lined open-face helmet w/ nasal guard, flush gold rivets & layered crimson plume, sculpted cuirass w/ gold cross, gorget, draped half-cape, coaxial 2-lame pauldrons, vambraces, gauntlets, curved hip tassets, tabards, greaves, poleyns & articulated sabatons) | `art/characters/zombie_knight.blend` / `.glb` / `_game.glb` | 9,378 |
 
 Previews: `art/previews/zombie/` (`zombies_check.png` front/side/back, `zombie_anim_sheet.png`). The `.blend` files keep the build script in the text block `zombie_lib` (clothes are shells over the body with real irregular torn holes showing the skin, never round decals; face details are placed on the head surface).
 
