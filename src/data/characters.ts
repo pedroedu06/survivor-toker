@@ -1,14 +1,25 @@
 import { type PlayerDef, player } from './player'
-import type { WeaponClass } from './weapons'
+import type { WeaponClass, WeaponId } from './weapons'
 
-export type CharacterId = 'soldier' | 'locked1' | 'locked2' | 'locked3' | 'locked4' | 'locked5'
+export type CharacterId =
+  | 'soldier'
+  | 'ninja'
+  | 'cowboy'
+  | 'pirate'
+  | 'locked4'
+  | 'locked5'
+
+/** 3D model of a character (`render/characters.ts` loads one `_game.glb` per model). */
+export type CharacterModel = 'trooper' | 'ninja' | 'cowboy' | 'pirate'
 
 /** [provisional] Passive special bonus for a character (damage bonus on weapon classes). */
 export type CharacterSpecial = {
   name: string
   description: string
+  /** Applies when the held weapon's class OR its id is listed. */
   damageBonus: {
     classes: readonly WeaponClass[]
+    weapons?: readonly WeaponId[]
     increased: number
   }
 }
@@ -24,12 +35,17 @@ export type CharacterDef = {
   description: string
   playerDef: PlayerDef
   special: CharacterSpecial | null
+  /** 3D model used in the run, lobby, showcase and portrait. */
+  model: CharacterModel
 }
 
 /** [provisional] Wallet coins to unlock a character (user request 2026-12-06: characters cost coins). */
 export const LOCKED_CHARACTER_PRICE = 1000
 
-/** [provisional] Playable roster shown in the lobby Personagens tab (Soldado + 5 locked placeholders). */
+/**
+ * [provisional] Playable roster shown in the lobby Personagens tab. Append only: the index goes
+ * into the checksum (`characterIndex`), so ninja/cowboy/pirate took the slots of locked1-3.
+ */
 export const CHARACTERS: readonly CharacterDef[] = [
   {
     id: 'soldier',
@@ -44,36 +60,52 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+10% de dano com fuzis',
       damageBonus: { classes: ['rifle'], increased: 0.1 },
     },
+    model: 'trooper',
   },
   {
-    id: 'locked1',
-    name: '???',
-    available: false,
+    id: 'ninja',
+    name: 'Ninja',
+    available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
-    role: '',
-    description: '',
+    role: 'Espadachim',
+    description: 'Silencioso e rápido. Abre caminho na horda no fio da katana.',
     playerDef: player,
-    special: null,
+    special: {
+      name: 'Lâmina silenciosa',
+      description: '+30% de dano com katana',
+      damageBonus: { classes: [], weapons: ['katana'], increased: 0.3 },
+    },
+    model: 'ninja',
   },
   {
-    id: 'locked2',
-    name: '???',
-    available: false,
+    id: 'cowboy',
+    name: 'Cowboy',
+    available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
-    role: '',
-    description: '',
+    role: 'Pistoleiro',
+    description: 'Saca primeiro e pergunta depois. Nenhum zumbi é mais rápido que ele.',
     playerDef: player,
-    special: null,
+    special: {
+      name: 'Gatilho rápido',
+      description: '+30% de dano com revólver',
+      damageBonus: { classes: [], weapons: ['revolver'], increased: 0.3 },
+    },
+    model: 'cowboy',
   },
   {
-    id: 'locked3',
-    name: '???',
-    available: false,
+    id: 'pirate',
+    name: 'Pirata',
+    available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
-    role: '',
-    description: '',
+    role: 'Saqueador',
+    description: 'Capitão sem navio. Varre a horda na base da espingarda.',
     playerDef: player,
-    special: null,
+    special: {
+      name: 'Abordagem',
+      description: '+30% de dano com espingardas e sabre',
+      damageBonus: { classes: ['shotgun'], weapons: ['cutlass'], increased: 0.3 },
+    },
+    model: 'pirate',
   },
   {
     id: 'locked4',
@@ -84,6 +116,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     description: '',
     playerDef: player,
     special: null,
+    model: 'trooper',
   },
   {
     id: 'locked5',
@@ -94,6 +127,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     description: '',
     playerDef: player,
     special: null,
+    model: 'trooper',
   },
 ]
 

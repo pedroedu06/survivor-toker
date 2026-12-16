@@ -21,7 +21,7 @@ Every character, skin and enemy (zombies included) is built from this mold. Do n
 - **Facing:** -Y in Blender (becomes +Z in Three.js after glTF export with +Y up).
 - **Proportions:** big egg head (~0.6 wide, center z ≈ 0.68), small pear body (z ≈ 0.12–0.47), short tube arms and legs, round mitten hands, rounded boots with a dark sole.
 - **Style:** smooth shading, flat saturated colors, one material per color (`<Character>_<Part>`), no textures. Details (pouches, buckles, patches) sit **on** the surface (raycast placement), never sunk into or poking through it. Clothing (vest, belt) is a shell built from the body shape so the body never shows through.
-- **Detail discipline (mandatory for HD upgrades):** NEVER add floating, disconnected, or arbitrary filler parts just to spend polygons. Before adding any accessory, strap, flap, lump, or prop, verify two things: (1) is it physically grounded/attached cleanly to the character (zero floating bits)? and (2) is it genuinely useful and readable for the character's silhouette and story? If not, leave it out.
+- **Detail discipline (mandatory for HD upgrades):** NEVER add floating, disconnected, or arbitrary filler parts just to spend polygons. Before adding any accessory, strap, flap, lump, or prop, verify two things: (1) is it physically grounded/attached cleanly to the character (zero floating bits — build pockets, flaps, and cloth bibs on the curved pear torso as surface-conforming curved shells solidified inward, never flat rigid boxes whose corners lift off)? and (2) is it genuinely useful and readable for the character's silhouette and story? If not, leave it out.
 - **Face:** black oval eyes with a small white highlight, brows, thin arc mouth, all placed on the head surface. Soldier: slanted "angry" brows + smile. No muzzle/snout shape.
 - **Triangles:** upgraded HD Trooper **~32.8k tris** (32,774 tris, 22 flat materials merged into 1 draw call by `prepareCharacter()`, generator embedded in `trooper_hd_upgrade.py`, previews in `art/previews/gemini/trooper_hd/`). Since only 1 player Trooper is on screen, the higher detail budget stays lightweight while keeping common zombies decimated (≤ 2–3k) for hordes.
 
@@ -134,11 +134,13 @@ All playable characters share the exact Trooper body proportions, `TrooperRig` b
 
 Preview lineup: `art/previews/gemini/playable_lineup.png`.
 
+In the game (2026-12-16): loaded by `render/characters.ts` (`players` map, Trooper as fallback), lobby clips and weapon per model in `LOBBY_ANIMATIONS` (`src/data/lobby.ts`).
+
 | Character | Files | Mesh | Tris | Mats | GLB | Lobby weapon | Custom lobby clips (24 fps) |
 |---|---|---|---|---|---|---|---|
 | **Ninja** | `art/characters/ninja.blend` / `.glb` / `_game.glb` | `Ninja` | 18,396 | 16 | 1,301 KB | `katana` | `lobby_idle` (0–64, 2.67 s, loop: hands pressed together praying cleanly in front of chest via natural shoulder protraction; `weapon.R` scaled `0.001` so katana stays sheathed on back); `lobby_katana` (0–128, 5.33 s, one-shot: draws katana from back, 360° blade spin, holds katana **horizontally** across chest while running left hand along the blade edge with focused squint, diagonal slash, sheathes back) |
-| **Cowboy** | `art/characters/cowboy.blend` / `.glb` / `_game.glb` | `Cowboy` | 18,264 | 20 | 1,341 KB | `revolver` | `lobby_idle` (0–64, 2.67 s, loop: gunslinger showdown stance hovering over right-hip holster; `weapon.R` scaled `0.001`); `lobby_revolver` (0–104, 4.33 s, one-shot: quick-draw, 720° double trigger-guard flourish spin, dead-eye aim with left-eye squint, reverse spin, holsters back into hip belt) |
-| **Pirate** | `art/characters/pirate.blend` / `.glb` / `_game.glb` | `Pirate` | 17,036 | 20 | 1,276 KB | `knife` *(placeholder until cutlass)* | `lobby_idle` (0–64, 2.67 s, loop: sea-dog swagger holding blade ready); `lobby_threaten` (0–84, 3.50 s, one-shot: menacing double blade sweep left → right); `lobby_arrr` (0–80, 3.33 s, one-shot: throws head back, both arms wide & high skyward with squinting pirate laugh `"AHHHRRR!"`) |
+| **Cowboy** | `art/characters/cowboy.blend` / `.glb` / `_game.glb` | `Cowboy` | 19,232 | 20 | 1,386 KB | `revolver` | `lobby_idle` (0–64, 2.67 s, loop: gunslinger showdown stance with hands poised out to the sides; `weapon.R` scaled `0.001`); `lobby_revolver` (0–104, 4.33 s, one-shot: quick-draw, 720° double trigger-guard flourish spin, dead-eye aim with left-eye squint, reverse spin, holsters back into hip belt) |
+| **Pirate** | `art/characters/pirate.blend` / `.glb` / `_game.glb` | `Pirate` | 18,146 | 20 | 1,305 KB | `knife` *(placeholder until cutlass)* | `lobby_idle` (0–64, 2.67 s, loop: grounded pirate captain breathing stance holding blade ready); `lobby_threaten` (0–84, 3.50 s, one-shot: menacing double blade sweep left → right); `lobby_arrr` (0–80, 3.33 s, one-shot: throws head back, both arms wide & high skyward with squinting pirate laugh `"AHHHRRR!"`) |
 
 Design details (all following Detail Discipline — zero floating parts, `FrontSide` backface-culling verified, Trooper-matched sleek dark smiles):
 - **Ninja:** fitted matte-black shinobi **durag / skullcap** with raised charcoal midline seam, soft hem cuff, and draped rear durag cape, topped with a bold red shinobi headband (riveted steel forehead plate & twin back tails layered over the durag), black-and-white **Adidas Tang Jacket** (Mandarin collar, 4 horizontal white *pankou* frog-button closures, white 3-stripes down sleeves, chest emblem), black pants, utility belt with left **shuriken** pouch & right **kunai** sheaths, and a back-slung katana inside a strapped sword bag/scabbard. Previews: `art/previews/gemini/char_ninja/`.
@@ -233,6 +235,7 @@ Same file (`art/weapons/weapons.blend`), one `.glb` each, preview `art/weapons/p
 | Tactical knife (black, serrated spine) | `knife.glb` | ~0.17 m | ~0.7k | |
 | Katana (gold tsuba, wrapped handle) | `katana.glb` | ~0.57 m | ~1.4k | `katana_grip_l` (two-handed) |
 | Fire axe (red head with pick, rubber grip) | `axe.glb` | ~0.51 m | ~0.7k | `axe_head` instead of `axe_tip` |
+| Pirate cutlass (curved clipped-point sabre, brass D-guard knuckle bow, black grip with brass wire wrap) | `cutlass.glb` | ~0.48 m | ~1.8k | `cutlass_grip_l`; no own character clips yet: plays `hold_katana` / `fire_katana` (`CLIP_SOURCE` in `render/characters.ts`). Generator: text block `cutlass_build` in `weapons.blend` (builds, exports and renders `previews/cutlass.png` / `_34.png`) |
 
 Swings are character animations (the weapon just follows `weapon.R`).
 

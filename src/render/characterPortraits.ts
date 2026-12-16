@@ -14,12 +14,12 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import silhouetteUrl from '../../art/characters/trooper_silhouette.glb?url'
-import { CHARACTER_PORTRAIT } from '../data/characters'
+import { CHARACTER_PORTRAIT, type CharacterModel } from '../data/characters'
 import { type CharacterTemplate, openFace } from './characters'
 
 export type CharacterPortraits = {
-  /** Head portrait of the soldier, or null if the template was missing or failed to render. */
-  soldier: string | null
+  /** Head portrait of each playable model that rendered (missing = not loaded or failed). */
+  byModel: Partial<Record<CharacterModel, string>>
   /** Head portrait of the locked silhouette, or null if it failed to load. */
   locked: string | null
 }
@@ -29,7 +29,7 @@ export type CharacterPortraits = {
  * WebGL context that is disposed (and its context lost) before resolving.
  */
 export async function renderCharacterPortraits(
-  player: CharacterTemplate | null,
+  players: ReadonlyMap<CharacterModel, CharacterTemplate> | null,
 ): Promise<CharacterPortraits> {
   const { size, headHeight, yaw, fill } = CHARACTER_PORTRAIT
   const canvas = document.createElement('canvas')
@@ -66,19 +66,18 @@ export async function renderCharacterPortraits(
     return canvas.toDataURL('image/png')
   }
 
-  const out: CharacterPortraits = { soldier: null, locked: null }
+  const out: CharacterPortraits = { byModel: {}, locked: null }
   try {
-    if (player) {
-      const soldier = cloneSkinned(player.root)
-      openFace(soldier)
-      soldier.rotation.y = yaw
-      soldier.updateMatrixWorld(true)
-      scene.add(soldier)
-      out.soldier = shootHead(soldier)
-      scene.remove(soldier)
-      // Do not dispose soldier geometries/materials: they are shared with `player.root`.
-    } else {
-      console.warn('Characters: player model not available for portrait')
+    if (!players) console.warn('Characters: player models not available for portraits')
+    for (const [model, template] of players ?? []) {
+      const head = cloneSkinned(template.root)
+      openFace(head)
+      head.rotation.y = yaw
+      head.updateMatrixWorld(true)
+      scene.add(head)
+      out.byModel[model] = shootHead(head)
+      scene.remove(head)
+      // Do not dispose its geometries/materials: they are shared with the template.
     }
 
     const loader = new GLTFLoader()

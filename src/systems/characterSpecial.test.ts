@@ -4,7 +4,17 @@ import { createInputRecorder, formatRunText, parseRunText, runCharacter } from '
 import { replayRun } from '../core/replay'
 import { createWorld, resetWorld, setCharacter } from '../core/world'
 import { getCharacter } from '../data/characters'
-import { assaultRifle, pistol } from '../data/weapons'
+import {
+  assaultRifle,
+  cutlass,
+  katana,
+  knife,
+  pistol,
+  revolver,
+  shotgun,
+  shotgunShort,
+  shotgunTactical,
+} from '../data/weapons'
 import {
   characterMultiplier,
   effectiveBlastDamage,
@@ -15,6 +25,35 @@ import {
 const soldierDef = getCharacter('soldier')
 if (!soldierDef) throw new Error('missing soldier definition')
 const soldier = soldierDef
+
+function def(id: 'ninja' | 'cowboy' | 'pirate') {
+  const d = getCharacter(id)
+  if (!d) throw new Error(`missing ${id}`)
+  return d
+}
+
+describe('new characters specials (+30%)', () => {
+  const mult = (id: 'ninja' | 'cowboy' | 'pirate', weapon: typeof pistol) =>
+    characterMultiplier(createWorld({ weapon, character: def(id) }))
+
+  test('ninja: katana only', () => {
+    expect(mult('ninja', katana)).toBeCloseTo(1.3)
+    expect(mult('ninja', knife)).toBe(1)
+    expect(mult('ninja', assaultRifle)).toBe(1)
+  })
+
+  test('cowboy: revolver only', () => {
+    expect(mult('cowboy', revolver)).toBeCloseTo(1.3)
+    expect(mult('cowboy', pistol)).toBe(1)
+  })
+
+  test('pirate: every shotgun and his cutlass', () => {
+    for (const w of [shotgun, shotgunTactical, shotgunShort, cutlass])
+      expect(mult('pirate', w)).toBeCloseTo(1.3)
+    expect(mult('pirate', assaultRifle)).toBe(1)
+    expect(mult('pirate', knife)).toBe(1)
+  })
+})
 
 describe('character special', () => {
   test('soldier + assault_rifle deals base * 1.1 damage (no cards/upgrades)', () => {
@@ -74,7 +113,7 @@ describe('character special', () => {
     expect(replay.world.character?.id).toBe('soldier')
     expect(replay.matches).toBe(true)
 
-    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked1' }))).toThrow()
+    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked4' }))).toThrow()
     expect(() => parseRunText(JSON.stringify({ ...log, character: 'ghost' }))).toThrow()
   })
 })

@@ -27,7 +27,7 @@ const BASE_TILT = 0.05
 const FILL_HORIZONTAL = 0.8
 const FILL_VERTICAL = 0.72
 
-const MELEE: ReadonlySet<WeaponId> = new Set<WeaponId>(['knife', 'katana', 'axe'])
+const MELEE: ReadonlySet<WeaponId> = new Set<WeaponId>(['knife', 'katana', 'axe', 'cutlass'])
 
 export type WeaponShowcase = {
   /**

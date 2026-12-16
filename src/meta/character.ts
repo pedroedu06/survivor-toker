@@ -1,13 +1,28 @@
-import { type CharacterId, getCharacter } from '../data/characters'
+import { type CharacterId, DEFAULT_CHARACTER, getCharacter } from '../data/characters'
 import type { MetaStore } from './save'
 
-/** Currently selected character id. */
-export function selectedCharacter(store: MetaStore): CharacterId {
-  return store.data.character
+let unlockAll = false
+/** DEV pick of a character the save does not own (kept in memory only). */
+let devPick: CharacterId | null = null
+
+/**
+ * DEV (`?debug=1`): every available character counts as owned, without spending coins or writing
+ * the save, so the save stays honest once debug is off. Set by `main.ts`.
+ */
+export function setUnlockAllCharacters(on: boolean) {
+  unlockAll = on
+  devPick = null
 }
 
-/** True when the player owns `id` (starters always; others after `unlockCharacter`). */
+/** Currently selected character id (the default one if it is not owned, e.g. picked in DEV). */
+export function selectedCharacter(store: MetaStore): CharacterId {
+  const id = devPick ?? store.data.character
+  return ownsCharacter(store, id) ? id : DEFAULT_CHARACTER
+}
+
+/** True when the player owns `id` (starters always; others after `unlockCharacter`; all in DEV). */
 export function ownsCharacter(store: MetaStore, id: CharacterId): boolean {
+  if (unlockAll && getCharacter(id)?.available) return true
   return store.data.ownedCharacters.includes(id)
 }
 
@@ -18,6 +33,11 @@ export function ownsCharacter(store: MetaStore, id: CharacterId): boolean {
 export function selectCharacter(store: MetaStore, id: CharacterId): boolean {
   const def = getCharacter(id)
   if (!def?.available || !ownsCharacter(store, def.id)) return false
+  if (!store.data.ownedCharacters.includes(def.id)) {
+    devPick = def.id // DEV unlock-all: the save never gets an unbought character
+    return true
+  }
+  devPick = null
   void store.save({ character: def.id })
   return true
 }

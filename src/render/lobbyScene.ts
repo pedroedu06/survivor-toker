@@ -15,10 +15,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { LOBBY_ANIMATION, LOBBY_CAMERA, LOBBY_ONE_SHOT, LOBBY_PLATFORM } from '../data/lobby'
+import type { CharacterId } from '../data/characters'
+import { LOBBY_ANIMATIONS, LOBBY_CAMERA, LOBBY_ONE_SHOT, LOBBY_PLATFORM } from '../data/lobby'
 import {
   type CharacterAssets,
   type CharacterTemplate,
+  characterModel,
+  characterTemplate,
   createLobbyCharacterView,
   type LobbyCharacterView,
 } from './characters'
@@ -60,7 +63,9 @@ export type LobbyScene = {
 export function createLobbyScene(
   host: HTMLElement,
   characters: CharacterAssets | null,
+  characterId: CharacterId,
 ): LobbyScene {
+  const anim = LOBBY_ANIMATIONS[characterModel(characterId)]
   const canvas = document.createElement('canvas')
   canvas.className = 'lobby-canvas'
   host.prepend(canvas)
@@ -89,7 +94,8 @@ export function createLobbyScene(
   scene.add(stand)
 
   if (characters) {
-    const { height, width } = measureCharacter(characters.player)
+    const template = characterTemplate(characters, characterId)
+    const { height, width } = measureCharacter(template)
     const radius = (width * LOBBY_PLATFORM.diameterPerWidth) / 2
     const thick = height * LOBBY_PLATFORM.heightPerHeight
     measures = {
@@ -137,11 +143,7 @@ export function createLobbyScene(
     )
     shadow.position.y = 0.0014
     stand.add(shadow)
-    view = createLobbyCharacterView(stand, characters.player, characters.weapons, {
-      weapon: LOBBY_ANIMATION.weapon,
-      loop: LOBBY_ANIMATION.loop,
-      fallbackLoop: LOBBY_ANIMATION.fallbackLoop,
-    })
+    view = createLobbyCharacterView(stand, template, characters.weapons, anim)
     stand.rotation.y = LOBBY_CAMERA.yaw
   }
 
@@ -149,7 +151,7 @@ export function createLobbyScene(
   const nextOneShot = () =>
     LOBBY_ONE_SHOT.min + Math.random() * (LOBBY_ONE_SHOT.max - LOBBY_ONE_SHOT.min)
   let oneShotIn = nextOneShot()
-  let nextClip = Math.floor(Math.random() * LOBBY_ANIMATION.oneShots.length)
+  let nextClip = Math.floor(Math.random() * anim.oneShots.length)
 
   let free: FreeArea = { left: 0, right: 1, top: 0, bottom: 1 }
   let width = 1
@@ -182,7 +184,7 @@ export function createLobbyScene(
       if (!view.playing) oneShotIn -= dt
       if (oneShotIn <= 0) {
         oneShotIn = nextOneShot()
-        const clips = LOBBY_ANIMATION.oneShots
+        const clips = anim.oneShots
         view.playOneShot(clips[nextClip % clips.length] ?? '')
         nextClip++
       }

@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { CHARACTERS, type CharacterId } from '../data/characters'
 import { modPrice, weaponRewardTrack, xpForLevel } from '../data/weaponMods'
-import { ownsCharacter, selectCharacter, unlockCharacter } from './character'
+import {
+  ownsCharacter,
+  selectCharacter,
+  selectedCharacter,
+  setUnlockAllCharacters,
+  unlockCharacter,
+} from './character'
 import { createMetaStore, memoryBackend, migrate } from './save'
 import { buyWeaponMod, ownedMods, ownsMod } from './weaponModsOwned'
 
@@ -55,13 +61,13 @@ describe('character unlocks (wallet coins)', () => {
     const { store } = await storeWith({ walletCoins: 99_999 })
     expect(ownsCharacter(store, 'soldier')).toBe(true)
     expect(unlockCharacter(store, 'soldier')).toBe('owned')
-    expect(unlockCharacter(store, 'locked1')).toBe('unavailable')
+    expect(unlockCharacter(store, 'locked4')).toBe('unavailable')
     expect(store.data.walletCoins).toBe(99_999)
   })
 
   test('an available character is bought with coins, then can be selected', async () => {
-    const def = CHARACTERS.find((c) => c.id === 'locked1')
-    if (!def) throw new Error('missing locked1')
+    const def = CHARACTERS.find((c) => c.id === 'ninja')
+    if (!def) throw new Error('missing ninja')
     const original = { available: def.available }
     ;(def as { available: boolean }).available = true
     try {
@@ -79,8 +85,28 @@ describe('character unlocks (wallet coins)', () => {
   })
 
   test('migration: starters always owned, unknown ids dropped, unowned selection reset', () => {
-    const s = migrate({ ownedCharacters: ['locked2', 'ghost', 'locked2'], character: 'locked2' })
-    expect(s.ownedCharacters).toEqual(['soldier', 'locked2'] as CharacterId[])
+    const s = migrate({ ownedCharacters: ['ninja', 'ghost', 'ninja'], character: 'cowboy' })
+    expect(s.ownedCharacters).toEqual(['soldier', 'ninja'] as CharacterId[])
     expect(s.character).toBe('soldier')
+  })
+
+  test('DEV unlock-all: every available character is usable without coins or save writes', async () => {
+    const { store, backend } = await storeWith({ walletCoins: 0 })
+    setUnlockAllCharacters(true)
+    try {
+      expect(ownsCharacter(store, 'pirate')).toBe(true)
+      expect(ownsCharacter(store, 'locked4')).toBe(false)
+      expect(selectCharacter(store, 'pirate')).toBe(true)
+      expect(selectedCharacter(store)).toBe('pirate')
+      expect(store.data.walletCoins).toBe(0)
+      expect(store.data.ownedCharacters).toEqual(['soldier'] as CharacterId[])
+      expect(store.data.character).toBe('soldier')
+    } finally {
+      setUnlockAllCharacters(false)
+    }
+    // Debug off: not owned, so the selection falls back to the default.
+    expect(ownsCharacter(store, 'pirate')).toBe(false)
+    expect(selectedCharacter(store)).toBe('soldier')
+    void backend
   })
 })

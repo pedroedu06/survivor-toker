@@ -1,4 +1,5 @@
 import { DEFAULT_MODE, getMode, type ModeId, modes } from '../../data/modes'
+import { selectedCharacter } from '../../meta/character'
 import { PLAYER_NAME_MAX, sanitizePlayerName } from '../../meta/profile'
 import type { MetaStore } from '../../meta/save'
 import { walletCoins, walletGems } from '../../meta/wallet'
@@ -151,7 +152,14 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   // ---- Store (daily skins + Reward Crates, full screen over the lobby) ----
   const storePanel = createStorePanel(root, options.store, () => syncWalletPills())
   // ---- Characters (roster cards, full screen over the lobby) ----
-  const charactersPanel = createCharactersPanel(root, options.store, () => syncWalletPills())
+  const charactersPanel = createCharactersPanel(
+    root,
+    options.store,
+    () => syncWalletPills(),
+    () => {
+      if (!root.hidden) buildScene()
+    },
+  )
 
   function syncWalletPills() {
     setText(coinsValue, String(walletCoins(options.store)))
@@ -231,7 +239,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
 
   const buildScene = () => {
     scene?.dispose()
-    scene = createLobbyScene(stage, characters)
+    scene = createLobbyScene(stage, characters, selectedCharacter(options.store))
     layout()
   }
 

@@ -255,6 +255,7 @@ export const strings = {
     shotgun_tactical: 'Escopeta tática',
     shotgun_short: 'Cano curto',
     springfield: 'Springfield M1903',
+    cutlass: 'Sabre do pirata',
   } as Record<string, string>,
   /** Weapon class (type) labels. */
   weaponClasses: {

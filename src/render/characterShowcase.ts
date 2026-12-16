@@ -11,8 +11,14 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three'
-import { LOBBY_ANIMATION, LOBBY_CAMERA, LOBBY_PLATFORM } from '../data/lobby'
-import { type CharacterAssets, createLobbyCharacterView } from './characters'
+import type { CharacterId } from '../data/characters'
+import { LOBBY_ANIMATIONS, LOBBY_CAMERA, LOBBY_PLATFORM } from '../data/lobby'
+import {
+  type CharacterAssets,
+  characterModel,
+  characterTemplate,
+  createLobbyCharacterView,
+} from './characters'
 import { measureCharacter } from './lobbyScene'
 
 const MAX_DPR = 2
@@ -32,7 +38,9 @@ export type CharacterShowcase = {
 export function createCharacterShowcase(
   container: HTMLElement,
   assets: CharacterAssets,
+  characterId: CharacterId,
 ): CharacterShowcase {
+  const template = characterTemplate(assets, characterId)
   const canvas = document.createElement('canvas')
   canvas.className = 'chars-showcase-canvas'
   canvas.setAttribute('aria-hidden', 'true')
@@ -63,7 +71,7 @@ export function createCharacterShowcase(
     return x
   }
 
-  const { height: charH, width: charW } = measureCharacter(assets.player)
+  const { height: charH, width: charW } = measureCharacter(template)
 
   const stand = new Group()
   stand.rotation.y = LOBBY_CAMERA.yaw
@@ -87,11 +95,12 @@ export function createCharacterShowcase(
   shadow.position.y = 0.002
   stand.add(shadow)
 
-  const view = createLobbyCharacterView(stand, assets.player, assets.weapons, {
-    weapon: LOBBY_ANIMATION.weapon,
-    loop: LOBBY_ANIMATION.loop,
-    fallbackLoop: LOBBY_ANIMATION.fallbackLoop,
-  })
+  const view = createLobbyCharacterView(
+    stand,
+    template,
+    assets.weapons,
+    LOBBY_ANIMATIONS[characterModel(characterId)],
+  )
 
   let width = 0
   let height = 0

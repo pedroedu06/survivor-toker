@@ -20,9 +20,13 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
+import cowboyUrl from '../../art/characters/cowboy_game.glb?url'
+import ninjaUrl from '../../art/characters/ninja_game.glb?url'
+import pirateUrl from '../../art/characters/pirate_game.glb?url'
 import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
 import type { World } from '../core/world'
+import { type CharacterId, type CharacterModel, getCharacter } from '../data/characters'
 import { enemyKinds } from '../data/enemies'
 import { type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { effectiveFireRate } from '../systems/weaponStats'
@@ -38,7 +42,10 @@ export type CharacterTemplate = {
 }
 
 export type CharacterAssets = {
+  /** The Trooper (Soldado): also the fallback when another model is missing. */
   player: CharacterTemplate
+  /** Every playable model that loaded (the Trooper included). */
+  players: Map<CharacterModel, CharacterTemplate>
   /** Indexed like `enemyKinds` (null for bosses, which use `bossView.ts`). */
   zombies: (CharacterTemplate | null)[]
   /** Weapon models for the player's hand (empty if they failed to load). */
@@ -53,6 +60,9 @@ const SATURATION = 1.15
 /** Files the character assets download (for a loading bar). */
 export const CHARACTER_URLS: readonly string[] = [
   trooperUrl,
+  ninjaUrl,
+  cowboyUrl,
+  pirateUrl,
   walkerUrl,
   knightUrl,
   ...WEAPON_URLS,
@@ -62,7 +72,13 @@ export const CHARACTER_URLS: readonly string[] = [
 /** Loads the game (decimated) versions of the player, zombie, weapon and boss models. */
 export async function loadCharacterAssets(progress?: FileProgress): Promise<CharacterAssets> {
   const loader = new GLTFLoader()
-  const [trooper, walker, knight, weapons, boss] = await Promise.all([
+  /** A new playable model that fails only logs: its character falls back to the Trooper. */
+  const optional = (url: string) =>
+    loader.loadAsync(url, onFile(progress, url)).catch((e: unknown) => {
+      console.error(`Character model failed to load: ${url}`, e)
+      return null
+    })
+  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate] = await Promise.all([
     loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
     loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
     loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
@@ -74,10 +90,23 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       console.error('Boss models failed to load', e)
       return null
     }),
+    optional(ninjaUrl),
+    optional(cowboyUrl),
+    optional(pirateUrl),
   ])
+  const player = prepareCharacter(trooper)
+  const players = new Map<CharacterModel, CharacterTemplate>([['trooper', player]])
+  for (const [model, gltf] of [
+    ['ninja', ninja],
+    ['cowboy', cowboy],
+    ['pirate', pirate],
+  ] as const) {
+    if (gltf) players.set(model, prepareCharacter(gltf))
+  }
   const byKind: Record<string, GLTF> = { walker, knight }
   return {
-    player: prepareCharacter(trooper),
+    player,
+    players,
     zombies: enemyKinds.map((k) => {
       if (k.boss) return null
       const gltf = byKind[k.id]
@@ -87,6 +116,19 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
     weapons,
     boss,
   }
+}
+
+/** Model of a character id ('trooper' for unknown ids). */
+export function characterModel(id: CharacterId | null | undefined): CharacterModel {
+  return (id ? getCharacter(id)?.model : undefined) ?? 'trooper'
+}
+
+/** Template of a character (the Trooper if its model is missing). */
+export function characterTemplate(
+  assets: CharacterAssets,
+  id: CharacterId | null | undefined,
+): CharacterTemplate {
+  return assets.players.get(characterModel(id)) ?? assets.player
 }
 
 const hsl = { h: 0, s: 0, l: 0 }
@@ -412,7 +454,14 @@ const MELEE_IMPACT: Partial<Record<WeaponId, number>> = {
   knife: 0.114,
   katana: 0.197,
   axe: 0.295,
+  cutlass: 0.197, // plays the katana clips (CLIP_SOURCE)
 }
+
+/**
+ * Weapons without their own character clips that borrow another weapon's (`hold_`, `fire_`,
+ * `reload_`). The cutlass swings like the katana until it gets dedicated clips.
+ */
+const CLIP_SOURCE: Partial<Record<WeaponId, WeaponId>> = { cutlass: 'katana' }
 
 const boneOf = (t: KeyframeTrack) => t.name.split('.')[0] ?? ''
 
@@ -479,9 +528,10 @@ export function createPlayerView(
   const upperAll: AnimationAction[] = []
   for (const w of weaponList) {
     const id = w.id
-    const holdClip = t.clips.get(`hold_${id}`)
-    const fireClip = t.clips.get(`fire_${id}`)
-    const reloadClip = t.clips.get(`reload_${id}`)
+    const src = CLIP_SOURCE[id] ?? id
+    const holdClip = t.clips.get(`hold_${src}`)
+    const fireClip = t.clips.get(`fire_${src}`)
+    const reloadClip = t.clips.get(`reload_${src}`)
     if (!holdClip || !fireClip) continue
     if (w.kind !== 'melee' && !reloadClip) continue
     const cycleName = CYCLE[id]?.character

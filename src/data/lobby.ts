@@ -1,3 +1,6 @@
+import type { CharacterModel } from './characters'
+import type { WeaponId } from './weapons'
+
 /**
  * Lobby scene numbers (see "Lobby" in DESIGN.md). [provisional] All tunable here.
  *
@@ -29,17 +32,45 @@ export const LOBBY_CAMERA = {
   yaw: -0.5,
 }
 
+export type LobbyAnimation = {
+  /** Weapon in the hand socket (clips may scale the socket to hide it: holstered, sheathed). */
+  weapon: WeaponId
+  loop: string
+  fallbackLoop: string
+  oneShots: readonly string[]
+}
+
 /**
- * Lobby animations made for it in the Trooper template (see agents/MODELS.md): the rifle in the
- * hand, `lobby_idle` in a loop and, every 6-10 s, one of the one-shots, then back to the loop.
- * `fallbackLoop` is used if a model has no lobby clips.
+ * Lobby animations made for each model (see agents/MODELS.md): `lobby_idle` in a loop and, every
+ * 6-10 s, one of the one-shots, then back to the loop. `fallbackLoop` is used if a model has no
+ * lobby clips.
  */
-export const LOBBY_ANIMATION = {
-  weapon: 'assault_rifle',
-  loop: 'lobby_idle',
-  fallbackLoop: 'idle',
-  oneShots: ['lobby_rifle_up', 'lobby_scan'],
-} as const
+export const LOBBY_ANIMATIONS: Record<CharacterModel, LobbyAnimation> = {
+  trooper: {
+    weapon: 'assault_rifle',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_rifle_up', 'lobby_scan'],
+  },
+  ninja: {
+    weapon: 'katana',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_katana'],
+  },
+  cowboy: {
+    weapon: 'revolver',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_revolver'],
+  },
+  pirate: {
+    weapon: 'cutlass',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_threaten', 'lobby_arrr'],
+  },
+}
 
 /** Seconds between the one-shots, random in this range. */
 export const LOBBY_ONE_SHOT = { min: 6, max: 10 }

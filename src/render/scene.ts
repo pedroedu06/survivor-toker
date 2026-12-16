@@ -32,6 +32,8 @@ import { type WeaponClass, weaponList } from '../data/weapons'
 import { type BossView, createBossView } from './bossView'
 import {
   type CharacterAssets,
+  characterModel,
+  characterTemplate,
   createDeathSmoke,
   createPlayerView,
   createZombiesView,
@@ -255,6 +257,8 @@ export function createGameRenderer(
   const characters = options.characters ?? null
   let deathSmoke: DeathSmoke | null = null
   let playerView: PlayerView | null = null
+  /** Model the player view was built from: swapped when a run starts with another character. */
+  let playerModel = characterModel(world.character?.id)
   let zombiesView: ZombiesView | null = null
   let bossView: BossView | null = null
   const shake = { x: 0, z: 0 }
@@ -263,7 +267,12 @@ export function createGameRenderer(
     body.visible = false
     nose.visible = false
     deathSmoke = createDeathSmoke(scene)
-    playerView = createPlayerView(scene, characters.player, deathSmoke, characters.weapons)
+    playerView = createPlayerView(
+      scene,
+      characterTemplate(characters, world.character?.id),
+      deathSmoke,
+      characters.weapons,
+    )
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
     if (characters.boss) {
       bossView = createBossView(scene, world, characters.boss, deathSmoke)
@@ -398,6 +407,17 @@ export function createGameRenderer(
         const sz = Math.round(focus.z / texel) * texel
         sun.target.position.set(sx, 0, sz)
         sun.position.set(sx + SUN_OFFSET.x, SUN_OFFSET.y, sz + SUN_OFFSET.z)
+      }
+      const model = characterModel(world.character?.id)
+      if (characters && deathSmoke && playerView && model !== playerModel) {
+        playerModel = model
+        playerView.dispose()
+        playerView = createPlayerView(
+          scene,
+          characterTemplate(characters, world.character?.id),
+          deathSmoke,
+          characters.weapons,
+        )
       }
       playerShadow.visible = playerView
         ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)

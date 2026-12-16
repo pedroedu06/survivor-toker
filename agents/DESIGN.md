@@ -372,7 +372,12 @@ Overall status: [idea] in development. More characters to come.
 
 - **Soldier:** better with rifles and machine guns. +5% fire rate with those weapons. [provisional, 5% is small; tune by playing]
 - **Huntress:** better with shotguns. Deals extra damage to some enemy type that appears. [open: which enemy type]
-- **Ninja:** better with melee weapons. [open: exact bonus]
+- **Ninja:** better with melee weapons. [superseded by the playable Ninja below]
+- [decided] **Playable roster (user 2026-12-16):** Soldado (starter), **Ninja**, **Cowboy** and **Pirata**, 1000 wallet coins each, same HP and speed as the Soldado. They took the `locked1-3` slots in `CHARACTERS` (checksum order); 2 "???" placeholders remain. Specials (`damageBonus` matches a weapon class OR a weapon id):
+  - Ninja, "Lâmina silenciosa": +30% damage with the katana.
+  - Cowboy, "Gatilho rápido": +30% damage with the revolver.
+  - Pirata, "Abordagem": +30% damage with shotguns and his cutlass ("Sabre do pirata", a melee weapon anyone can equip; he holds it in the lobby).
+- [decided] Each character uses its own model in the run, lobby, showcase and head portrait (`CharacterDef.model`, lobby clips per model in `LOBBY_ANIMATIONS`). With `?debug=1` every available character counts as owned, without coins and without writing the save.
 
 Design notes (suggestions, not decided yet):
 

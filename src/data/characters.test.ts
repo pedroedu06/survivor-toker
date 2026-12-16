@@ -13,12 +13,26 @@ describe('characters data', () => {
     expect(def?.available).toBe(true)
   })
 
-  it('marks every locked entry as unavailable', () => {
-    const locked = CHARACTERS.filter((c) => c.id !== DEFAULT_CHARACTER)
-    expect(locked.length).toBe(5)
-    for (const entry of locked) {
-      expect(entry.available).toBe(false)
+  it('has ninja, cowboy and pirate for sale and 2 locked placeholders', () => {
+    for (const id of ['ninja', 'cowboy', 'pirate']) {
+      const def = CHARACTERS.find((c) => c.id === id)
+      expect(def?.available).toBe(true)
+      expect(def?.unlockPrice).toBe(1000)
+      expect(def?.special?.damageBonus.increased).toBeCloseTo(0.3)
     }
+    const locked = CHARACTERS.filter((c) => !c.available)
+    expect(locked.map((c) => c.id)).toEqual(['locked4', 'locked5'])
+  })
+
+  it('keeps the checksum order (append only)', () => {
+    expect(CHARACTERS.map((c) => c.id)).toEqual([
+      'soldier',
+      'ninja',
+      'cowboy',
+      'pirate',
+      'locked4',
+      'locked5',
+    ])
   })
 
   it('defines valid portrait framing', () => {

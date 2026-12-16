@@ -43,4 +43,14 @@ describe('second weapon set', () => {
     ])
     expect(weaponIndex('springfield')).toBe(15)
   })
+
+  test('cutlass: appended melee weapon (replays keep the old indices)', () => {
+    const c = weaponById('cutlass')
+    expect(c.kind).toBe('melee')
+    expect(slotOf(c)).toBe(2)
+    expect(weaponIndex('cutlass')).toBe(16)
+    // Between the knife and the katana.
+    expect(c.fireRate).toBeGreaterThan(weaponById('katana').fireRate)
+    expect(c.damage).toBeGreaterThan(weaponById('knife').damage)
+  })
 })

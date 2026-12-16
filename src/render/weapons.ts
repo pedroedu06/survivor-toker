@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import ak47Url from '../../art/weapons/ak47.glb?url'
 import rifleUrl from '../../art/weapons/assault_rifle.glb?url'
 import axeUrl from '../../art/weapons/axe.glb?url'
+import cutlassUrl from '../../art/weapons/cutlass.glb?url'
 import katanaUrl from '../../art/weapons/katana.glb?url'
 import knifeUrl from '../../art/weapons/knife.glb?url'
 import m1911Url from '../../art/weapons/m1911.glb?url'
@@ -55,6 +56,7 @@ const URLS: Partial<Record<WeaponId, string>> = {
   shotgun_tactical: shotgunTacticalUrl,
   shotgun_short: shotgunShortUrl,
   springfield: springfieldUrl,
+  cutlass: cutlassUrl,
 }
 
 /** Files the weapon models download (for a loading bar). */

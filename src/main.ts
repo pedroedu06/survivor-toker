@@ -1,7 +1,7 @@
 import { startBase } from './data/maps'
 import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
-import { selectedCharacter } from './meta/character'
+import { selectedCharacter, setUnlockAllCharacters } from './meta/character'
 import { equippedDeck } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
 import { createMetaStore, indexedDbBackend } from './meta/save'
@@ -133,6 +133,7 @@ function createLoadingScreen() {
 
 installLandscapeGuard(document.body, () => game?.pauseIfActive())
 
+setUnlockAllCharacters(isDebugEnabled())
 await store.load()
 lobby.show()
 void loadCharacters().then((c) => lobby.setCharacters(c))

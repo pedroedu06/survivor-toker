@@ -20,6 +20,7 @@ export type WeaponId =
   | 'shotgun_tactical'
   | 'shotgun_short'
   | 'springfield'
+  | 'cutlass'
 
 /** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
 export type WeaponKind = 'gun' | 'melee'
@@ -283,6 +284,18 @@ export const axe: WeaponDef = {
   hitDelay: 0.3,
 }
 
+/** The Pirate's cutlass: one-handed sabre, faster than the katana with a narrower arc. */
+export const cutlass: WeaponDef = {
+  ...melee,
+  id: 'cutlass',
+  fireRate: 2,
+  damage: 3,
+  meleeRange: 1.7,
+  meleeArcDeg: 130,
+  knockback: 4,
+  hitDelay: 0.18,
+}
+
 /**
  * Every weapon, in a fixed order (the index is saved in projectiles and the checksum): new
  * weapons go at the end so old runs keep their indices.
@@ -304,6 +317,7 @@ export const weaponList: readonly WeaponDef[] = [
   shotgunTactical,
   shotgunShort,
   springfield,
+  cutlass,
 ]
 
 export const weaponIds: readonly WeaponId[] = weaponList.map((w) => w.id)

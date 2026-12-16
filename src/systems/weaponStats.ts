@@ -21,7 +21,10 @@ function cardMultiplier(world: World, stat: 'damage' | 'blastDamage' | 'fireRate
 /** 1 + the character special's damage bonus if the held weapon matches (1 = none). */
 export function characterMultiplier(world: World): number {
   const bonus = world.character?.special?.damageBonus
-  return bonus?.classes.includes(world.weapon.weaponClass) ? 1 + bonus.increased : 1
+  if (!bonus) return 1
+  const w = world.weapon
+  const match = bonus.classes.includes(w.weaponClass) || bonus.weapons?.includes(w.id) === true
+  return match ? 1 + bonus.increased : 1
 }
 
 /** Damage per hit: base x weapon upgrade x deck cards x character special x damage potion (while active). */

@@ -9,7 +9,7 @@ const GROW = 0.12
 /** Height above the ground (drawn over the floor, like the spawn arrows). */
 const HEIGHT = 0.35
 /** [provisional] Slash color per melee weapon. */
-const COLORS: Record<string, number> = { knife: 0xe8eef5, katana: 0xbff3ff, axe: 0xffc27a }
+const COLORS: Record<string, number> = { knife: 0xe8eef5, katana: 0xbff3ff, axe: 0xffc27a, cutlass: 0xf2f6fa }
 
 /**
  * Melee slash effect: a flat crescent in front of the player, the width of the weapon's arc

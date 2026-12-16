@@ -3,6 +3,7 @@ import {
   CHARACTERS,
   type CharacterDef,
   type CharacterId,
+  type CharacterModel,
 } from '../data/characters'
 import {
   ownsCharacter,
@@ -51,7 +52,7 @@ const STAR_ICON =
 
 type PortraitSlot = {
   node: HTMLElement
-  kind: 'soldier' | 'locked'
+  kind: CharacterModel | 'locked'
 }
 
 type CardEntry = {
@@ -71,6 +72,8 @@ export function createCharactersPanel(
   store: MetaStore,
   /** Called after an unlock spends coins (the lobby refreshes its wallet pills). */
   onWalletChange: () => void = () => {},
+  /** Called after the selected character changes (the lobby swaps its 3D character). */
+  onSelect: () => void = () => {},
 ): CharactersPanel {
   const overlay = el('div', 'chars', parent)
   overlay.setAttribute('role', 'dialog')
@@ -130,6 +133,7 @@ export function createCharactersPanel(
     if (selectCharacter(store, detailChar.id)) {
       haptics.tick()
       syncSelection()
+      onSelect()
     }
   })
   /** True after the first tap on DESBLOQUEAR; the second tap pays. */
@@ -174,7 +178,7 @@ export function createCharactersPanel(
   const slots: PortraitSlot[] = []
   const cardEntries: CardEntry[] = []
   let assets: CharacterAssets | null = null
-  const portraits: CharacterPortraits = { soldier: null, locked: null }
+  const portraits: CharacterPortraits = { byModel: {}, locked: null }
   let hasOpened = false
   let rendering = false
   let needsRetry = false
@@ -183,7 +187,7 @@ export function createCharactersPanel(
   let showcase: CharacterShowcase | null = null
 
   function paint(slot: PortraitSlot) {
-    const url = slot.kind === 'soldier' ? portraits.soldier : portraits.locked
+    const url = (slot.kind === 'locked' ? portraits.locked : portraits.byModel[slot.kind]) ?? null
     if (url) {
       const existing = slot.node.querySelector('img')
       if (existing) {
@@ -202,8 +206,8 @@ export function createCharactersPanel(
   }
 
   function paintStageFallback() {
-    if (showcase) return
-    const url = portraits.soldier
+    if (showcase || !detailChar) return
+    const url = portraits.byModel[detailChar.model] ?? null
     if (url) {
       const existing = stage.querySelector('img')
       if (existing) {
@@ -226,7 +230,7 @@ export function createCharactersPanel(
     if (assets) {
       stage.replaceChildren()
       try {
-        showcase = createCharacterShowcase(stage, assets)
+        showcase = createCharacterShowcase(stage, assets, detailChar.id)
         return
       } catch (e) {
         console.warn('Character showcase could not be created', e)
@@ -374,7 +378,7 @@ export function createCharactersPanel(
     })
 
     const portrait = el('span', 'chars-portrait', card)
-    const slot: PortraitSlot = { node: portrait, kind: c.available ? 'soldier' : 'locked' }
+    const slot: PortraitSlot = { node: portrait, kind: c.available ? c.model : 'locked' }
     slots.push(slot)
     paint(slot)
 
@@ -403,24 +407,28 @@ export function createCharactersPanel(
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), TOAST_MS)
   }
 
-  /** Renders portraits lazily on first open, and retries once if the soldier model arrives later. */
+  /** True while a loaded model still has no portrait. */
+  const missingPortraits = () =>
+    [...(assets?.players.keys() ?? [])].some((m) => !portraits.byModel[m])
+
+  /** Renders portraits lazily on first open, and retries once if the models arrive later. */
   function ensurePortraits() {
     if (rendering) {
-      if (assets?.player && !portraits.soldier) needsRetry = true
+      if (missingPortraits()) needsRetry = true
       return
     }
-    if (portraits.soldier && portraits.locked) return
-    if (!assets?.player && portraits.locked) return
+    if (portraits.locked && !missingPortraits()) return
+    if (!assets && portraits.locked) return
     rendering = true
     needsRetry = false
-    renderCharacterPortraits(assets?.player ?? null)
+    renderCharacterPortraits(assets?.players ?? null)
       .then((result) => {
         rendering = false
-        if (result.soldier) portraits.soldier = result.soldier
+        Object.assign(portraits.byModel, result.byModel)
         if (result.locked) portraits.locked = result.locked
         for (const s of slots) paint(s)
         if (detailChar && !showcase) paintStageFallback()
-        if (needsRetry && assets?.player && !portraits.soldier) ensurePortraits()
+        if (needsRetry && missingPortraits()) ensurePortraits()
       })
       .catch((e: unknown) => {
         rendering = false
@@ -534,7 +542,7 @@ export function createCharactersPanel(
     close,
     setCharacters(c) {
       assets = c
-      if (hasOpened && assets?.player && !portraits.soldier) ensurePortraits()
+      if (hasOpened && missingPortraits()) ensurePortraits()
       if (isOpen && detailChar && !showcase && assets) mountShowcase()
     },
   }
