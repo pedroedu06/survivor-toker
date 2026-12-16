@@ -1,5 +1,6 @@
-import { DEFAULT_MODE, getMode, type ModeId, modes } from '../../data/modes'
+import { DEFAULT_MODE, getDifficulty, getMode, type ModeId } from '../../data/modes'
 import { selectedCharacter } from '../../meta/character'
+import { selectedSetup } from '../../meta/matchSetup'
 import { PLAYER_NAME_MAX, sanitizePlayerName } from '../../meta/profile'
 import type { MetaStore } from '../../meta/save'
 import { walletCoins, walletGems } from '../../meta/wallet'
@@ -13,6 +14,7 @@ import { haptics } from '../haptics'
 import { createStorePanel } from '../storePanel'
 import { strings } from '../strings'
 import { type LobbyIcon, lobbyIcons } from './icons'
+import { createModeSelect } from './modeSelect'
 
 export type LobbyOptions = {
   store: MetaStore
@@ -118,33 +120,10 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
     b.setAttribute('aria-label', strings.lobby.invite)
   }
 
-  // ---- Mode list (sheet) ----
-  const sheet = el('div', 'lobby-sheet', root)
-  sheet.hidden = true
-  const sheetCard = el('div', 'lobby-sheet-card', sheet)
-  el('h2', 'lobby-sheet-title', sheetCard).textContent = strings.lobby.modesTitle
-  const modeRows = modes.map((m) => {
-    const row = button(sheetCard, 'lobby-mode-row', () => {
-      if (!m.available) {
-        toast(strings.lobby.comingSoon)
-        return
-      }
-      mode = m.id
-      showMode()
-      closeModes()
-    })
-    row.classList.toggle('locked', !m.available)
-    el('span', 'lobby-mode-icon', row).innerHTML = lobbyIcons[MODE_ICON[m.id]]
-    const text = el('span', 'lobby-mode-text', row)
-    el('span', 'lobby-mode-name', text).textContent = m.name
-    el('span', 'lobby-mode-caption', text).textContent = m.available
-      ? m.detail
-      : `${m.detail} · ${strings.lobby.comingSoon}`
-    const mark = el('span', 'lobby-mode-mark', row)
-    return { m, row, mark }
-  })
-  sheet.addEventListener('pointerdown', (e) => {
-    if (e.target === sheet) closeModes()
+  // ---- Mode screen (modes, maps, difficulty; full screen over the lobby) ----
+  const modeSelect = createModeSelect(root, options.store, {
+    toast: (text) => toast(text),
+    onSelect: () => showMode(),
   })
 
   // ---- Arsenal (loadout screen, full screen over the lobby) ----
@@ -178,23 +157,19 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   }
 
   function showMode() {
+    const setup = selectedSetup(options.store)
+    mode = setup.mode
     const m = getMode(mode)
     modeIcon.innerHTML = lobbyIcons[MODE_ICON[m.id]]
-    setText(modeName, m.name)
-    for (const r of modeRows) {
-      const selected = r.m.id === mode
-      r.row.classList.toggle('selected', selected)
-      r.mark.innerHTML = selected ? lobbyIcons.check : r.m.available ? '' : lobbyIcons.lock
-    }
+    setText(modeName, `${m.name} · ${getDifficulty(setup.difficulty).name}`)
   }
 
   function openModes() {
-    showMode()
-    sheet.hidden = false
+    modeSelect.open()
   }
 
   function closeModes() {
-    sheet.hidden = true
+    modeSelect.close()
   }
 
   // ---- Name: saved when the field loses focus or on Enter ----
@@ -276,6 +251,7 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
       arsenal.close() // also drops its key listener
       storePanel.close() // same, and stops its countdown
       charactersPanel.close() // same, drops its key listener
+      modeSelect.close() // same
       root.hidden = true
       observer.disconnect()
       cancelAnimationFrame(raf)

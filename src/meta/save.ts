@@ -5,6 +5,17 @@ import {
   getCharacter,
   STARTER_CHARACTERS,
 } from '../data/characters'
+import {
+  DEFAULT_DIFFICULTY,
+  DEFAULT_MENU_MAP,
+  DEFAULT_MODE,
+  type DifficultyId,
+  difficulties,
+  type MenuMapId,
+  type ModeId,
+  menuMaps,
+  modes,
+} from '../data/modes'
 import { isModLevel } from '../data/weaponMods'
 import {
   defaultLoadout,
@@ -21,7 +32,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -44,6 +55,10 @@ export type MetaSave = {
   ownedCharacters: CharacterId[]
   /** Bought mod slots per weapon id: the track levels (5, 10, ..., 50), unique and ascending. */
   ownedMods: Partial<Record<WeaponId, number[]>>
+  /** Mode, map and difficulty picked in the mode screen (always available ones). */
+  mode: ModeId
+  menuMap: MenuMapId
+  difficulty: DifficultyId
 }
 
 export function defaultSave(): MetaSave {
@@ -59,6 +74,9 @@ export function defaultSave(): MetaSave {
     character: DEFAULT_CHARACTER,
     ownedCharacters: STARTER_CHARACTERS.slice(),
     ownedMods: {},
+    mode: DEFAULT_MODE,
+    menuMap: DEFAULT_MENU_MAP,
+    difficulty: DEFAULT_DIFFICULTY,
   }
 }
 
@@ -161,6 +179,14 @@ export function migrate(raw: unknown): MetaSave {
     const def = getCharacter(r.character)
     if (def?.available && out.ownedCharacters.includes(def.id)) out.character = def.id
   }
+  // v7 -> v8: `mode`, `menuMap` and `difficulty` added (mode screen). Unknown or locked ids
+  // fall back to the defaults.
+  const mode = modes.find((m) => m.id === r.mode)
+  if (mode?.available) out.mode = mode.id
+  const map = menuMaps.find((m) => m.id === r.menuMap)
+  if (map?.available) out.menuMap = map.id
+  const diff = difficulties.find((d) => d.id === r.difficulty)
+  if (diff) out.difficulty = diff.id
   return out
 }
 

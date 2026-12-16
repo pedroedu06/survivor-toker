@@ -2147,8 +2147,7 @@ button {
 .lobby-icon-btn,
 .lobby-online,
 .lobby-mode,
-.lobby-plus,
-.lobby-mode-row {
+.lobby-plus {
   border: 0;
   border-bottom: calc(3 * var(--u)) solid #d99a00;
   border-radius: calc(10 * var(--u));
@@ -2426,72 +2425,12 @@ button {
   display: none;
 }
 
-/* ---- Mode list ---- */
-.lobby-sheet {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(10 20 35 / 45%);
-  z-index: 5;
-}
-
-.lobby-sheet[hidden] {
-  display: none;
-}
-
-.lobby-sheet-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lobby-gap);
-  width: min(calc(340 * var(--u)), 80vw);
-  max-height: calc(100% - 2 * var(--edge));
-  overflow-y: auto;
-  padding: calc(12 * var(--u));
-  border-radius: calc(16 * var(--u));
-  background: var(--lobby-bg);
-  box-shadow: 0 calc(6 * var(--u)) calc(24 * var(--u)) rgb(0 0 0 / 30%);
-}
-
-.lobby-sheet-title {
-  margin: 0 0 calc(2 * var(--u));
-  font:
-    900 calc(16 * var(--u)) / 1.2 system-ui,
-    sans-serif;
-  color: var(--ink);
-}
-
-.lobby-mode-row {
-  display: flex;
-  align-items: center;
-  gap: calc(10 * var(--u));
-  min-height: 52px;
-  padding: calc(6 * var(--u)) calc(12 * var(--u));
-  text-align: left;
-}
-
-.lobby-mode-row.selected {
-  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--lobby-play);
-}
-
-.lobby-mode-row.locked {
-  opacity: 0.6;
-}
-
-.lobby-mode-mark {
-  flex: none;
-  width: calc(22 * var(--u));
-  height: calc(22 * var(--u));
-}
-
 /* ---- Pressed / hover states ---- */
 .lobby-tile:active,
 .lobby-icon-btn:active,
 .lobby-online:active,
 .lobby-mode:active,
 .lobby-plus:active,
-.lobby-mode-row:active,
 .lobby-play:active {
   transform: translateY(calc(2 * var(--u))) scale(0.97);
 }
@@ -2501,7 +2440,6 @@ button {
   .lobby-icon-btn:hover,
   .lobby-online:hover,
   .lobby-mode:hover,
-  .lobby-mode-row:hover,
   .lobby-play:hover {
     filter: brightness(1.08);
   }
@@ -2510,6 +2448,8 @@ button {
 /* ---- Toast for placeholders ("Em construção", "Em breve") ---- */
 .lobby-toast {
   position: absolute;
+  /* Above the full-screen mode screen, which uses it for "Em breve". */
+  z-index: 6;
   left: 50%;
   top: calc(var(--st) + var(--edge));
   transform: translate(-50%, -150%);
@@ -2621,15 +2561,13 @@ button {
 .lobby-icon-btn svg,
 .lobby-online svg,
 .lobby-mode svg,
-.lobby-mode-row svg,
 .lobby-plus svg {
   filter: drop-shadow(0 calc(1.5 * var(--u)) 0 rgb(120 70 0 / 55%));
 }
 
 .lobby-tile-label,
 .lobby-online .lobby-pill-value,
-.lobby-mode-text,
-.lobby-mode-row .lobby-mode-text {
+.lobby-mode-text {
   text-shadow: 0 calc(1.5 * var(--u)) 0 rgb(120 70 0 / 60%);
 }
 
@@ -7088,4 +7026,273 @@ button {
   .chars-toast {
     transition: none;
   }
+}
+
+/* ---------- Mode screen (modes, maps, difficulty; DESIGN.md "Lobby") ---------- */
+.msel {
+  --msel-bar: #0f2f73;
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  background:
+    radial-gradient(90% 70% at 50% 35%, #3a8bff, transparent 70%), linear-gradient(#2466dc, #1a4fb8);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.msel.open {
+  display: flex;
+}
+
+.msel:focus {
+  outline: none;
+}
+
+.msel :focus-visible {
+  outline: max(3px, calc(3 * var(--u))) solid #fff;
+  outline-offset: max(2px, calc(2 * var(--u)));
+}
+
+.msel-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: max(76px, calc(104 * var(--u))) minmax(0, 1fr);
+  gap: calc(14 * var(--u));
+  padding: calc(6 * var(--u)) calc(var(--sr) + 14 * var(--u)) calc(var(--sb) + 12 * var(--u))
+    calc(var(--sl) + 14 * var(--u));
+}
+
+/* Shared button look: dark bar, bottom edge, yellow ring when picked. */
+.msel-mode,
+.msel-map,
+.msel-diff {
+  position: relative;
+  border: 0;
+  border-bottom: calc(4 * var(--u)) solid rgb(0 0 0 / 35%);
+  border-radius: calc(12 * var(--u));
+  background: var(--msel-bar);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 80ms ease-out,
+    filter 80ms ease-out;
+}
+
+.msel-mode.selected,
+.msel-map.selected {
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--lobby-play);
+}
+
+.msel-mode.locked,
+.msel-map.locked {
+  opacity: 0.6;
+}
+
+.msel-mode:active,
+.msel-map:active,
+.msel-diff:active,
+.msel-select:active {
+  transform: translateY(calc(2 * var(--u))) scale(0.97);
+}
+
+@media (hover: hover) {
+  .msel-mode:hover,
+  .msel-map:hover,
+  .msel-diff:hover,
+  .msel-select:hover {
+    filter: brightness(1.1);
+  }
+}
+
+/* ---- Modes (left column) ---- */
+.msel-modes {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+  min-height: 0;
+}
+
+.msel-mode {
+  flex: 1;
+  max-height: calc(118 * var(--u));
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u));
+}
+
+.msel-mode.selected {
+  background: var(--lobby-play);
+  color: var(--ink);
+}
+
+.msel-mode-icon {
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+}
+
+.msel-mode-icon svg,
+.msel-lock svg,
+.msel-map-pic svg {
+  width: 100%;
+  height: 100%;
+}
+
+.msel-mode-name {
+  font:
+    900 calc(13 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+}
+
+.msel-lock {
+  position: absolute;
+  top: calc(6 * var(--u));
+  right: calc(6 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+
+/* ---- Main column: maps on top, difficulty + SELECIONAR below ---- */
+.msel-main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  min-width: 0;
+  min-height: 0;
+}
+
+.msel-label {
+  margin: 0;
+  font:
+    900 calc(14 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-shadow: 0 calc(2 * var(--u)) 0 rgb(0 0 0 / 40%);
+}
+
+.msel-maps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /* The 5 launch maps share the width; each card keeps its shape and never outgrows the row. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: calc(10 * var(--u));
+}
+
+.msel-map {
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: 0.8;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  padding: calc(6 * var(--u));
+}
+
+.msel-map-pic {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(8 * var(--u));
+  background: rgb(0 0 0 / 30%);
+  color: rgb(255 255 255 / 55%);
+}
+
+.msel-map.locked .msel-map-pic svg {
+  width: 38%;
+  height: 38%;
+}
+
+.msel-map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.msel-map-name {
+  font:
+    900 calc(14 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.msel-bottom {
+  display: flex;
+  align-items: stretch;
+  gap: calc(12 * var(--u));
+}
+
+.msel-diffs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+.msel-diff {
+  --diff: #3fbf5a;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  height: calc(58 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  border-bottom-color: var(--diff);
+  font:
+    900 calc(13 * var(--u)) / 1.05 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+}
+
+.msel-diff--normal {
+  --diff: #f2b31c;
+}
+
+.msel-diff--hard {
+  --diff: #e5432f;
+}
+
+.msel-diff--ultra {
+  --diff: #9b3fe0;
+}
+
+.msel-diff.selected {
+  background: var(--diff);
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) #fff;
+  text-shadow: 0 calc(1.5 * var(--u)) 0 rgb(0 0 0 / 35%);
+}
+
+.msel-select {
+  flex: none;
+  min-width: calc(150 * var(--u));
+  min-height: 48px;
+  padding: 0 calc(16 * var(--u));
+  border: 0;
+  border-bottom: calc(5 * var(--u)) solid rgb(0 0 0 / 22%);
+  border-radius: calc(14 * var(--u));
+  background: var(--lobby-play);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  font:
+    900 calc(20 * var(--u)) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition:
+    transform 80ms ease-out,
+    filter 80ms ease-out;
 }

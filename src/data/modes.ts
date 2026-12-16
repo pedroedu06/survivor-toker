@@ -25,3 +25,46 @@ export const DEFAULT_MODE: ModeId = 'infinity'
 export function getMode(id: ModeId): GameMode {
   return modes.find((m) => m.id === id) ?? (modes[modes.length - 1] as GameMode)
 }
+
+/** Difficulty picked in the mode screen. [open] What each one changes in the run (next step). */
+export type DifficultyId = 'easy' | 'normal' | 'hard' | 'ultra'
+
+export type Difficulty = { id: DifficultyId; name: string }
+
+export const difficulties: readonly Difficulty[] = [
+  { id: 'easy', name: 'Fácil' },
+  { id: 'normal', name: 'Médio' },
+  { id: 'hard', name: 'Difícil' },
+  { id: 'ultra', name: 'Ultra difícil' },
+]
+
+export const DEFAULT_DIFFICULTY: DifficultyId = 'normal'
+
+export function getDifficulty(id: DifficultyId): Difficulty {
+  return difficulties.find((d) => d.id === id) ?? (difficulties[1] as Difficulty)
+}
+
+/** Maps listed in the mode screen (5 at launch; only the Forest exists today). */
+export type MenuMapId = 'forest' | 'map2' | 'map3' | 'map4' | 'map5'
+
+export type MenuMap = {
+  id: MenuMapId
+  name: string
+  available: boolean
+  /** Key in `maps` (data/maps.ts) the run loads; null while the map is not made. */
+  mapId: string | null
+}
+
+export const menuMaps: readonly MenuMap[] = [
+  { id: 'forest', name: 'Floresta', available: true, mapId: 'startBase' },
+  { id: 'map2', name: '???', available: false, mapId: null },
+  { id: 'map3', name: '???', available: false, mapId: null },
+  { id: 'map4', name: '???', available: false, mapId: null },
+  { id: 'map5', name: '???', available: false, mapId: null },
+]
+
+export const DEFAULT_MENU_MAP: MenuMapId = 'forest'
+
+export function getMenuMap(id: MenuMapId): MenuMap {
+  return menuMaps.find((m) => m.id === id) ?? (menuMaps[0] as MenuMap)
+}

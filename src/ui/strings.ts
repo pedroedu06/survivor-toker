@@ -13,6 +13,14 @@ export const strings = {
   skip: 'Pular',
   missionFailed: 'Missão falhada',
   backToLobby: 'Voltar ao lobby',
+  modeSelect: {
+    title: 'Modo de jogo',
+    maps: 'Mapas',
+    difficulty: 'Dificuldade',
+    select: 'Selecionar',
+    comingSoon: 'Em breve',
+    lockedMap: 'Mapa bloqueado',
+  },
   lobby: {
     playerName: 'Nome do jogador',
     shop: 'Loja',
@@ -27,7 +35,6 @@ export const strings = {
     walletGems: 'Gemas',
     play: 'JOGAR',
     mode: 'Modo',
-    modesTitle: 'Modos de jogo',
     underConstruction: 'Em construção',
     comingSoon: 'Em breve',
     invite: 'Convidar (em breve)',
