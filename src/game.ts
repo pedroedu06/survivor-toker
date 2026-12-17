@@ -94,6 +94,8 @@ export type GameOptions = {
    * tests and tools: null (today's round rules) then.
    */
   difficulty?(): DifficultyId
+  /** Dev ally bots picked in the lobby (debug only), read at every run start. Default 0. */
+  bots?(): number
   /**
    * Banks weapon XP when a run ends (see "Weapon mods" in DESIGN.md). Left out in tests and
    * tools, which then earn no XP.
@@ -242,6 +244,9 @@ export function createGame(options: GameOptions): Game {
     recorder.deck = world.deck.map((c) => c.id)
     recorder.character = world.character?.id ?? null
     recorder.difficulty = world.difficulty
+    // Dev ally bots picked in the lobby: a dev command at tick 0, so the run's log replays them.
+    const bots = DEBUG ? (options.bots?.() ?? 0) : 0
+    if (bots > 0) input.requestDev(`bots:${bots}`)
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0

@@ -45,13 +45,15 @@ export const difficultyRounds: Record<DifficultyId, RoundsDef> = {
     bossHpScale: 1.4,
     bossDamageScale: 1.3,
   },
+  // [provisional] Heavy on purpose (hardcore, best rewards): steeper HP curve than the others.
+  // Being balanced by playing with dev bots (DESIGN.md "Difficulty").
   ultra: {
     ...rounds,
     contactDamageScale: 1.5,
-    baseCount: 10,
-    countPerRound: 3,
-    hpScale: 1.6,
-    hpGrowth: 1.06,
+    baseCount: 12,
+    countPerRound: 4,
+    hpScale: 1.8,
+    hpGrowth: 1.075,
     spawnIntervalStart: 0.7,
     spawnIntervalMin: 0.15,
     knights: { fromRound: 1, startShare: 0.15, sharePerRound: 0.02, maxShare: 0.6 },

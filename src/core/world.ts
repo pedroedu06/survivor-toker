@@ -2,6 +2,7 @@ import { type ArenaDef, arena as defaultArena } from '../data/arena'
 import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
 import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
+import { MAX_BOTS } from '../data/bots'
 import type { CharacterDef } from '../data/characters'
 import { roundsFor } from '../data/difficulty'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
@@ -207,6 +208,26 @@ export type Structure = {
 }
 
 /** One turret position (same index as `map.turretSlots`). */
+/** Dev ally bot (see `data/bots.ts`): roams near the player and shoots zombies. Immortal. */
+export type Bot = {
+  active: boolean
+  x: number
+  z: number
+  prevX: number
+  prevZ: number
+  facingX: number
+  facingZ: number
+  /** Roaming: where it walks to and seconds until it picks a new spot. */
+  roamX: number
+  roamZ: number
+  roamTimer: number
+  ammo: number
+  reloadTimer: number
+  fireCooldown: number
+  /** Shots fired (render: fire animation). */
+  shots: number
+}
+
 export type Turret = {
   active: boolean
   /** Aim yaw (Three.js rotation.y convention: direction = (sin, cos)). */
@@ -306,6 +327,9 @@ export type World = {
   debugGod: boolean
   /** Debug only: the round and intermission clocks stop (infinite time to test). */
   debugFreezeTime: boolean
+  /** Dev ally bots (fixed pool of `MAX_BOTS`, the first `botCount` active; `bots:N`). */
+  bots: Bot[]
+  botCount: number
   economyDef: EconomyDef
   /** In-run coins (shop currency). */
   coins: number
@@ -541,10 +565,32 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   // Dev state too: a new run must replay from its own log alone.
   world.debugGod = false
   world.debugFreezeTime = false
+  // Bots are dev state: the game sends `bots:N` again at each run start (logged at tick 0).
+  world.botCount = 0
+  for (const b of world.bots) Object.assign(b, makeBot())
   world.keys = 0
   world.box = initialBox()
   world.slotRarity = world.loadout.map((): Rarity => 'common')
   resetBase(world)
+}
+
+function makeBot(): Bot {
+  return {
+    active: false,
+    x: 0,
+    z: 0,
+    prevX: 0,
+    prevZ: 0,
+    facingX: 0,
+    facingZ: 1,
+    roamX: 0,
+    roamZ: 0,
+    roamTimer: 0,
+    ammo: 0,
+    reloadTimer: 0,
+    fireCooldown: 0,
+    shots: 0,
+  }
 }
 
 /** Day of the run (daily Mystery Box pool). Call before `resetWorld` or at the run start. */
@@ -705,6 +751,8 @@ export function createWorld(options: WorldOptions = {}): World {
     slashCursor: 0,
     debugGod: false,
     debugFreezeTime: false,
+    bots: Array.from({ length: MAX_BOTS }, (): Bot => makeBot()),
+    botCount: 0,
     economyDef: options.economyDef ?? defaultEconomy,
     coins: 0,
     inventory: {},

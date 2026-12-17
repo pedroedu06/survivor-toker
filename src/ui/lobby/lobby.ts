@@ -1,3 +1,4 @@
+import { MAX_BOTS } from '../../data/bots'
 import { DEFAULT_MODE, getDifficulty, getMode, type ModeId } from '../../data/modes'
 import { selectedCharacter } from '../../meta/character'
 import { selectedSetup } from '../../meta/matchSetup'
@@ -19,6 +20,11 @@ import { createModeSelect } from './modeSelect'
 export type LobbyOptions = {
   store: MetaStore
   onPlay(mode: ModeId): void
+  /**
+   * Debug only (?debug=1): dev ally bots for the next runs (0-3, data/bots.ts). Left out = the
+   * picker is not shown.
+   */
+  devBots?: { get(): number; set(n: number): void } | undefined
 }
 
 export type Lobby = {
@@ -110,6 +116,26 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
   })
   el('span', 'lobby-play-icon', play).innerHTML = lobbyIcons.play
   el('span', 'lobby-play-label', play).textContent = strings.lobby.play
+
+  // ---- DEV: ally bots for the next runs (co-op stand-ins to balance the difficulties) ----
+  const devBots = options.devBots
+  if (devBots) {
+    const box = el('div', 'lobby-devbots', root)
+    el('span', 'lobby-devbots-label', box).textContent = 'DEV · Bots'
+    const minus = button(box, 'lobby-devbots-btn', () => change(-1))
+    minus.textContent = '−'
+    const value = el('span', 'lobby-devbots-value', box)
+    const plus = button(box, 'lobby-devbots-btn', () => change(1))
+    plus.textContent = '+'
+    minus.setAttribute('aria-label', 'Menos bots')
+    plus.setAttribute('aria-label', 'Mais bots')
+    const change = (d: number) => {
+      devBots.set(Math.max(0, Math.min(MAX_BOTS, devBots.get() + d)))
+      showBots()
+    }
+    const showBots = () => setText(value, String(devBots.get()))
+    showBots()
+  }
 
   // ---- Party slots ("+", disabled: future multiplayer) ----
   const plusLeft = button(root, 'lobby-plus', () => toast(strings.lobby.comingSoon))

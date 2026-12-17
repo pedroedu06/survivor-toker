@@ -7296,3 +7296,40 @@ button {
     transform 80ms ease-out,
     filter 80ms ease-out;
 }
+
+/* ---------- DEV: ally bots picker (lobby, ?debug=1 only) ---------- */
+.lobby-devbots {
+  position: absolute;
+  top: calc(var(--st) + var(--edge));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(120 40 200 / 85%);
+  color: #fff;
+  font:
+    900 calc(13 * var(--u)) / 1 system-ui,
+    sans-serif;
+  z-index: 2;
+}
+
+.lobby-devbots-btn {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 20%);
+  color: #fff;
+  font: 900 22px / 1 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lobby-devbots-value {
+  min-width: calc(18 * var(--u));
+  text-align: center;
+  font-size: calc(18 * var(--u));
+}

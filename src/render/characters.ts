@@ -1152,8 +1152,22 @@ export function createZombiesView(
           const vx = (e.x - e.prevX) * 60
           const vz = (e.z - e.prevZ) * 60
           const speed = Math.hypot(vx, vz)
-          if (e.attacking) s.yaw = Math.atan2(p.x - x, p.z - z)
-          else if (speed > RUN_SPEED_MIN) s.yaw = Math.atan2(vx, vz)
+          if (e.attacking) {
+            // Faces who it attacks: the player, or a dev ally bot that is closer.
+            let tx = p.x
+            let tz = p.z
+            let best = Math.hypot(p.x - x, p.z - z)
+            for (const b of world.bots) {
+              if (!b.active) continue
+              const d = Math.hypot(b.x - x, b.z - z)
+              if (d < best) {
+                best = d
+                tx = b.x
+                tz = b.z
+              }
+            }
+            s.yaw = Math.atan2(tx - x, tz - z)
+          } else if (speed > RUN_SPEED_MIN) s.yaw = Math.atan2(vx, vz)
           s.x = x
           s.z = z
           inst.root.visible = true

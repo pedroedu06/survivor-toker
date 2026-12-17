@@ -86,6 +86,7 @@ export function updateWeapons(
   const pierceArmor = effectivePierceArmor(world)
   const blastDamage = effectiveBlastDamage(world)
   const index = weaponIndex(w.id)
+  // Spawn along the aim (not the pellet direction) so the fan opens from the muzzle.
   const fan = w.pellets > 1 ? (w.pelletFanDeg * DEG) / (w.pellets - 1) : 0
   for (let k = 0; k < w.pellets; k++) {
     const spread = w.spreadDeg > 0 ? world.rng.range(-w.spreadDeg, w.spreadDeg) * DEG : 0
@@ -93,6 +94,8 @@ export function updateWeapons(
     fireProjectile(
       world,
       w,
+      p.x + p.facingX * w.spawnOffset,
+      p.z + p.facingZ * w.spawnOffset,
       Math.cos(angle),
       Math.sin(angle),
       damage,
@@ -151,9 +154,15 @@ export function equipWeapon(world: World, def: WeaponDef, rarity: Rarity = 'comm
   p.swapTimer = 0
 }
 
-function fireProjectile(
+/**
+ * Puts one projectile of weapon `w` in flight from (x, z) along (dx, dz). Shared by the player
+ * and the dev ally bots. Pool full: the pellet is skipped.
+ */
+export function fireProjectile(
   world: World,
   w: WeaponDef,
+  x: number,
+  z: number,
   dx: number,
   dz: number,
   damage: number,
@@ -166,10 +175,6 @@ function fireProjectile(
   if (slot < 0) return // Pool full: skip this pellet.
   const proj = world.projectiles[slot]
   if (!proj) return
-  const p = world.player
-  // Spawn along the aim (not the pellet direction) so the fan opens from the muzzle.
-  const x = p.x + p.facingX * w.spawnOffset
-  const z = p.z + p.facingZ * w.spawnOffset
   proj.active = true
   proj.x = proj.prevX = x
   proj.z = proj.prevZ = z

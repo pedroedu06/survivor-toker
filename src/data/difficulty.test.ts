@@ -33,8 +33,9 @@ describe('difficulty round rules', () => {
     expect(knightCount(difficultyRounds.hard, 5, 20)).toBeGreaterThan(0)
   })
 
-  test('zombie HP grows no faster than today (weapons and cards must keep up)', () => {
-    for (const d of order) expect(d.hpGrowth).toBeLessThanOrEqual(rounds.hpGrowth)
+  test('zombie HP grows no faster than today except on ultra (hardcore on purpose)', () => {
+    for (const d of order.slice(0, 3)) expect(d.hpGrowth).toBeLessThanOrEqual(rounds.hpGrowth)
+    expect(difficultyRounds.ultra.hpGrowth).toBeGreaterThan(rounds.hpGrowth)
   })
 
   test('boss HP and damage scale with the difficulty', () => {
@@ -70,7 +71,7 @@ describe('difficulty in a run', () => {
         world.enemyDef.hp * (def.hpScale ?? 1) * def.hpGrowth ** 10,
       )
     }
-    expect(counts).toEqual([14, 27, 33, 40])
+    expect(counts).toEqual([14, 27, 33, 52])
   })
 
   test('ultra has armored zombies in round 1', () => {

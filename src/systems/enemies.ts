@@ -1,5 +1,6 @@
 import { boxDistance } from '../core/navGrid'
 import type { Enemy, World } from '../core/world'
+import { BOT_AGGRO_RANGE } from '../data/bots'
 import { enemyKinds, MAX_KIND_RADIUS } from '../data/enemies'
 import type { SlotDef } from '../data/maps'
 import { damageStructure } from './base'
@@ -69,6 +70,9 @@ export function updateEnemies(world: World, dt: number): void {
     }
     e.wanderTimer = 0
 
+    // A regular zombie closer to a dev ally bot than to the player goes for the bot (no damage).
+    if (world.botCount > 0 && !kind?.boss && chaseBot(world, e, kindStep, p.x, p.z)) continue
+
     flowDirection(world, e.x, e.z)
     let move = kindStep
     const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
@@ -97,6 +101,37 @@ export function updateEnemies(world: World, dt: number): void {
   rebuildEnemyHash(world)
   separate(world)
   rebuildEnemyHash(world)
+}
+
+/**
+ * Moves `e` straight at the nearest active bot when that bot is within `BOT_AGGRO_RANGE` and
+ * closer than the player (px, pz); plays the attack when touching it. False = not chasing.
+ */
+function chaseBot(world: World, e: Enemy, step: number, px: number, pz: number): boolean {
+  const toPlayer = Math.hypot(px - e.x, pz - e.z)
+  let best = Math.min(toPlayer, BOT_AGGRO_RANGE)
+  let bx = 0
+  let bz = 0
+  let found = false
+  for (const b of world.bots) {
+    if (!b.active) continue
+    const d = Math.hypot(b.x - e.x, b.z - e.z)
+    if (d < best) {
+      best = d
+      bx = b.x
+      bz = b.z
+      found = true
+    }
+  }
+  if (!found) return false
+  const touch = enemyRadius(world, e) + world.playerDef.radius
+  if (best <= touch + ATTACK_REACH) e.attacking = true
+  const move = Math.min(step, Math.max(0, best - touch))
+  if (move > 0 && best > 1e-6) {
+    e.x += ((bx - e.x) / best) * move
+    e.z += ((bz - e.z) / best) * move
+  }
+  return true
 }
 
 function wander(world: World, e: Enemy, step: number, dt: number): void {
@@ -186,6 +221,19 @@ function separate(world: World): void {
       const nz = pd > 1e-6 ? pdz / pd : 0
       a.x = p.x + nx * playerMin
       a.z = p.z + nz * playerMin
+    }
+
+    // Zombie-bot: same as the player (bots are immortal, but solid).
+    if (world.botCount > 0) {
+      for (const b of world.bots) {
+        if (!b.active) continue
+        const bdx = a.x - b.x
+        const bdz = a.z - b.z
+        const bd = Math.hypot(bdx, bdz)
+        if (bd >= playerMin) continue
+        a.x = b.x + (bd > 1e-6 ? bdx / bd : 1) * playerMin
+        a.z = b.z + (bd > 1e-6 ? bdz / bd : 0) * playerMin
+      }
     }
 
     // Walls, doors and props win over the crowd push.

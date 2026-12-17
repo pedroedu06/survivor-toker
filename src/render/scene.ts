@@ -30,6 +30,7 @@ import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
 import { type WeaponClass, weaponList } from '../data/weapons'
 import { type BossView, createBossView } from './bossView'
+import { type BotsView, createBotsView } from './botsView'
 import {
   type CharacterAssets,
   characterModel,
@@ -261,6 +262,7 @@ export function createGameRenderer(
   let playerModel = characterModel(world.character?.id)
   let zombiesView: ZombiesView | null = null
   let bossView: BossView | null = null
+  let botsView: BotsView | null = null
   const shake = { x: 0, z: 0 }
   if (characters) {
     // Real models: keep only the blob shadows of the placeholders.
@@ -274,6 +276,12 @@ export function createGameRenderer(
       characters.weapons,
     )
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
+    botsView = createBotsView(
+      scene,
+      characters,
+      deathSmoke,
+      () => new Mesh(shadowDisc(pDef.radius * 1.2), shadowMat),
+    )
     if (characters.boss) {
       bossView = createBossView(scene, world, characters.boss, deathSmoke)
     }
@@ -423,6 +431,7 @@ export function createGameRenderer(
         ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
         : true
       zombiesView?.update(world, alpha, dt, focus.x, focus.z)
+      botsView?.update(world, alpha, dt)
       bossView?.update(world, alpha, dt)
       meleeTrail.update(world, dt)
       deathSmoke?.update(dt)
@@ -540,6 +549,7 @@ export function createGameRenderer(
       }
     },
     dispose() {
+      botsView?.dispose()
       bossView?.dispose()
       renderer.dispose()
     },

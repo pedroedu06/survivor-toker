@@ -5,6 +5,7 @@ import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
 import { getWeapon } from '../data/weapons'
 import { damageStructure, placeTurret, restoreSide } from './base'
+import { setBotCount } from './bots'
 import { startRound } from './rounds'
 import { spawnEnemy } from './spawn'
 import { equipWeapon } from './weapons'
@@ -28,6 +29,7 @@ import { equipWeapon } from './weapons'
  *   turret:<side>        place a free turret (n/e/s/w)
  *   weapon:<id>          put a weapon in its loadout slot (full magazine) and equip it
  *   keys:N               add N Mystery Box keys
+ *   bots:N               N dev ally bots (0-3; roam near the player and shoot, immortal)
  *   box:<id>:<rarity>    give a weapon as if won from the box (rarity default common)
  * Unknown commands are ignored.
  */
@@ -85,6 +87,9 @@ export function applyDevCommands(world: World, commands: string): void {
           world.round.spawned = world.round.total
           world.round.killed = world.round.total
         }
+        break
+      case 'bots':
+        if (Number.isFinite(n)) setBotCount(world, n)
         break
       case 'heal':
         world.player.hp = world.playerDef.maxHp

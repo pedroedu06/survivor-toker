@@ -1,6 +1,7 @@
 import type { InputState } from '../core/input'
 import type { World } from '../core/world'
 import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF } from '../data/enemies'
+import { ZOMBIES_PER_BOT } from '../data/bots'
 import { activePointCount } from '../data/maps'
 import { isBossRound, knightCount } from '../data/rounds'
 import { isNight } from './dayNight'
@@ -14,7 +15,10 @@ export function startRound(world: World, n: number): void {
   r.number = n
   r.phase = 'active'
   r.timer = def.duration
-  r.total = Math.floor(def.baseCount + def.countPerRound * n)
+  // Dev ally bots stand in for co-op players: each adds ZOMBIES_PER_BOT more zombies.
+  r.total = Math.floor(
+    (def.baseCount + def.countPerRound * n) * (1 + ZOMBIES_PER_BOT * world.botCount),
+  )
   r.spawned = 0
   r.killed = 0
   r.enemyHp = world.enemyDef.hp * (def.hpScale ?? 1) * def.hpGrowth ** n

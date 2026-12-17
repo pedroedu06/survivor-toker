@@ -70,9 +70,19 @@ const loadMap = async () => {
 let game: Game | null = null
 let starting = false
 
+/** Dev ally bots for the next runs (picked in the lobby with ?debug=1; not saved). */
+let devBots = 0
 const lobby = createLobby(lobbyRoot, {
   store,
   onPlay: () => void play(),
+  devBots: isDebugEnabled()
+    ? {
+        get: () => devBots,
+        set: (n) => {
+          devBots = n
+        },
+      }
+    : undefined,
 })
 
 async function play() {
@@ -97,6 +107,7 @@ async function play() {
         deck: () => equippedDeck(store),
         character: () => selectedCharacter(store),
         difficulty: () => selectedSetup(store).difficulty,
+        bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
       })
     }

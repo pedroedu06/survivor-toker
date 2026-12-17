@@ -53,6 +53,16 @@ export function worldChecksum(world: World): string {
   // Only when set, so runs logged before difficulties keep their checksum.
   if (world.difficulty) mix(100 + difficulties.findIndex((d) => d.id === world.difficulty))
   mix(world.keys)
+  if (world.botCount > 0) {
+    mix(world.botCount)
+    for (const b of world.bots) {
+      if (!b.active) continue
+      mix(b.x)
+      mix(b.z)
+      mix(b.ammo)
+      mix(b.shots)
+    }
+  }
   mix(world.boxDay)
   mix(world.box.timer)
   mix(world.box.opened)

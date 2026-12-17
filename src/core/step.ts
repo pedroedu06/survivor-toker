@@ -1,5 +1,6 @@
 import { applyBaseCommand, updateDoors } from '../systems/base'
 import { updateBoss } from '../systems/boss'
+import { updateBots } from '../systems/bots'
 import { updateBox } from '../systems/box'
 import { updateCollision } from '../systems/collision'
 import { updatePlayerDamage } from '../systems/damage'
@@ -50,6 +51,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   updateTurrets(world, dt)
   updateWeapons(world, dt, input.reload, input.fire, input.toggleAutoFire, input.switchWeapon)
   updateMelee(world, dt) // swing hits (after its delay) + knockback
+  updateBots(world, dt) // dev ally bots: follow the player and shoot
   updateSpawn(world, dt)
   updateRounds(world, input, dt)
 
