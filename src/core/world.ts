@@ -133,6 +133,9 @@ export type Projectile = {
   burnShare: number
   burnSpread: boolean
   burnBlast: number
+  /** Giant slayer share of max HP per hit; head burst damage on a kill (sniper mods). */
+  hpShare: number
+  killBlast: number
   /** Ricochet: jumps left to another zombie; shock: stuns and arcs on hit. */
   bounceLeft: number
   shock: boolean
@@ -419,7 +422,10 @@ export type World = {
    * Dragon's breath: zombies that died burning and still have to explode (x, z, damage), in a
    * fixed pool (`MAX_BURSTS`); `burstCount` are pending. Drained by `systems/burn.ts`.
    */
-  bursts: { x: number; z: number; damage: number }[]
+  bursts: { x: number; z: number; damage: number; radius: number }[]
+  /** Railgun burning trails (ring of `MAX_TRAILS`): segment and seconds left (0 = off). */
+  trails: { x0: number; z0: number; x1: number; z1: number; timer: number }[]
+  trailCursor: number
   burstCount: number
   /** Shock arcs for the render (ring of `MAX_ARCS`, newest at `arcCursor - 1`). */
   arcs: { x0: number; z0: number; x1: number; z1: number; tick: number }[]
@@ -429,6 +435,7 @@ export type World = {
 /** Pending death explosions kept at most (more in the same step are dropped). */
 export const MAX_BURSTS = 64
 export const MAX_ARCS = 32
+export const MAX_TRAILS = 16
 
 export type BoxState = {
   timer: number
@@ -554,6 +561,7 @@ export function clearProjectile(p: Projectile): void {
   p.burnSpread = false
   p.bounceLeft = 0
   p.shock = false
+  p.hpShare = p.killBlast = 0
   p.weapon = -1
   p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
 }
@@ -605,6 +613,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   for (const p of world.projectiles) clearProjectile(p)
   world.burstCount = 0
   world.arcCursor = 0
+  world.trailCursor = 0
+  for (const t of world.trails) t.timer = 0
   for (const a of world.arcs) a.tick = -1000
   for (const r of world.bossRocks) clearBossRock(r)
   for (const b of world.blasts) b.tick = -1
@@ -886,7 +896,9 @@ export function createWorld(options: WorldOptions = {}): World {
     character: options.character ?? null,
     difficulty: options.difficulty ?? null,
     weaponMods,
-    bursts: Array.from({ length: MAX_BURSTS }, () => ({ x: 0, z: 0, damage: 0 })),
+    bursts: Array.from({ length: MAX_BURSTS }, () => ({ x: 0, z: 0, damage: 0, radius: 0 })),
+    trails: Array.from({ length: MAX_TRAILS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, timer: 0 })),
+    trailCursor: 0,
     burstCount: 0,
     arcs: Array.from({ length: MAX_ARCS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, tick: -1000 })),
     arcCursor: 0,

@@ -190,12 +190,24 @@ export type ModId =
   | 'smg_frenzy'
   | 'smg_shock'
   | 'smg_storm'
+  | 'sniper_ext_mag'
+  | 'sniper_scope'
+  | 'sniper_heavy_caliber'
+  | 'sniper_smooth_bolt'
+  | 'sniper_full_pen'
+  | 'sniper_fast_reload'
+  | 'sniper_giant_slayer'
+  | 'sniper_head_burst'
+  | 'sniper_crit'
+  | 'sniper_railgun'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
   magMul?: number
   /** Extra rounds in the magazine (after `magMul`). */
   magAdd?: number
+  /** Projectile speed multiplier. */
+  speedMul?: number
   /** Magazine of at least this many rounds (applied after the other magazine mods). */
   magSet?: number
   /** Extra projectiles per shot (shotgun pellets). */
@@ -291,6 +303,45 @@ const smgMods: readonly ModDef[] = [
   },
 ]
 
+/** Zombies a "whole line" shot goes through (effectively all of them). */
+export const FULL_PIERCE = 99
+/** Giant slayer: bosses lose at most this share of max HP per hit. */
+export const BOSS_HP_SHARE = 0.01
+/** Head burst: radius (m) of the explosion of a zombie a sniper shot kills. */
+export const HEAD_BURST_RADIUS = 1.5
+/** Railgun: burning trail length cap (m), seconds it lasts, half width (m), fire it sets. */
+export const RAIL_TRAIL_MAX = 30
+export const RAIL_TRAIL_TIME = 3
+export const RAIL_TRAIL_HALF_WIDTH = 0.6
+export const RAIL_BURN_TIME = 3
+export const RAIL_BURN_SHARE = 0.04
+/** Steps between two trail checks (zombies walking into the fire). */
+export const RAIL_TRAIL_STEPS = 10
+
+/** Snipers (sniper, Springfield): one shot that clears a whole line. */
+const sniperMods: readonly ModDef[] = [
+  { id: 'sniper_ext_mag', level: 5, effect: { magAdd: 3 } },
+  { id: 'sniper_scope', level: 10, effect: { lifetimeMul: 1.3 } },
+  { id: 'sniper_heavy_caliber', level: 15, effect: { damageMul: 2 } },
+  { id: 'sniper_smooth_bolt', level: 20, effect: { fireRateMul: 1.25 } },
+  { id: 'sniper_full_pen', level: 25, effect: { pierceAdd: FULL_PIERCE, pierceArmor: true } },
+  { id: 'sniper_fast_reload', level: 30, effect: { reloadMul: 0.65 } },
+  { id: 'sniper_giant_slayer', level: 35, effect: { special: { hpShare: 0.05 } } },
+  { id: 'sniper_head_burst', level: 40, effect: { special: { killBlastMul: 0.5 } } },
+  { id: 'sniper_crit', level: 45, effect: { special: { critChance: 0.3, critMul: 3 } } },
+  {
+    id: 'sniper_railgun',
+    level: 50,
+    effect: {
+      damageMul: 2.5,
+      pierceAdd: FULL_PIERCE,
+      pierceArmor: true,
+      speedMul: 2,
+      special: { railTrail: true },
+    },
+  },
+]
+
 /** Ricochet: a bounce looks for the next zombie within this range (m). */
 export const RICOCHET_RANGE = 7
 /** Frenzy: the bonus is lost after this many seconds without a kill. */
@@ -318,6 +369,7 @@ export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
   rifle: rifleMods,
   shotgun: shotgunMods,
   smg: smgMods,
+  sniper: sniperMods,
 }
 
 /** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
@@ -384,6 +436,9 @@ const NO_SPECIAL: WeaponSpecial = {
   frenzyMax: 0,
   shockChance: 0,
   stormEvery: 0,
+  hpShare: 0,
+  killBlastMul: 0,
+  railTrail: false,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */
@@ -417,6 +472,7 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
     if (e.pelletsAdd) out.pellets += e.pelletsAdd
     if (e.fanMul) out.pelletFanDeg *= e.fanMul
     if (e.lifetimeMul) out.projectileLifetime *= e.lifetimeMul
+    if (e.speedMul) out.projectileSpeed *= e.speedMul
     if (e.knockbackAdd) out.knockback += e.knockbackAdd
     if (e.blastRadiusMul) out.blastRadius *= e.blastRadiusMul
     if (e.blastDamageMul) out.blastDamage *= e.blastDamageMul

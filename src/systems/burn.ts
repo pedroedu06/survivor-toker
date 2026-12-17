@@ -6,6 +6,10 @@ import {
   BURN_SPREAD_STEPS,
   BURN_SPREAD_TIME,
   BURSTS_PER_STEP,
+  RAIL_BURN_SHARE,
+  RAIL_BURN_TIME,
+  RAIL_TRAIL_HALF_WIDTH,
+  RAIL_TRAIL_STEPS,
 } from '../data/weaponMods'
 import { damageEnemy } from './collision'
 import { enemyRadius, maxEnemyRadius } from './enemies'
@@ -56,6 +60,44 @@ export function updateBurn(world: World, dt: number): void {
     if (e.burnTimer <= 0) clearBurn(e)
   }
   drainBursts(world)
+  updateTrails(world, dt)
+}
+
+/**
+ * Railgun trails: each burns for `RAIL_TRAIL_TIME` s and, every `RAIL_TRAIL_STEPS` steps, sets
+ * fire to the zombies standing on it (within `RAIL_TRAIL_HALF_WIDTH` of the segment).
+ */
+function updateTrails(world: World, dt: number): void {
+  const check = world.tick % RAIL_TRAIL_STEPS === 0
+  for (const t of world.trails) {
+    if (t.timer <= 0) continue
+    t.timer = Math.max(0, t.timer - dt)
+    if (!check || t.timer <= 0) continue
+    const dx = t.x1 - t.x0
+    const dz = t.z1 - t.z0
+    const len2 = dx * dx + dz * dz
+    if (len2 < 1e-6) continue
+    const cx = (t.x0 + t.x1) / 2
+    const cz = (t.z0 + t.z1) / 2
+    const half = Math.sqrt(len2) / 2
+    const buf = world.blastBuffer
+    const n = world.enemyHash.query(
+      cx,
+      cz,
+      half + RAIL_TRAIL_HALF_WIDTH + maxEnemyRadius(world),
+      buf,
+    )
+    for (let k = 0; k < n; k++) {
+      const e = world.enemies[buf[k] ?? -1]
+      if (!e?.active) continue
+      // Distance from the zombie to the segment.
+      const u = Math.min(1, Math.max(0, ((e.x - t.x0) * dx + (e.z - t.z0) * dz) / len2))
+      const px = t.x0 + dx * u - e.x
+      const pz = t.z0 + dz * u - e.z
+      const reach = RAIL_TRAIL_HALF_WIDTH + enemyRadius(world, e)
+      if (px * px + pz * pz <= reach * reach) ignite(e, RAIL_BURN_TIME, RAIL_BURN_SHARE, false, 0)
+    }
+  }
 }
 
 /** Wildfire: every zombie touching `src` that is not burning catches its fire. */
@@ -77,11 +119,23 @@ function spreadFire(world: World, src: Enemy): void {
 /** Queues the explosion of a zombie that died burning with Dragon's breath (pool full: dropped). */
 export function queueBurst(world: World, e: Enemy): void {
   if (e.burnTimer <= 0 || e.burnBlast <= 0) return
+  pushBurst(world, e.x, e.z, e.burnBlast, BURN_BLAST_RADIUS)
+}
+
+/** Queues an explosion at (x, z) for `drainBursts` (dragon's breath, head burst; pool full: dropped). */
+export function pushBurst(
+  world: World,
+  x: number,
+  z: number,
+  damage: number,
+  radius: number,
+): void {
   const b = world.bursts[world.burstCount]
   if (!b) return
-  b.x = e.x
-  b.z = e.z
-  b.damage = e.burnBlast
+  b.x = x
+  b.z = z
+  b.damage = damage
+  b.radius = radius
   world.burstCount++
 }
 
@@ -96,12 +150,13 @@ function drainBursts(world: World): void {
     const x = b.x
     const z = b.z
     const damage = b.damage
+    const radius = b.radius
     const buf = world.blastBuffer
-    const n = world.enemyHash.query(x, z, BURN_BLAST_RADIUS + maxEnemyRadius(world), buf)
+    const n = world.enemyHash.query(x, z, radius + maxEnemyRadius(world), buf)
     for (let k = 0; k < n; k++) {
       const e = world.enemies[buf[k] ?? -1]
       if (!e?.active) continue
-      const reach = BURN_BLAST_RADIUS + enemyRadius(world, e)
+      const reach = radius + enemyRadius(world, e)
       const dx = e.x - x
       const dz = e.z - z
       if (dx * dx + dz * dz <= reach * reach) damageEnemy(world, e, damage)
@@ -110,7 +165,7 @@ function drainBursts(world: World): void {
     if (blast) {
       blast.x = x
       blast.z = z
-      blast.radius = BURN_BLAST_RADIUS
+      blast.radius = radius
       blast.tick = world.tick
     }
     world.blastCursor = (world.blastCursor + 1) % world.blasts.length

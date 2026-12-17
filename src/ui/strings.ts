@@ -282,6 +282,28 @@ export const strings = {
         name: 'Munição de choque',
         desc: '10% de chance de atordoar e dar choque em mais 3 zumbis',
       },
+      sniper_ext_mag: { name: 'Pente estendido', desc: '+3 balas no pente' },
+      sniper_scope: { name: 'Luneta', desc: '+30% de alcance' },
+      sniper_heavy_caliber: { name: 'Calibre pesado', desc: 'Dano dobrado' },
+      sniper_smooth_bolt: { name: 'Ferrolho liso', desc: '+25% de cadência' },
+      sniper_full_pen: {
+        name: 'Perfuração total',
+        desc: 'Atravessa a fila inteira e ignora armadura',
+      },
+      sniper_fast_reload: { name: 'Recarga rápida', desc: 'Recarrega 35% mais rápido' },
+      sniper_giant_slayer: {
+        name: 'Mata-gigante',
+        desc: 'Cada acerto tira mais 5% da vida máxima (1% nos chefes)',
+      },
+      sniper_head_burst: {
+        name: 'Cabeça explosiva',
+        desc: 'Zumbi abatido explode, ferindo quem está perto',
+      },
+      sniper_crit: { name: 'Crítico', desc: '30% de chance de dano ×3' },
+      sniper_railgun: {
+        name: 'Railgun',
+        desc: 'Dano ×2,5, tiro 2× mais rápido que atravessa tudo e deixa um rastro de fogo',
+      },
       smg_storm: {
         name: 'Tempestade de balas',
         desc: 'Dano ×4, pente de 80, ricocheteia 3 vezes e a cada 100 abates 5 s sem gastar bala',

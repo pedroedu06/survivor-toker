@@ -2,7 +2,7 @@
 
 [idea] Draft for the user to review. Every number is a guess.
 
-**Rifles, shotguns and SMGs: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
+**Rifles, shotguns, SMGs and snipers: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
 
 Each class has 10 mod slots on the existing weapon track (see "Weapon mods" in `DESIGN.md`): one every 5 levels, bought with coins. Melee weapons are left out for now.
 
@@ -76,7 +76,7 @@ Identity: precise shots with critical hits, a strong secondary.
 | 45 | 900 | Chain shot | a critical hit jumps to 3 zombies |
 | 50 | 1000 | **Akimbo** | two pistols: 2x bullets and magazine |
 
-## Snipers (sniper, Springfield)
+## Snipers (sniper, Springfield) — implemented
 
 Identity: one shot that clears a whole line.
 

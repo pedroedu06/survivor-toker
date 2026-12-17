@@ -1,6 +1,6 @@
 import type { World } from '../core/world'
 import type { Rarity } from '../data/box'
-import { FRENZY_TIME, STORM_TIME } from '../data/weaponMods'
+import { FRENZY_TIME, RAIL_TRAIL_MAX, RAIL_TRAIL_TIME, STORM_TIME } from '../data/weaponMods'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
@@ -124,6 +124,21 @@ export function updateWeapons(
     )
     const pr = world.projectiles[slot]
     if (pr) pr.shock = shock
+  }
+  // Railgun: the shot leaves a burning trail along its whole path.
+  if (sp?.railTrail) {
+    const x0 = p.x + p.facingX * w.spawnOffset
+    const z0 = p.z + p.facingZ * w.spawnOffset
+    const len = Math.min(RAIL_TRAIL_MAX, w.projectileSpeed * w.projectileLifetime)
+    const t = world.trails[world.trailCursor]
+    if (t) {
+      t.x0 = x0
+      t.z0 = z0
+      t.x1 = x0 + p.facingX * len
+      t.z1 = z0 + p.facingZ * len
+      t.timer = RAIL_TRAIL_TIME
+    }
+    world.trailCursor = (world.trailCursor + 1) % world.trails.length
   }
 }
 
@@ -251,6 +266,8 @@ export function fireProjectile(
   proj.burnSpread = w.special?.burnSpread ?? false
   proj.burnBlast = damage * (w.special?.burnBlastMul ?? 0)
   proj.bounceLeft = w.special?.ricochet ?? 0
+  proj.hpShare = w.special?.hpShare ?? 0
+  proj.killBlast = damage * (w.special?.killBlastMul ?? 0)
   proj.shock = false
   proj.weapon = index
   proj.hit0 = proj.hit1 = proj.hit2 = proj.hit3 = 0

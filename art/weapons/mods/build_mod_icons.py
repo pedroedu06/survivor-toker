@@ -543,6 +543,110 @@ def m_smg_storm():
     torus("st_ring", 0.9, 0.04, (0, 0, 0), ORANGE_GLOW, rot=(0.3, 0, 0))
 
 
+def sniper_round(prefix, loc, scale=1.0, rot=(0, 0, 0), tip=COPPER):
+    """Long rifle round (sniper): tall case, long pointed bullet."""
+    return cartridge(prefix, loc, scale, rot, tip)
+
+
+def m_sn_ext_mag():
+    coll("mod_sniper_ext_mag")
+    box("snm_body", (0.32, 0.9, 1.3), (0, 0, 0), METAL, bevel=0.04)
+    box("snm_base", (0.36, 0.96, 0.1), (0, 0, -0.7), POLY, bevel=0.02)
+    for i in range(3):
+        sniper_round(f"snm_r{i}", (0, -0.25 + i * 0.25, 0.65), 0.55, rot=(math.pi / 2, 0, 0))
+    box("snm_band", (0.36, 0.94, 0.1), (0, 0, 0.25), GREEN_GLOW, bevel=0.01)
+    box("snm_plus_h", (0.04, 0.34, 0.09), (0.2, -0.7, -0.35), GREEN_GLOW)
+    box("snm_plus_v", (0.04, 0.09, 0.34), (0.2, -0.7, -0.35), GREEN_GLOW)
+
+
+def m_sn_scope():
+    coll("mod_sniper_scope")
+    cyl("sc_tube", 0.2, 2.2, (0, 0, 0.1), METAL, rot=(math.pi / 2, 0, 0))
+    cyl("sc_bell_f", 0.32, 0.5, (0, -1.1, 0.1), METAL, rot=(math.pi / 2, 0, 0), r2=0.2)
+    cyl("sc_bell_r", 0.26, 0.4, (0, 1.05, 0.1), METAL, rot=(-math.pi / 2, 0, 0), r2=0.2)
+    cyl("sc_lens", 0.28, 0.04, (0, -1.36, 0.1), CYAN_GLOW, rot=(math.pi / 2, 0, 0))
+    cyl("sc_turret", 0.12, 0.3, (0, 0, 0.42), METAL_L)
+    for i in range(2):
+        box(f"sc_ring{i}", (0.3, 0.14, 0.5), (0, -0.5 + i, -0.2), METAL_L, bevel=0.02)
+
+
+def m_sn_heavy_caliber():
+    coll("mod_sniper_heavy_caliber")
+    sniper_round("hc_a", (0, 0, -1.1), 2.2)
+    sniper_round("hc_b", (0.5, 0.45, -1.1), 1.4)
+
+
+def m_sn_smooth_bolt():
+    coll("mod_sniper_smooth_bolt")
+    cyl("sb_body", 0.18, 1.8, (0, 0, 0.1), STEEL, rot=(math.pi / 2, 0, 0))
+    box("sb_arm", (0.12, 0.12, 0.7), (0, 0.5, -0.25), STEEL, rot=(0.3, 0, 0))
+    ico("sb_knob", 0.18, (0, 0.6, -0.6), POLY, sub=2)
+    for i, z in enumerate((0.45, 0.25, 0.05)):
+        box(f"sb_line{i}", (0.05, 0.5, 0.05), (0.0, -1.25, z), GOLD_GLOW)
+
+
+def m_sn_full_pen():
+    coll("mod_sniper_full_pen")
+    for i in range(3):
+        box(f"fp_plate{i}", (0.9, 0.12, 1.1), (0, -0.7 + i * 0.7, 0), METAL_L, bevel=0.03)
+    cyl("fp_beam", 0.07, 2.6, (0, 0, 0), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+    cyl("fp_tip", 0.11, 0.4, (0, -1.5, 0), STEEL, rot=(math.pi / 2, 0, 0), r2=0.0)
+
+
+def m_sn_fast_reload():
+    coll("mod_sniper_fast_reload")
+    # Stripper clip with 5 rounds.
+    box("fr_clip", (0.2, 1.3, 0.12), (0, 0, -0.5), METAL_L, bevel=0.02)
+    for i in range(5):
+        sniper_round(f"frs_r{i}", (0, -0.5 + i * 0.25, -0.45), 0.9)
+    for i in range(3):
+        y = -0.4 + i * 0.32
+        box(f"frs_chev{i}a", (0.06, 0.32, 0.08), (0.05, y, 0.85), CYAN_GLOW, rot=(0.7, 0, 0))
+        box(f"frs_chev{i}b", (0.06, 0.32, 0.08), (0.05, y, 0.65), CYAN_GLOW, rot=(-0.7, 0, 0))
+
+
+def m_sn_giant_slayer():
+    coll("mod_sniper_giant_slayer")
+    # A big heart-ish HP block cracked by a round.
+    box("gs_bar", (0.3, 2.0, 0.45), (0, 0, 0.5), POLY, bevel=0.05)
+    box("gs_fill", (0.32, 1.3, 0.35), (0, 0.3, 0.5), RED_GLOW, bevel=0.03)
+    box("gs_cut", (0.33, 0.3, 0.37), (0, -0.5, 0.5), GOLD_GLOW, bevel=0.02)
+    sniper_round("gs_r", (0, -0.3, -1.1), 1.4, rot=(0.2, 0, 0))
+
+
+def m_sn_head_burst():
+    coll("mod_sniper_head_burst")
+    ico("hb_skull", 0.55, (0, 0, 0.1), STEEL, sub=2)
+    box("hb_eye_l", (0.1, 0.16, 0.16), (0.47, -0.2, 0.18), RED_GLOW)
+    box("hb_eye_r", (0.1, 0.16, 0.16), (0.47, 0.2, 0.18), RED_GLOW)
+    for i in range(8):
+        a = i * math.pi / 4
+        box(f"hb_ray{i}", (0.07, 0.1, 0.45), (0, math.sin(a) * 0.95, 0.1 + math.cos(a) * 0.95),
+            ORANGE_GLOW, rot=(-a, 0, 0))
+
+
+def m_sn_crit():
+    coll("mod_sniper_crit")
+    torus("cr_ring", 0.85, 0.06, (0, 0, 0.1), RED_GLOW, rot=(0, math.pi / 2, 0))
+    torus("cr_ring2", 0.45, 0.04, (0, 0, 0.1), RED_GLOW, rot=(0, math.pi / 2, 0))
+    for i in range(4):
+        a = i * math.pi / 2
+        box(f"cr_tick{i}", (0.06, 0.08, 0.5), (0, math.sin(a) * 0.85, 0.1 + math.cos(a) * 0.85),
+            RED_GLOW, rot=(-a, 0, 0))
+    ico("cr_dot", 0.1, (0, 0, 0.1), GOLD_GLOW, sub=1)
+
+
+def m_sn_railgun():
+    coll("mod_sniper_railgun")
+    for i in range(2):
+        box(f"rg_rail{i}", (0.18, 2.4, 0.14), (0, 0, 0.32 - i * 0.64), METAL_L, bevel=0.03)
+    for i in range(5):
+        torus(f"rg_coil{i}", 0.42, 0.05, (0, -0.9 + i * 0.45, 0), CYAN_GLOW, rot=(math.pi / 2, 0, 0))
+    cyl("rg_beam", 0.1, 3.2, (0, -0.4, 0), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+    flame("rg_f1", (0.0, -1.9, -0.75), 0.6, 0.2)
+    flame("rg_f2", (0.0, -1.5, -0.75), 0.45, 0.16)
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -574,6 +678,16 @@ MODELS = [
     ("smg_frenzy", m_smg_frenzy),
     ("smg_shock", m_smg_shock),
     ("smg_storm", m_smg_storm),
+    ("sniper_ext_mag", m_sn_ext_mag),
+    ("sniper_scope", m_sn_scope),
+    ("sniper_heavy_caliber", m_sn_heavy_caliber),
+    ("sniper_smooth_bolt", m_sn_smooth_bolt),
+    ("sniper_full_pen", m_sn_full_pen),
+    ("sniper_fast_reload", m_sn_fast_reload),
+    ("sniper_giant_slayer", m_sn_giant_slayer),
+    ("sniper_head_burst", m_sn_head_burst),
+    ("sniper_crit", m_sn_crit),
+    ("sniper_railgun", m_sn_railgun),
 ]
 for _, build in MODELS:
     build()

@@ -115,6 +115,12 @@ export type WeaponSpecial = {
   shockChance: number
   /** Bullet storm: every this many kills, `STORM_TIME` s without spending ammo (0 = never). */
   stormEvery: number
+  /** Giant slayer: each hit also removes this share of max HP (bosses: `BOSS_HP_SHARE` at most). */
+  hpShare: number
+  /** Head burst: a zombie this shot kills explodes for this x the shot's damage (0 = no). */
+  killBlastMul: number
+  /** Railgun: each shot leaves a burning trail along its path. */
+  railTrail: boolean
 }
 
 const base = {

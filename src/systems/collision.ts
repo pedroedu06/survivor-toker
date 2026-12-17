@@ -1,7 +1,14 @@
 import { clearBurn, type Enemy, type Projectile, type World } from '../core/world'
 import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
-import { RICOCHET_RANGE, SHOCK_ARCS, SHOCK_RANGE, SHOCK_STUN } from '../data/weaponMods'
-import { ignite, queueBurst } from './burn'
+import {
+  BOSS_HP_SHARE,
+  HEAD_BURST_RADIUS,
+  RICOCHET_RANGE,
+  SHOCK_ARCS,
+  SHOCK_RANGE,
+  SHOCK_STUN,
+} from '../data/weaponMods'
+import { ignite, pushBurst, queueBurst } from './burn'
 import { enemyRadius, maxEnemyRadius } from './enemies'
 
 /**
@@ -39,7 +46,16 @@ export function updateCollision(world: World): void {
         damage *= 1 + Math.min(pr.markMax, e.marks * pr.markPerHit)
         e.marks++
       }
+      if (pr.hpShare > 0) {
+        // Giant slayer: a share of the zombie's max HP on top (capped on bosses).
+        const share = enemyKinds[e.kind]?.boss ? Math.min(pr.hpShare, BOSS_HP_SHARE) : pr.hpShare
+        damage += share * (e.maxHp > 0 ? e.maxHp : e.hp)
+      }
       damageEnemy(world, e, damage)
+      // Head burst: a zombie this shot kills explodes around it.
+      if (!e.active && pr.killBlast > 0) {
+        pushBurst(world, e.x, e.z, pr.killBlast, HEAD_BURST_RADIUS)
+      }
       if (e.active) hitEffects(pr, e)
       if (pr.shock) shockArc(world, pr, e, damage)
 
