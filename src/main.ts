@@ -6,6 +6,7 @@ import { equippedDeck } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
 import { selectedSetup } from './meta/matchSetup'
 import { createMetaStore, indexedDbBackend } from './meta/save'
+import { equippedModsFor, setUnlockAllMods } from './meta/weaponModsOwned'
 import { addWeaponXp } from './meta/weaponXp'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
 import { createProgress } from './render/loadProgress'
@@ -107,6 +108,7 @@ async function play() {
         deck: () => equippedDeck(store),
         character: () => selectedCharacter(store),
         difficulty: () => selectedSetup(store).difficulty,
+        mods: () => equippedModsFor(store, equippedLoadout(store)),
         bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
       })
@@ -147,6 +149,7 @@ function createLoadingScreen() {
 installLandscapeGuard(document.body, () => game?.pauseIfActive())
 
 setUnlockAllCharacters(isDebugEnabled())
+setUnlockAllMods(isDebugEnabled())
 await store.load()
 lobby.show()
 void loadCharacters().then((c) => lobby.setCharacters(c))

@@ -76,6 +76,36 @@ export type WeaponDef = {
   knockback: number
   /** Melee: seconds from the start of the swing to the moment it hits. */
   hitDelay: number
+  /**
+   * Special effects of the weapon mods equipped on it (`data/weaponMods.ts`, `moddedWeapon`).
+   * Missing = none. Stat mods (magazine, damage...) change the fields above instead.
+   */
+  special?: WeaponSpecial
+}
+
+/** Weapon mod effects that are not plain stats (see `moddedWeapon` in `data/weaponMods.ts`). */
+export type WeaponSpecial = {
+  /** Marked target: each hit on the same zombie adds this much damage (0.1 = +10%)... */
+  markPerHit: number
+  /** ...up to this bonus (1 = +100%). */
+  markMax: number
+  /** Critical: chance (0..1) per shot of `critMul` damage. */
+  critChance: number
+  critMul: number
+  /** Every Nth shot is explosive (0 = never): `explosiveRadius` m, `explosiveDamageMul` x damage. */
+  explosiveEvery: number
+  explosiveRadius: number
+  explosiveDamageMul: number
+  /** Laser sight: a visible beam along the aim (render only). */
+  laser: boolean
+  /** Flaming shells: a hit sets the zombie on fire for `burnTime` s... */
+  burnTime: number
+  /** ...losing this share of its max HP per second (bosses: `BOSS_BURN_SHARE` at most). */
+  burnShare: number
+  /** Wildfire: a burning zombie sets the zombies touching it on fire. */
+  burnSpread: boolean
+  /** Dragon's breath: a zombie that dies burning explodes for this x the shot's damage (0 = no). */
+  burnBlastMul: number
 }
 
 const base = {

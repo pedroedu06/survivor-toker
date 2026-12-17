@@ -16,7 +16,7 @@ import {
   menuMaps,
   modes,
 } from '../data/modes'
-import { isModLevel } from '../data/weaponMods'
+import { isModLevel, type ModId, sanitizeEquippedMods } from '../data/weaponMods'
 import {
   defaultLoadout,
   getWeapon,
@@ -32,7 +32,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 8
+export const SAVE_VERSION = 9
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -55,6 +55,11 @@ export type MetaSave = {
   ownedCharacters: CharacterId[]
   /** Bought mod slots per weapon id: the track levels (5, 10, ..., 50), unique and ascending. */
   ownedMods: Partial<Record<WeaponId, number[]>>
+  /**
+   * Equipped mods per weapon id (MODIFICAR): up to 5 known mods of the weapon's class, one per
+   * group. Ownership is checked when a run starts (`equippedModsFor`), so a DEV pick stays harmless.
+   */
+  equippedMods: Partial<Record<WeaponId, ModId[]>>
   /** Mode, map and difficulty picked in the mode screen (always available ones). */
   mode: ModeId
   menuMap: MenuMapId
@@ -74,6 +79,7 @@ export function defaultSave(): MetaSave {
     character: DEFAULT_CHARACTER,
     ownedCharacters: STARTER_CHARACTERS.slice(),
     ownedMods: {},
+    equippedMods: {},
     mode: DEFAULT_MODE,
     menuMap: DEFAULT_MENU_MAP,
     difficulty: DEFAULT_DIFFICULTY,
@@ -132,7 +138,7 @@ function migrateOwnedMods(raw: unknown): Partial<Record<WeaponId, number[]>> {
     const def = getWeapon(key)
     if (!def || !Array.isArray(v)) continue
     const levels = [
-      ...new Set(v.filter((l): l is number => typeof l === 'number' && isModLevel(l))),
+      ...new Set(v.filter((l): l is number => typeof l === 'number' && isModLevel(l, def))),
     ]
     if (levels.length > 0) out[def.id] = levels.sort((a, b) => a - b)
   }
@@ -187,6 +193,21 @@ export function migrate(raw: unknown): MetaSave {
   if (map?.available) out.menuMap = map.id
   const diff = difficulties.find((d) => d.id === r.difficulty)
   if (diff) out.difficulty = diff.id
+  // v8 -> v9: `equippedMods` added (weapon mods). Each list is sanitized on its own.
+  out.equippedMods = migrateEquippedMods(r.equippedMods)
+  return out
+}
+
+/** Per weapon: known mods of its class, unique, one per group, at most 5. Empty lists dropped. */
+function migrateEquippedMods(raw: unknown): Partial<Record<WeaponId, ModId[]>> {
+  const out: Partial<Record<WeaponId, ModId[]>> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    const def = getWeapon(key)
+    if (!def || !Array.isArray(v)) continue
+    const ids = sanitizeEquippedMods(def, v)
+    if (ids.length) out[def.id] = ids
+  }
   return out
 }
 

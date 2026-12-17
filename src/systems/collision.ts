@@ -1,5 +1,6 @@
-import type { Enemy, Projectile, World } from '../core/world'
-import { enemyKinds } from '../data/enemies'
+import { clearBurn, type Enemy, type Projectile, type World } from '../core/world'
+import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
+import { ignite, queueBurst } from './burn'
 import { enemyRadius, maxEnemyRadius } from './enemies'
 
 /**
@@ -31,7 +32,14 @@ export function updateCollision(world: World): void {
       if (alreadyHit(pr, e.spawnId)) continue
 
       const armored = enemyKinds[e.kind]?.armored ?? false
-      damageEnemy(world, e, pr.damage)
+      let damage = pr.damage
+      if (pr.markPerHit > 0) {
+        // Marked target mod: every earlier hit on this zombie adds damage, up to the cap.
+        damage *= 1 + Math.min(pr.markMax, e.marks * pr.markPerHit)
+        e.marks++
+      }
+      damageEnemy(world, e, damage)
+      if (e.active) hitEffects(pr, e)
 
       if (pr.blastRadius > 0) {
         explode(world, pr, e)
@@ -54,6 +62,9 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
   if (!e.active) return
   e.hp -= amount
   if (e.hp <= 0) {
+    // Dragon's breath: a zombie dying while it burns explodes (handled by systems/burn.ts).
+    queueBurst(world, e)
+    clearBurn(e)
     e.active = false
     world.activeEnemies--
     world.kills++
@@ -62,6 +73,21 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
     if (held) world.weaponKills[held.id]++
     world.round.killed++
   }
+}
+
+/** Shotgun mods on a zombie that survived the hit: Brutal kick push and fire. */
+function hitEffects(pr: Projectile, e: Enemy): void {
+  if (pr.knockback > 0) {
+    const kind = enemyKinds[e.kind]
+    const kbMul = kind?.boss ? BOSS_KNOCKBACK_MUL : kind?.armored ? 0.5 : 1
+    const v = Math.hypot(pr.vx, pr.vz)
+    if (v > 1e-6) {
+      const push = (pr.knockback * kbMul) / v
+      e.kbX = pr.vx * push
+      e.kbZ = pr.vz * push
+    }
+  }
+  if (pr.burnTime > 0) ignite(e, pr.burnTime, pr.burnShare, pr.burnSpread, pr.burnBlast)
 }
 
 /** Area damage around the hit point to every other zombie in the radius. */

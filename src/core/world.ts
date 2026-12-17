@@ -1,8 +1,8 @@
 import { type ArenaDef, arena as defaultArena } from '../data/arena'
 import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
+import { MAX_BOTS } from '../data/bots'
 import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
-import { MAX_BOTS } from '../data/bots'
 import type { CharacterDef } from '../data/characters'
 import { roundsFor } from '../data/difficulty'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
@@ -18,11 +18,12 @@ import {
   walker,
 } from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
-import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import type { DifficultyId } from '../data/modes'
+import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import type { RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
+import { type ModId, moddedWeapon } from '../data/weaponMods'
 import {
   defaultLoadout,
   SLOT_COUNT,
@@ -115,6 +116,16 @@ export type Projectile = {
   /** Explodes on hit (area damage) when > 0. */
   blastRadius: number
   blastDamage: number
+  /** Marked target mod: damage bonus per previous hit on the same zombie, and its cap. */
+  markPerHit: number
+  markMax: number
+  /** Push (m/s) given to a zombie it hits and does not kill (shotgun Brutal kick). */
+  knockback: number
+  /** Fire it sets (shotgun mods): seconds, share of max HP per second, spread, death blast. */
+  burnTime: number
+  burnShare: number
+  burnSpread: boolean
+  burnBlast: number
   /** Index in `weaponList`, -1 = turret (render: look of the shot). */
   weapon: number
   /** spawnIds of the zombies it already went through (0 = empty), so it never hits one twice. */
@@ -183,6 +194,17 @@ export type Enemy = {
   wanderX: number
   wanderZ: number
   wanderTimer: number
+  /** Hits taken from a Marked target shot (weapon mod): each one adds damage to the next. */
+  marks: number
+  /** Health at spawn (burn damage is a share of it). */
+  maxHp: number
+  /** Seconds of fire left (shotgun mods; 0 = not burning) and the share of `maxHp` it burns per second. */
+  burnTimer: number
+  burnShare: number
+  /** Wildfire: sets the zombies touching it on fire. */
+  burnSpread: boolean
+  /** Dragon's breath: explodes for this much damage if it dies burning (0 = no). */
+  burnBlast: number
   idle: boolean
   /** Boss attack in progress (`BOSS_ATTACK_*` in systems/boss.ts; 0 none). */
   attack: number
@@ -375,7 +397,22 @@ export type World = {
    * character. Null in tests and older replay logs (today's `rounds`).
    */
   difficulty: DifficultyId | null
+  /**
+   * Weapon mods equipped per weapon id (MODIFICAR). Fixed for the run like the deck: the run
+   * start sets it with `setWeaponMods` and `resetWorld` applies it to the loadout weapons
+   * (`moddedWeapon`). A Mystery Box weapon comes without mods.
+   */
+  weaponMods: Partial<Record<WeaponId, readonly ModId[]>>
+  /**
+   * Dragon's breath: zombies that died burning and still have to explode (x, z, damage), in a
+   * fixed pool (`MAX_BURSTS`); `burstCount` are pending. Drained by `systems/burn.ts`.
+   */
+  bursts: { x: number; z: number; damage: number }[]
+  burstCount: number
 }
+
+/** Pending death explosions kept at most (more in the same step are dropped). */
+export const MAX_BURSTS = 64
 
 export type BoxState = {
   timer: number
@@ -411,6 +448,8 @@ export type WorldOptions = {
   character?: CharacterDef | null
   /** Difficulty of the run (its round rules). Default: null (today's `rounds`). */
   difficulty?: DifficultyId | null
+  /** Weapon mods per weapon id. Default: none. */
+  mods?: Partial<Record<WeaponId, readonly ModId[]>>
 }
 
 function initialRound(): RoundState {
@@ -488,8 +527,18 @@ export function clearProjectile(p: Projectile): void {
   p.pierceLeft = 0
   p.pierceArmor = false
   p.blastRadius = p.blastDamage = 0
+  p.markPerHit = p.markMax = 0
+  p.knockback = 0
+  p.burnTime = p.burnShare = p.burnBlast = 0
+  p.burnSpread = false
   p.weapon = -1
   p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
+}
+
+/** Puts out a zombie's fire. */
+export function clearBurn(e: Enemy): void {
+  e.burnTimer = e.burnShare = e.burnBlast = 0
+  e.burnSpread = false
 }
 
 /** Empties a boss rock slot so a reused slot never keeps stale velocity or position. */
@@ -527,10 +576,11 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.rng = createRng(seed)
   world.tick = 0
   world.round = initialRound()
-  world.weapon = world.initialWeapon
-  world.loadout = world.initialLoadout.slice()
+  world.loadout = modLoadout(world.initialLoadout, world.weaponMods)
+  world.weapon = world.loadout[slotOf(world.initialWeapon)] ?? world.initialWeapon
   world.player = initialPlayer(world.playerDef, world.map, world.weapon, world.loadout)
   for (const p of world.projectiles) clearProjectile(p)
+  world.burstCount = 0
   for (const r of world.bossRocks) clearBossRock(r)
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
@@ -541,6 +591,9 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.spawnId = 0
     e.x = e.z = e.prevX = e.prevZ = e.hp = 0
     e.wanderX = e.wanderZ = e.wanderTimer = 0
+    e.marks = 0
+    clearBurn(e)
+    e.maxHp = 0
     e.idle = false
     e.kind = 0
     e.attacking = false
@@ -639,6 +692,25 @@ export function setDifficulty(world: World, id: DifficultyId | null): void {
   world.roundsDef = roundsFor(id)
 }
 
+/**
+ * Weapon mods of the run (MODIFICAR). Call at the run start, before `resetWorld`, like `setDeck`:
+ * the next `resetWorld` applies them to the loadout.
+ */
+export function setWeaponMods(
+  world: World,
+  mods: Partial<Record<WeaponId, readonly ModId[]>>,
+): void {
+  world.weaponMods = mods
+}
+
+/** The loadout with each weapon's equipped mods applied (`moddedWeapon`). */
+function modLoadout(
+  loadout: readonly WeaponDef[],
+  mods: Partial<Record<WeaponId, readonly ModId[]>>,
+): WeaponDef[] {
+  return loadout.map((w) => moddedWeapon(w, mods[w.id] ?? []))
+}
+
 function makeDeck(deck: readonly CardDef[]): CardDef[] {
   const out: CardDef[] = []
   for (const c of deck) {
@@ -669,8 +741,11 @@ export function createWorld(options: WorldOptions = {}): World {
     clearProjectile(p)
     projectiles.push(p)
   }
-  const weapon = options.weapon ?? startingWeapon
-  const loadout = makeLoadout(options.loadout ?? defaultLoadout, weapon)
+  const initialWeapon = options.weapon ?? startingWeapon
+  const initialLoadout = makeLoadout(options.loadout ?? defaultLoadout, initialWeapon)
+  const weaponMods = options.mods ?? {}
+  const loadout = modLoadout(initialLoadout, weaponMods)
+  const weapon = loadout[slotOf(initialWeapon)] ?? initialWeapon
   const enemies: Enemy[] = []
   for (let i = 0; i < arena.maxEnemies; i++) {
     enemies.push({
@@ -688,6 +763,12 @@ export function createWorld(options: WorldOptions = {}): World {
       wanderX: 0,
       wanderZ: 0,
       wanderTimer: 0,
+      marks: 0,
+      maxHp: 0,
+      burnTimer: 0,
+      burnShare: 0,
+      burnSpread: false,
+      burnBlast: 0,
       idle: false,
       attack: 0,
       attackTimer: 0,
@@ -715,8 +796,8 @@ export function createWorld(options: WorldOptions = {}): World {
     playerDef: options.playerDef ?? defaultPlayer,
     weapon,
     loadout,
-    initialLoadout: loadout.slice(),
-    initialWeapon: weapon,
+    initialLoadout,
+    initialWeapon,
     enemyDef,
     bruteDef: options.bruteDef ?? defaultBrute,
     werewolfDef: options.werewolfDef ?? defaultWerewolf,
@@ -777,6 +858,9 @@ export function createWorld(options: WorldOptions = {}): World {
     deck: makeDeck(options.deck ?? []),
     character: options.character ?? null,
     difficulty: options.difficulty ?? null,
+    weaponMods,
+    bursts: Array.from({ length: MAX_BURSTS }, () => ({ x: 0, z: 0, damage: 0 })),
+    burstCount: 0,
   }
   resetBase(world)
   return world

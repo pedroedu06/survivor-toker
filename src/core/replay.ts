@@ -11,6 +11,7 @@ import {
   runDeck,
   runDifficulty,
   runLoadout,
+  runMods,
 } from './inputLog'
 import { checkInvariants } from './invariants'
 import { FIXED_DT } from './loop'
@@ -42,6 +43,8 @@ export function replayRun(log: RunLog, checkEvery = 0): ReplayResult {
   const character = charId ? (getCharacter(charId) ?? null) : null
   // v1-v7 logs have no difficulty: `runDifficulty` gives null (today's round rules).
   const difficulty = runDifficulty(log)
+  // v1-v8 logs have no mods: `runMods` gives none.
+  const mods = runMods(log)
   const world = createWorld({
     seed: log.seed,
     map,
@@ -50,6 +53,7 @@ export function replayRun(log: RunLog, checkEvery = 0): ReplayResult {
     deck,
     character,
     difficulty,
+    mods,
   })
   const playback = createInputPlayback(log)
   const input = createInputState()

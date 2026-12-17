@@ -2,6 +2,7 @@ import { RARITY_ORDER } from '../data/box'
 import { cardIndex } from '../data/cards'
 import { characterIndex } from '../data/characters'
 import { difficulties } from '../data/modes'
+import { modIndex } from '../data/weaponMods'
 import { weaponIds, weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
@@ -52,6 +53,12 @@ export function worldChecksum(world: World): string {
   if (world.character) mix(characterIndex(world.character.id) + 1)
   // Only when set, so runs logged before difficulties keep their checksum.
   if (world.difficulty) mix(100 + difficulties.findIndex((d) => d.id === world.difficulty))
+  // Only when set, so runs logged before weapon mods keep their checksum.
+  for (const id of weaponIds) {
+    const mods = world.weaponMods[id]
+    if (!mods) continue
+    for (const m of mods) mix(1000 + weaponIndex(id) * 100 + modIndex(m))
+  }
   mix(world.keys)
   if (world.botCount > 0) {
     mix(world.botCount)

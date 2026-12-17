@@ -1,3 +1,5 @@
+import type { WeaponClass, WeaponDef, WeaponSpecial } from './weapons'
+
 /**
  * Weapon level track (Arsenal "MODIFICAR" screen): using a weapon earns XP on it, up to level 50.
  * Along those 50 levels sit 10 mod slots, one every `LEVELS_PER_MOD` levels.
@@ -93,13 +95,21 @@ export function modPrice(level: number): number {
 }
 
 /** True when `level` is one of the track's mod-slot levels. */
-export function isModLevel(level: number): boolean {
-  return (
-    Number.isInteger(level) &&
-    level >= LEVELS_PER_MOD &&
-    level <= MAX_WEAPON_LEVEL &&
-    level % LEVELS_PER_MOD === 0
-  )
+/**
+ * [decided] Melee weapons have a shorter track (user 2026-12-17): 5 items, one every 10 levels
+ * (10, 20, ..., 50). Prices still follow the level (`modPrice`): 200..1000.
+ */
+export const MELEE_LEVELS_PER_MOD = 10
+
+/** Levels between two mod slots of a weapon (5 for guns, 10 for melee). */
+export function levelsPerMod(def?: Pick<WeaponDef, 'weaponClass'>): number {
+  return def?.weaponClass === 'melee' ? MELEE_LEVELS_PER_MOD : LEVELS_PER_MOD
+}
+
+/** True when `level` is one of the track's mod-slot levels (of `def`'s track; guns by default). */
+export function isModLevel(level: number, def?: Pick<WeaponDef, 'weaponClass'>): boolean {
+  const step = levelsPerMod(def)
+  return Number.isInteger(level) && level >= step && level <= MAX_WEAPON_LEVEL && level % step === 0
 }
 
 /**
@@ -118,10 +128,253 @@ export type WeaponLevelReward = {
 }
 
 /** One entry per mod slot, at levels 5, 10, ..., 50. All placeholders. */
-export const weaponRewardTrack: readonly WeaponLevelReward[] = Array.from(
-  { length: MOD_SLOT_COUNT },
-  (_, i) => {
-    const level = (i + 1) * LEVELS_PER_MOD
+export const weaponRewardTrack: readonly WeaponLevelReward[] = buildTrack(LEVELS_PER_MOD)
+
+/** Melee track: 5 entries at levels 10, 20, ..., 50. */
+const meleeRewardTrack: readonly WeaponLevelReward[] = buildTrack(MELEE_LEVELS_PER_MOD)
+
+function buildTrack(step: number): WeaponLevelReward[] {
+  return Array.from({ length: MAX_WEAPON_LEVEL / step }, (_, i) => {
+    const level = (i + 1) * step
     return { level, price: modPrice(level), status: 'under_construction', reward: null }
+  })
+}
+
+/** The reward track of a weapon: 10 slots for guns, 5 for melee weapons. */
+export function rewardTrackFor(def: Pick<WeaponDef, 'weaponClass'>): readonly WeaponLevelReward[] {
+  return def.weaponClass === 'melee' ? meleeRewardTrack : weaponRewardTrack
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mods (agents/UPGRADES.md). [provisional] values, tune by playing.
+// ---------------------------------------------------------------------------------------------
+
+/** A weapon can have at most this many mods equipped at once (user 2026-12-17). */
+export const MAX_EQUIPPED_MODS = 5
+/** Melee weapons have fewer: at most 3 mods equipped (user 2026-12-17). */
+export const MAX_EQUIPPED_MELEE_MODS = 3
+
+/** How many mods this weapon can have equipped at once. */
+export function maxEquippedFor(def: Pick<WeaponDef, 'weaponClass'>): number {
+  return def.weaponClass === 'melee' ? MAX_EQUIPPED_MELEE_MODS : MAX_EQUIPPED_MODS
+}
+
+export type ModId =
+  | 'rifle_ext_mag'
+  | 'rifle_laser'
+  | 'rifle_heavy_ammo'
+  | 'rifle_fast_reload'
+  | 'rifle_piercing'
+  | 'rifle_light_trigger'
+  | 'rifle_drum'
+  | 'rifle_marked'
+  | 'rifle_crit'
+  | 'rifle_overload'
+  | 'shotgun_ext_tube'
+  | 'shotgun_choke'
+  | 'shotgun_buckshot'
+  | 'shotgun_double_load'
+  | 'shotgun_flaming'
+  | 'shotgun_kick'
+  | 'shotgun_extra_charge'
+  | 'shotgun_wildfire'
+  | 'shotgun_explosive'
+  | 'shotgun_dragon'
+
+/** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
+export type ModEffect = {
+  magMul?: number
+  /** Extra rounds in the magazine (after `magMul`). */
+  magAdd?: number
+  /** Extra projectiles per shot (shotgun pellets). */
+  pelletsAdd?: number
+  /** Pellet fan width multiplier (< 1 = tighter). */
+  fanMul?: number
+  /** Projectile lifetime multiplier (range). */
+  lifetimeMul?: number
+  /** Extra push (m/s) on zombies a shot hits and does not kill (half on armor). */
+  knockbackAdd?: number
+  blastRadiusMul?: number
+  blastDamageMul?: number
+  reloadMul?: number
+  spreadMul?: number
+  damageMul?: number
+  fireRateMul?: number
+  pierceAdd?: number
+  pierceArmor?: boolean
+  special?: Partial<WeaponSpecial>
+}
+
+export type ModDef = {
+  id: ModId
+  /** Track level that unlocks it (5, 10, ..., 50). */
+  level: number
+  /** Mods of the same group are exclusive: equipping one takes the other off. */
+  group?: 'mag'
+  effect: ModEffect
+}
+
+/** Rifles (M16, AK-47, SCAR): steady damage that pierces the horde. */
+const rifleMods: readonly ModDef[] = [
+  { id: 'rifle_ext_mag', level: 5, group: 'mag', effect: { magMul: 1.3 } },
+  { id: 'rifle_laser', level: 10, effect: { spreadMul: 0.6, special: { laser: true } } },
+  { id: 'rifle_heavy_ammo', level: 15, effect: { damageMul: 2 } },
+  { id: 'rifle_fast_reload', level: 20, effect: { reloadMul: 0.65 } },
+  { id: 'rifle_piercing', level: 25, effect: { pierceAdd: 2, pierceArmor: true } },
+  { id: 'rifle_light_trigger', level: 30, effect: { fireRateMul: 1.25 } },
+  { id: 'rifle_drum', level: 35, group: 'mag', effect: { magMul: 2 } },
+  { id: 'rifle_marked', level: 40, effect: { special: { markPerHit: 0.1, markMax: 1 } } },
+  { id: 'rifle_crit', level: 45, effect: { special: { critChance: 0.15, critMul: 3 } } },
+  {
+    id: 'rifle_overload',
+    level: 50,
+    effect: {
+      damageMul: 4,
+      special: { explosiveEvery: 10, explosiveRadius: 1.5, explosiveDamageMul: 1 },
+    },
   },
-)
+]
+
+/** Shotguns (870, tactical, sawed-off): fire first, then spreading fire, then explosions. */
+const shotgunMods: readonly ModDef[] = [
+  { id: 'shotgun_ext_tube', level: 5, effect: { magAdd: 3 } },
+  { id: 'shotgun_choke', level: 10, effect: { fanMul: 0.55, lifetimeMul: 1.4 } },
+  { id: 'shotgun_buckshot', level: 15, effect: { damageMul: 2 } },
+  { id: 'shotgun_double_load', level: 20, effect: { reloadMul: 0.5 } },
+  { id: 'shotgun_flaming', level: 25, effect: { special: { burnTime: 3, burnShare: 0.04 } } },
+  { id: 'shotgun_kick', level: 30, effect: { knockbackAdd: 10 } },
+  { id: 'shotgun_extra_charge', level: 35, effect: { pelletsAdd: 4 } },
+  {
+    id: 'shotgun_wildfire',
+    level: 40,
+    effect: { special: { burnTime: 3, burnShare: 0.04, burnSpread: true } },
+  },
+  { id: 'shotgun_explosive', level: 45, effect: { blastRadiusMul: 1.5, blastDamageMul: 2 } },
+  {
+    id: 'shotgun_dragon',
+    level: 50,
+    effect: { damageMul: 2, special: { burnTime: 3, burnShare: 0.04, burnBlastMul: 2 } },
+  },
+]
+
+/** Seconds a Wildfire spread lasts on the zombie it catches. */
+export const BURN_SPREAD_TIME = 3
+/** Fire burns bosses for at most this share of their max HP per second (normal zombies: the mod's). */
+export const BOSS_BURN_SHARE = 0.01
+/** Steps between two Wildfire spread checks (0.5 s at 60 Hz). */
+export const BURN_SPREAD_STEPS = 30
+/** Dragon's breath: radius (m) of the explosion of a zombie that dies burning. */
+export const BURN_BLAST_RADIUS = 1.8
+/** Pending dragon explosions handled per step at most (the rest wait for the next steps). */
+export const BURSTS_PER_STEP = 16
+
+/** Mods of each weapon class. Classes left out have none yet (track "em construção"). */
+export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
+  rifle: rifleMods,
+  shotgun: shotgunMods,
+}
+
+/** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
+export const modList: readonly ModDef[] = Object.values(classMods).flat() as ModDef[]
+
+export function getMod(id: string): ModDef | undefined {
+  return modList.find((m) => m.id === id)
+}
+
+export function modIndex(id: ModId): number {
+  return modList.findIndex((m) => m.id === id)
+}
+
+/** Mods a weapon can use (its class's), in track order. Empty when the class has none yet. */
+export function modsFor(def: Pick<WeaponDef, 'weaponClass'>): readonly ModDef[] {
+  return classMods[def.weaponClass] ?? []
+}
+
+/** The weapon's mod unlocked at track `level`, if its class has one. */
+export function modAt(def: Pick<WeaponDef, 'weaponClass'>, level: number): ModDef | undefined {
+  return modsFor(def).find((m) => m.level === level)
+}
+
+/**
+ * Valid equipped list for a weapon: known mods of its class, no repeats, one per group, at most
+ * `maxEquippedFor(def)` (first ones win).
+ */
+export function sanitizeEquippedMods(
+  def: Pick<WeaponDef, 'weaponClass'>,
+  ids: readonly unknown[],
+): ModId[] {
+  const allowed = modsFor(def)
+  const out: ModId[] = []
+  const groups = new Set<string>()
+  const max = maxEquippedFor(def)
+  for (const id of ids) {
+    if (out.length >= max) break
+    const m = allowed.find((x) => x.id === id)
+    if (!m || out.includes(m.id)) continue
+    if (m.group) {
+      if (groups.has(m.group)) continue
+      groups.add(m.group)
+    }
+    out.push(m.id)
+  }
+  return out
+}
+
+const NO_SPECIAL: WeaponSpecial = {
+  markPerHit: 0,
+  markMax: 0,
+  critChance: 0,
+  critMul: 1,
+  explosiveEvery: 0,
+  explosiveRadius: 0,
+  explosiveDamageMul: 0,
+  laser: false,
+  burnTime: 0,
+  burnShare: 0,
+  burnSpread: false,
+  burnBlastMul: 0,
+}
+
+/** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */
+function mergeSpecial(a: WeaponSpecial, b: Partial<WeaponSpecial>): WeaponSpecial {
+  const out = { ...a }
+  for (const [k, v] of Object.entries(b) as [keyof WeaponSpecial, number | boolean][]) {
+    const cur = out[k]
+    ;(out as Record<string, number | boolean>)[k] =
+      typeof v === 'boolean' ? v || cur === true : Math.max(v, typeof cur === 'number' ? cur : 0)
+  }
+  return out
+}
+
+/**
+ * The weapon with its equipped mods applied (a copy; the base def is untouched). Stat mods change
+ * the def's fields, so magazine, reload, HUD and replays need nothing else; special effects go in
+ * `special`. No valid mods = the base def itself.
+ */
+export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef {
+  const mods = sanitizeEquippedMods(def, ids)
+    .map(getMod)
+    .filter((m): m is ModDef => m !== undefined)
+  if (mods.length === 0) return def
+  const out: WeaponDef = { ...def }
+  let special: WeaponSpecial | undefined
+  for (const { effect: e } of mods) {
+    if (e.magMul) out.magSize = Math.round(out.magSize * e.magMul)
+    if (e.magAdd) out.magSize += e.magAdd
+    if (e.pelletsAdd) out.pellets += e.pelletsAdd
+    if (e.fanMul) out.pelletFanDeg *= e.fanMul
+    if (e.lifetimeMul) out.projectileLifetime *= e.lifetimeMul
+    if (e.knockbackAdd) out.knockback += e.knockbackAdd
+    if (e.blastRadiusMul) out.blastRadius *= e.blastRadiusMul
+    if (e.blastDamageMul) out.blastDamage *= e.blastDamageMul
+    if (e.reloadMul) out.reloadTime *= e.reloadMul
+    if (e.spreadMul) out.spreadDeg *= e.spreadMul
+    if (e.damageMul) out.damage *= e.damageMul
+    if (e.fireRateMul) out.fireRate *= e.fireRateMul
+    if (e.pierceAdd) out.pierce += e.pierceAdd
+    if (e.pierceArmor) out.pierceArmor = true
+    if (e.special) special = mergeSpecial(special ?? NO_SPECIAL, e.special)
+  }
+  if (special) out.special = special
+  return out
+}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { worldChecksum } from '../core/checksum'
 import { createInputRecorder, formatRunText, parseRunText, runDifficulty } from '../core/inputLog'
 import { replayRun } from '../core/replay'
-import { worldChecksum } from '../core/checksum'
 import { createWorld, resetWorld, setDifficulty } from '../core/world'
 import { startRound } from '../systems/rounds'
 import { difficultyRounds, roundsFor } from './difficulty'
@@ -51,7 +51,9 @@ describe('difficulty round rules', () => {
   test('zombie contact damage: 3 / 10 / 12 / 15 (today 10)', () => {
     const base = walker.contactDamage
     expect(base).toBe(10)
-    expect(order.map((d) => Math.round(base * (d.contactDamageScale ?? 1)))).toEqual([3, 10, 12, 15])
+    expect(order.map((d) => Math.round(base * (d.contactDamageScale ?? 1)))).toEqual([
+      3, 10, 12, 15,
+    ])
   })
 
   test('null difficulty keeps today’s rules', () => {
@@ -99,7 +101,7 @@ describe('difficulty in a run', () => {
     rec.difficulty = 'hard'
     const log = rec.export(0, worldChecksum(b), 'test')
     const parsed = parseRunText(formatRunText(log, []))
-    expect(parsed.v).toBe(8)
+    expect(parsed.v).toBe(9)
     expect(runDifficulty(parsed)).toBe('hard')
     const replay = replayRun(parsed)
     expect(replay.world.difficulty).toBe('hard')

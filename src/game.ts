@@ -7,9 +7,10 @@ import {
   parseRunText,
   quantizeInput,
   runCharacter,
-  runDifficulty,
   runDeck,
+  runDifficulty,
   runLoadout,
+  runMods,
 } from './core/inputLog'
 import { checkInvariants } from './core/invariants'
 import { advanceClock, createFixedClock, FIXED_DT } from './core/loop'
@@ -19,16 +20,17 @@ import {
   resetWorld,
   setBoxDay,
   setCharacter,
-  setDifficulty,
   setDeck,
+  setDifficulty,
   setInitialLoadout,
+  setWeaponMods,
 } from './core/world'
 import { dayIndex } from './data/box'
 import { type CardDef, type CardId, cardById } from './data/cards'
 import { type CharacterDef, type CharacterId, getCharacter } from './data/characters'
-import type { DifficultyId } from './data/modes'
 import { type Side, startBase } from './data/maps'
-import { XP_PER_KILL } from './data/weaponMods'
+import type { DifficultyId } from './data/modes'
+import { type ModId, XP_PER_KILL } from './data/weaponMods'
 import {
   defaultLoadout,
   type WeaponDef,
@@ -94,6 +96,11 @@ export type GameOptions = {
    * tests and tools: null (today's round rules) then.
    */
   difficulty?(): DifficultyId
+  /**
+   * Weapon mods equipped per weapon id (MODIFICAR), read at every run start like `deck`. Left out
+   * in tests and tools: none.
+   */
+  mods?(): Partial<Record<WeaponId, readonly ModId[]>>
   /** Dev ally bots picked in the lobby (debug only), read at every run start. Default 0. */
   bots?(): number
   /**
@@ -141,6 +148,8 @@ export function createGame(options: GameOptions): Game {
   }
   /** Difficulty picked on the mode screen, or null when none is wired in. */
   const selectedDifficulty = (): DifficultyId | null => options.difficulty?.() ?? null
+  /** Weapon mods equipped in MODIFICAR, or none when no Arsenal is wired in. */
+  const equippedMods = (): Partial<Record<WeaponId, readonly ModId[]>> => options.mods?.() ?? {}
   const world = createWorld({
     seed: newSeed(),
     map: MAP,
@@ -149,6 +158,7 @@ export function createGame(options: GameOptions): Game {
     deck: equippedDeck(),
     character: selectedCharacterDef(),
     difficulty: selectedDifficulty(),
+    mods: equippedMods(),
   })
   // Spawn markers ("portals") stay visible while testing; remove for the final game.
   const renderer = createGameRenderer(canvas, world, {
@@ -182,6 +192,7 @@ export function createGame(options: GameOptions): Game {
   recorder.day = world.boxDay
   recorder.character = world.character?.id ?? null
   recorder.difficulty = world.difficulty
+  recorder.mods = world.weaponMods
   const clock = createFixedClock()
 
   // ---- Run state outside the sim (real time, tools) ----
@@ -223,6 +234,7 @@ export function createGame(options: GameOptions): Game {
     deck: readonly CardDef[] = equippedDeck(),
     character: CharacterDef | null = selectedCharacterDef(),
     difficulty: DifficultyId | null = selectedDifficulty(),
+    mods: Partial<Record<WeaponId, readonly ModId[]>> = equippedMods(),
   ) {
     // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
     bankWeaponXp()
@@ -238,12 +250,14 @@ export function createGame(options: GameOptions): Game {
     setDeck(world, deck)
     setCharacter(world, character)
     setDifficulty(world, difficulty)
+    setWeaponMods(world, mods)
     resetWorld(world, seed)
     recorder.day = day
     recorder.loadout = world.initialLoadout.map((w) => w.id)
     recorder.deck = world.deck.map((c) => c.id)
     recorder.character = world.character?.id ?? null
     recorder.difficulty = world.difficulty
+    recorder.mods = world.weaponMods
     // Dev ally bots picked in the lobby: a dev command at tick 0, so the run's log replays them.
     const bots = DEBUG ? (options.bots?.() ?? 0) : 0
     if (bots > 0) input.requestDev(`bots:${bots}`)
@@ -358,6 +372,7 @@ export function createGame(options: GameOptions): Game {
         runDeck(log).map(cardById),
         charId ? (getCharacter(charId) ?? null) : null,
         runDifficulty(log),
+        runMods(log),
       )
       // A replayed run must never award XP. Checking `replay` is not enough: `step` clears it the
       // moment playback finishes, and the next exit would then bank the replayed kills (pasting

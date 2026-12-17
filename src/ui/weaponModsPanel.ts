@@ -1,13 +1,20 @@
 import {
+  getMod,
   levelProgress,
+  MAX_EQUIPPED_MODS,
   MAX_WEAPON_LEVEL,
+  type ModDef,
+  type ModId,
+  maxEquippedFor,
+  modAt,
+  rewardTrackFor,
   type WeaponLevelReward,
   weaponLevel,
   weaponRewardTrack,
 } from '../data/weaponMods'
 import type { WeaponDef, WeaponId } from '../data/weapons'
 import type { MetaStore } from '../meta/save'
-import { buyWeaponMod, ownsMod } from '../meta/weaponModsOwned'
+import { buyWeaponMod, equippedMods, ownsMod, toggleMod } from '../meta/weaponModsOwned'
 import { weaponXp } from '../meta/weaponXp'
 import { createWeaponShowcase, type WeaponShowcase } from '../render/weaponShowcase'
 import type { WeaponTemplate } from '../render/weapons'
@@ -33,23 +40,26 @@ type NodeState = 'reached' | 'current' | 'locked'
 /** Mod slot ownership: level not reached, reached and for sale, or bought (equipped). */
 type SlotState = 'locked' | 'buyable' | 'owned'
 
-type ShowcaseSlot = {
-  entry: WeaponLevelReward
+/** One of the 5 equip squares next to the weapon. */
+type EquipSlot = {
   button: HTMLButtonElement
-  iconEl: HTMLElement
-  levelEl: HTMLElement
-  badgeEl: HTMLElement
-  titleEl: HTMLElement
+  img: HTMLImageElement
+  nameEl: HTMLElement
+  mod: ModId | null
 }
 
 type TrackNode = {
   entry: WeaponLevelReward
+  tierEl: HTMLElement
   button: HTMLButtonElement
   slot: HTMLElement
   stateEl: HTMLElement
   iconEl: HTMLElement
+  img: HTMLImageElement
   titleEl: HTMLElement
   subEl: HTMLElement
+  /** The open weapon's mod at this level (none while the class has no mods yet). */
+  mod: ModDef | null
 }
 
 const svg = (body: string) =>
@@ -76,6 +86,29 @@ const TOAST_MS = 1400
 
 const weaponName = (id: string) => strings.weapons[id] ?? id
 
+/** Mod icons rendered from art/weapons/mods.blend (see agents/MODELS.md "Mod icons"). */
+const MOD_ICONS = import.meta.glob<string>('./modIcons/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+export const modIconUrl = (id: string) => MOD_ICONS[`./modIcons/${id}.png`] ?? ''
+
+const modText = (id: string) => strings.arsenal.modDefs[id] ?? { name: id, desc: '' }
+
+/** Sets a mod icon on an <img> (hidden when the PNG is missing). */
+function setModImg(img: HTMLImageElement, id: string | null) {
+  const url = id ? modIconUrl(id) : ''
+  if (img.getAttribute('src') !== url) {
+    if (url) img.src = url
+    else img.removeAttribute('src')
+  }
+  img.hidden = !url
+}
+
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Coin PNG + price (wallet coins), replacing the element's content. */
 function setPrice(target: HTMLElement, price: number) {
   target.replaceChildren()
@@ -94,18 +127,27 @@ function setPlainText(target: HTMLElement, text: string) {
  * Populates one reward slot from its track entry. Real rewards will add new `entry.status`
  * branches here without restructuring the node DOM or the track layout.
  */
-function renderRewardSlot(node: TrackNode, owned: SlotState): string {
-  const { entry, slot, iconEl, titleEl, subEl } = node
+function renderRewardSlot(node: TrackNode, owned: SlotState, equipped: boolean): string {
+  const { entry, slot, iconEl, img, titleEl, subEl, mod } = node
   const m = strings.arsenal.mods
-  slot.dataset.status = entry.status
-  iconEl.innerHTML = owned === 'locked' ? modIcons.lock : modIcons.wrench
-  if (owned === 'owned') setPlainText(subEl, m.equipped)
-  else setPrice(subEl, entry.price)
-  if (entry.status === 'under_construction') {
-    setText(titleEl, m.underConstruction)
-    return m.underConstruction
+  if (mod) {
+    // A real mod: its 3D icon, name and short effect; a lock badge while not reached.
+    slot.dataset.status = 'mod'
+    setModImg(img, mod.id)
+    iconEl.innerHTML = owned === 'locked' ? modIcons.lock : ''
+    const text = modText(mod.id)
+    setText(titleEl, text.name)
+    if (owned === 'buyable') setPrice(subEl, entry.price)
+    else setPlainText(subEl, text.desc)
+    return equipped ? m.equipped : owned === 'owned' ? m.equip : text.desc
   }
-  return ''
+  // No mod on this slot yet: nothing to buy or equip, it only says what is coming.
+  slot.dataset.status = entry.status
+  setModImg(img, null)
+  iconEl.innerHTML = owned === 'locked' ? modIcons.lock : modIcons.wrench
+  setPlainText(subEl, m.levelShort(entry.level))
+  setText(titleEl, m.underConstruction)
+  return m.underConstruction
 }
 
 /**
@@ -166,7 +208,6 @@ export function createWeaponModsPanel(
   const slotsWrap = el('div', 'wmod-showcase-slots', showcaseEl)
   const leftCol = el('div', 'wmod-showcase-col wmod-showcase-col--left', slotsWrap)
   const rightCol = el('div', 'wmod-showcase-col wmod-showcase-col--right', slotsWrap)
-  const half = Math.ceil(weaponRewardTrack.length / 2)
 
   // ---- XP progress bar (between showcase and track) ----
   const progressBox = el('div', 'wmod-progress', root)
@@ -177,6 +218,9 @@ export function createWeaponModsPanel(
   xpBar.setAttribute('role', 'progressbar')
   xpBar.setAttribute('aria-valuemin', '0')
   const xpFill = el('div', 'wmod-xpbar-fill', xpBar)
+  /** Name and effect of the last mod touched (or a hint), above the track. */
+  const descEl = el('div', 'wmod-desc', progressBox)
+  descEl.setAttribute('aria-live', 'polite')
 
   // ---- Horizontal scrollable battle-pass track ----
   const trackWrap = el('div', 'wmod-track-wrap', root)
@@ -287,15 +331,97 @@ export function createWeaponModsPanel(
     nodes.forEach((n, i) => {
       n.button.classList.toggle('wmod-node--armed', i === armed)
     })
-    showcaseSlots.forEach((sl, i) => {
-      sl.button.classList.toggle('wmod-showcase-slot--armed', i === armed)
+  }
+
+  /** Shows a mod's name and effect above the track (or the hint when none). */
+  function describe(mod: ModDef | null) {
+    if (!mod) {
+      setText(descEl, currentHasMods() ? m.tapToEquip : '')
+      return
+    }
+    const t = modText(mod.id)
+    setText(descEl, `${t.name} · ${t.desc}`)
+  }
+
+  const currentHasMods = () => nodes.some((n) => n.mod !== null)
+
+  /** A copy of the node's icon flies into the equip square (skipped with reduced motion). */
+  function flyToSlot(node: TrackNode, modId: ModId) {
+    const target = equipSlots.find((sl) => sl.mod === modId)
+    if (!target || reducedMotion() || typeof node.img.animate !== 'function') return
+    const from = node.img.getBoundingClientRect()
+    const to = target.img.getBoundingClientRect()
+    if (from.width === 0 || to.width === 0) return
+    const ghost = el('img', 'wmod-fly', root)
+    ghost.src = node.img.src
+    ghost.alt = ''
+    Object.assign(ghost.style, {
+      left: `${from.left}px`,
+      top: `${from.top}px`,
+      width: `${from.width}px`,
+      height: `${from.height}px`,
     })
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2)
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2)
+    const k = to.width / from.width
+    target.button.classList.add('wmod-equip--incoming')
+    const anim = ghost.animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        {
+          transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 30}px) scale(${(1 + k) / 2 + 0.15})`,
+          opacity: 1,
+          offset: 0.55,
+        },
+        { transform: `translate(${dx}px, ${dy}px) scale(${k})`, opacity: 0.9 },
+      ],
+      { duration: 420, easing: 'cubic-bezier(.3,.7,.4,1)' },
+    )
+    const done = () => {
+      ghost.remove()
+      target.button.classList.remove('wmod-equip--incoming')
+      target.button.classList.add('wmod-equip--landed')
+      window.setTimeout(() => target.button.classList.remove('wmod-equip--landed'), 260)
+    }
+    anim.onfinish = done
+    anim.oncancel = done
+  }
+
+  /** Equips / unequips a bought mod and explains the result. */
+  function toggle(mod: ModDef, node: TrackNode | null) {
+    if (!currentWeapon) return
+    const before = equippedMods(store, currentWeapon.id)
+    const result = toggleMod(store, currentWeapon.id, mod.id)
+    const name = modText(mod.id).name
+    if (result === 'full') {
+      showToast(m.modsFull(maxEquippedFor(currentWeapon)))
+      return
+    }
+    render(currentWeapon)
+    if (result === 'equipped' || result === 'swapped') {
+      haptics.tick()
+      if (node) flyToSlot(node, mod.id)
+      const old = before.find((id) => getMod(id)?.group === mod.group && id !== mod.id)
+      showToast(
+        result === 'swapped' && old ? m.swappedMod(name, modText(old).name) : m.equippedMod(name),
+      )
+    } else if (result === 'unequipped') {
+      showToast(m.unequippedMod(name))
+    }
   }
 
   /** Shared by track nodes and showcase slots: buy (two taps) when for sale, else explain. */
   function activateSlot(index: number) {
-    const entry = weaponRewardTrack[index]
-    if (!entry || !currentWeapon) return
+    const node = nodes[index]
+    const entry = node?.entry
+    if (!entry || !currentWeapon || !node) return
+    describe(node.mod)
+    if (!node.mod) {
+      // A slot without a mod yet is never sold (coins for nothing) nor equipped.
+      setArmed(-1)
+      showToast(m.underConstruction)
+      return
+    }
     const state = slotStates[index] ?? 'locked'
     if (state === 'locked') {
       setArmed(-1)
@@ -304,7 +430,8 @@ export function createWeaponModsPanel(
     }
     if (state === 'owned') {
       setArmed(-1)
-      if (entry.status === 'under_construction') showToast(m.underConstruction)
+      if (node.mod) toggle(node.mod, node)
+      else showToast(m.underConstruction)
       return
     }
     if (armed !== index) {
@@ -315,9 +442,17 @@ export function createWeaponModsPanel(
     setArmed(-1)
     const result = buyWeaponMod(store, currentWeapon.id, entry.level)
     if (result === 'ok') {
-      render(currentWeapon)
       onWalletChange()
-      showToast(m.bought)
+      // A bought mod goes straight onto the weapon when a square is free.
+      if (
+        node.mod &&
+        equippedMods(store, currentWeapon.id).length < maxEquippedFor(currentWeapon)
+      ) {
+        toggle(node.mod, node)
+      } else {
+        render(currentWeapon)
+        showToast(node.mod ? m.boughtMod : m.bought)
+      }
     } else if (result === 'insufficient') {
       showToast(m.notEnoughCoins)
     } else {
@@ -330,50 +465,79 @@ export function createWeaponModsPanel(
     activateSlot(index)
   }
 
-  function activateShowcaseSlot(index: number) {
-    setRoving(index)
-    scrollNodeIntoView(index, 'smooth')
-    activateSlot(index)
+  /** Tapping a filled square takes the mod off; an empty one explains how to fill it. */
+  function activateEquipSlot(index: number) {
+    const slot = equipSlots[index]
+    if (!slot || !currentWeapon) return
+    setArmed(-1)
+    const mod = slot.mod ? getMod(slot.mod) : undefined
+    if (!mod) {
+      describe(null)
+      showToast(currentHasMods() ? m.tapToEquip : m.underConstruction)
+      return
+    }
+    describe(mod)
+    toggle(mod, null)
   }
 
-  // Build one showcase mod slot per entry in `weaponRewardTrack` (left 1..5, right 6..10).
-  const showcaseSlots: ShowcaseSlot[] = weaponRewardTrack.map((entry, i) => {
-    const col = i < half ? leftCol : rightCol
-    const slotBtn = button('wmod-showcase-slot', col, '', () => activateShowcaseSlot(i))
-    slotBtn.tabIndex = -1
-    slotBtn.dataset.level = String(entry.level)
-
-    const iconEl = el('span', 'wmod-showcase-slot-icon', slotBtn)
-    iconEl.setAttribute('aria-hidden', 'true')
-    const body = el('span', 'wmod-showcase-slot-body', slotBtn)
-    const topRow = el('span', 'wmod-showcase-slot-top', body)
-    const levelEl = el('span', 'wmod-showcase-slot-lvl', topRow)
-    const badgeEl = el('span', 'wmod-showcase-slot-badge', topRow)
-    const titleEl = el('span', 'wmod-showcase-slot-title', body)
-    return { entry, button: slotBtn, iconEl, levelEl, badgeEl, titleEl }
+  // Up to 5 equip squares around the weapon; `render` shows the weapon's count and splits them
+  // between the sides (5: 3 + 2, melee 3: 2 + 1).
+  const equipSlots: EquipSlot[] = Array.from({ length: MAX_EQUIPPED_MODS }, (_, i) => {
+    const slotBtn = button('wmod-equip', leftCol, '', () => activateEquipSlot(i))
+    const frame = el('span', 'wmod-equip-frame', slotBtn)
+    const img = el('img', 'wmod-equip-img', frame)
+    img.alt = ''
+    img.draggable = false
+    img.hidden = true
+    el('span', 'wmod-equip-plus', frame).textContent = '+'
+    const nameEl = el('span', 'wmod-equip-name', slotBtn)
+    return { button: slotBtn, img, nameEl, mod: null }
   })
 
-  // Build one node per entry in `weaponRewardTrack` (one per mod slot, levels 5..50).
-  const nodes: TrackNode[] = weaponRewardTrack.map((entry, i) => {
+  // Build one node per entry of the longest track (guns: levels 5..50); a weapon with a shorter
+  // track (melee: 10..50) hides the extra nodes, see `render`.
+  const allNodes: TrackNode[] = weaponRewardTrack.map((entry, i) => {
     const nodeBtn = button('wmod-node', track, '', () => activateNode(i))
     nodeBtn.dataset.level = String(entry.level)
 
     const rail = el('span', 'wmod-rail', nodeBtn)
     rail.setAttribute('aria-hidden', 'true')
     el('span', 'wmod-rail-line wmod-rail-line--left', rail)
-    el('span', 'wmod-tier', rail).textContent = String(entry.level)
+    const tierEl = el('span', 'wmod-tier', rail)
+    tierEl.textContent = String(entry.level)
     el('span', 'wmod-rail-line wmod-rail-line--right', rail)
 
     const slot = el('span', 'wmod-slot', nodeBtn)
     const stateEl = el('span', 'wmod-slot-state', slot)
-    const iconEl = el('span', 'wmod-slot-icon', slot)
+    const art = el('span', 'wmod-slot-art', slot)
+    const img = el('img', 'wmod-slot-img', art)
+    img.alt = ''
+    img.draggable = false
+    img.hidden = true
+    const iconEl = el('span', 'wmod-slot-icon', art)
     iconEl.setAttribute('aria-hidden', 'true')
     const titleEl = el('span', 'wmod-slot-title', slot)
     const subEl = el('span', 'wmod-slot-sub', slot)
 
-    nodeBtn.addEventListener('focus', () => setRoving(i))
-    return { entry, button: nodeBtn, slot, stateEl, iconEl, titleEl, subEl }
+    nodeBtn.addEventListener('focus', () => {
+      setRoving(i)
+      describe(nodes[i]?.mod ?? null)
+    })
+    return {
+      entry,
+      tierEl,
+      button: nodeBtn,
+      slot,
+      stateEl,
+      iconEl,
+      img,
+      titleEl,
+      subEl,
+      mod: null,
+    }
   })
+  /** The nodes of the open weapon's track (a prefix of `allNodes`). */
+  let nodes: TrackNode[] = allNodes
 
   /** Fills every label, slot and node for `def` (no focus or scroll changes). */
   function render(def: WeaponDef): number {
@@ -381,7 +545,22 @@ export function createWeaponModsPanel(
     const xp = weaponXp(store, def.id)
     const level = weaponLevel(xp)
     const progress = levelProgress(xp)
-    slotStates = weaponRewardTrack.map((entry) =>
+    // The weapon's own track: guns 10 slots, melee 5 (the extra nodes are hidden).
+    const levels = rewardTrackFor(def)
+    allNodes.forEach((n, i) => {
+      const entry = levels[i]
+      n.button.hidden = !entry
+      // Inline too, so no stylesheet rule giving `.wmod-node` a display can bring it back.
+      n.button.style.display = entry ? '' : 'none'
+      // The last shown node ends the rail line (the hidden ones after it are still children).
+      n.button.classList.toggle('wmod-node--last', i === levels.length - 1)
+      if (!entry || n.entry === entry) return
+      n.entry = entry
+      n.button.dataset.level = String(entry.level)
+      setText(n.tierEl, String(entry.level))
+    })
+    nodes = allNodes.slice(0, levels.length)
+    slotStates = levels.map((entry) =>
       ownsMod(store, def.id, entry.level) ? 'owned' : entry.level <= level ? 'buyable' : 'locked',
     )
 
@@ -396,34 +575,31 @@ export function createWeaponModsPanel(
       progress.maxed ? m.maxLevel : m.xpProgress(progress.xpIntoLevel, progress.xpForNext),
     )
 
-    // Showcase slots: a reached level puts the slot on sale (wallet coins); bought = equipped.
-    let equippedCount = 0
-    showcaseSlots.forEach((slot, i) => {
-      const state = slotStates[i] ?? 'locked'
-      const equipped = state === 'owned'
-      if (equipped) equippedCount++
-      slot.button.dataset.state = equipped ? 'equipped' : state
-      slot.button.classList.toggle('wmod-showcase-slot--equipped', equipped)
-      slot.button.classList.toggle('wmod-showcase-slot--buyable', state === 'buyable')
-      slot.button.classList.toggle('wmod-showcase-slot--locked', state === 'locked')
-      slot.iconEl.innerHTML = state === 'locked' ? modIcons.lock : modIcons.wrench
-      setText(
-        slot.levelEl,
-        state === 'locked' ? m.levelNumber(slot.entry.level) : m.levelShort(slot.entry.level),
-      )
-      if (equipped) setPlainText(slot.badgeEl, m.equipped)
-      else setPrice(slot.badgeEl, slot.entry.price)
-      setText(slot.titleEl, m.underConstruction)
+    // Equip squares: the weapon's equipped mods in order, the rest empty.
+    for (const n of nodes) n.mod = modAt(def, n.entry.level) ?? null
+    const equipped = equippedMods(store, def.id)
+    const hasMods = nodes.some((n) => n.mod !== null)
+    showcaseEl.classList.toggle('wmod-showcase--nomods', !hasMods)
+    const maxEquipped = maxEquippedFor(def)
+    const half = Math.ceil(maxEquipped / 2)
+    equipSlots.forEach((slot, i) => {
+      const shown = i < maxEquipped
+      slot.button.style.display = shown ? '' : 'none'
+      const col = i < half ? leftCol : rightCol
+      if (slot.button.parentElement !== col) col.append(slot.button)
+      const id = equipped[i] ?? null
+      slot.mod = id
+      slot.button.classList.toggle('wmod-equip--filled', id !== null)
+      slot.button.disabled = !hasMods
+      setModImg(slot.img, id)
+      const name = id ? modText(id).name : ''
+      setText(slot.nameEl, id ? name : m.emptySlot)
       slot.button.setAttribute(
         'aria-label',
-        equipped
-          ? m.slotEquippedLabel(slot.entry.level, m.underConstruction)
-          : state === 'buyable'
-            ? m.slotBuyLabel(slot.entry.level, slot.entry.price)
-            : m.slotLockedLabel(slot.entry.level, m.underConstruction),
+        id ? m.equipSlotLabel(i + 1, name) : m.equipSlotEmptyLabel(i + 1),
       )
     })
-    setText(counterText, m.equippedCount(equippedCount, showcaseSlots.length))
+    setText(counterText, hasMods ? m.equipCount(equipped.length, maxEquipped) : m.underConstruction)
 
     const fillFraction = progress.maxed ? 1 : Math.min(1, Math.max(0, progress.fraction))
     xpFill.style.setProperty('--p', String(fillFraction))
@@ -447,23 +623,35 @@ export function createWeaponModsPanel(
       else node.button.removeAttribute('aria-current')
 
       const owned = slotStates[i] ?? 'locked'
-      node.button.classList.toggle('wmod-node--buyable', owned === 'buyable')
-      node.button.classList.toggle('wmod-node--owned', owned === 'owned')
-      const stateLabel =
-        owned === 'buyable'
+      const isOn = node.mod !== null && equipped.includes(node.mod.id)
+      node.button.classList.toggle('wmod-node--buyable', owned === 'buyable' && node.mod !== null)
+      node.button.classList.toggle('wmod-node--owned', owned === 'owned' && node.mod !== null)
+      node.button.classList.toggle('wmod-node--equipped', isOn)
+      const stateLabel = !node.mod
+        ? m.comingSoon
+        : owned === 'buyable'
           ? m.buy
           : owned === 'owned'
-            ? m.equipped
+            ? node.mod && !isOn
+              ? m.equip
+              : m.equipped
             : state === 'current'
               ? m.currentLevel
               : m.locked
       setText(node.stateEl, stateLabel)
-      const rewardStatus = renderRewardSlot(node, owned)
+      const rewardStatus = renderRewardSlot(node, owned, isOn)
       node.button.setAttribute(
         'aria-label',
-        owned === 'buyable'
+        owned === 'buyable' && node.mod
           ? m.slotBuyLabel(node.entry.level, node.entry.price)
-          : m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
+          : node.mod
+            ? m.modNodeLabel(
+                node.entry.level,
+                modText(node.mod.id).name,
+                stateLabel,
+                modText(node.mod.id).desc,
+              )
+            : m.nodeLabel(node.entry.level, stateLabel, rewardStatus),
       )
     })
     currentWeapon = def
@@ -473,6 +661,7 @@ export function createWeaponModsPanel(
 
   function open(def: WeaponDef) {
     const nextIndex = render(def)
+    describe(null)
     // Focus the first slot for sale, else the next one to unlock.
     const buyIndex = slotStates.indexOf('buyable')
     const currentIndex =

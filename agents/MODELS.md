@@ -245,6 +245,16 @@ The weapon bar uses white silhouettes in `src/ui/weaponIcons/<id>.png`. They are
 
 When a weapon or its preview changes, regenerate its icon. A new weapon needs an icon too, or its slot shows no picture.
 
+### Mod icons
+
+Weapon mods (MODIFICAR screen) use small 3D models rendered as icons, not added to the weapon models. They are built by `art/weapons/mods/build_mod_icons.py` (also saved inside `art/weapons/mods/mods.blend` as the text block `build_mod_icons`), one collection `mod_<modId>` per mod, same palette as `weapons.blend` but a little lighter for the dark UI. Glows use a low emission strength so they stay saturated under the Standard view transform.
+
+Regenerate all icons (256 px PNG, transparent, 3/4 view, framed automatically):
+
+`D:/apps/Blender/blender.exe -b --factory-startup --python art/weapons/mods/build_mod_icons.py -- src/ui/modIcons art/weapons/mods/mods.blend`
+
+The game picks them up by id from `src/ui/modIcons/<modId>.png` (`modIconUrl`). A new mod needs a model function in the script, or its node shows no picture.
+
 ## Exporting (glTF)
 
 Select the rig and the mesh, then `File → Export → glTF 2.0 (.glb)`:

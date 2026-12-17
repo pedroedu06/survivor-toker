@@ -1,4 +1,4 @@
-import type { World } from '../core/world'
+import { clearProjectile, type World } from '../core/world'
 
 /** Collision radius of a cannonball. */
 const TURRET_SHOT_RADIUS = 0.13
@@ -67,6 +67,8 @@ function fire(world: World, x: number, z: number, yaw: number): void {
     const dz = Math.cos(yaw)
     const sx = x + dx * def.muzzleOffset
     const sz = z + dz * def.muzzleOffset
+    // Reset every field first: a reused slot must not keep a player shot's mod effects.
+    clearProjectile(pr)
     pr.active = true
     pr.x = pr.prevX = sx
     pr.z = pr.prevZ = sz

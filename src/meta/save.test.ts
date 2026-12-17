@@ -29,6 +29,7 @@ describe('meta save migration', () => {
       character: DEFAULT_CHARACTER,
       ownedCharacters: ['soldier'],
       ownedMods: {},
+      equippedMods: {},
       mode: 'infinity',
       menuMap: 'forest',
       difficulty: 'normal',

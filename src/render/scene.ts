@@ -31,6 +31,7 @@ import { enemyKinds } from '../data/enemies'
 import { type WeaponClass, weaponList } from '../data/weapons'
 import { type BossView, createBossView } from './bossView'
 import { type BotsView, createBotsView } from './botsView'
+import { createBurnView } from './burnView'
 import {
   type CharacterAssets,
   characterModel,
@@ -297,6 +298,8 @@ export function createGameRenderer(
 
   // Arc arrows toward the active spawn points (+ ground markers in debug).
   const spawnIndicators = createSpawnIndicators(scene, world, options.showSpawnMarkers ?? false)
+  // Fire on burning zombies (shotgun mods).
+  const burnView = createBurnView(scene)
 
   // Zombies: one instanced draw call for bodies, one for shadows.
   const eDef = world.enemyDef
@@ -405,6 +408,7 @@ export function createGameRenderer(
       )
       camera.lookAt(focus.x + shake.x, 0, focus.z + shake.z)
       spawnIndicators.update(world, px, pz, nowMs)
+      burnView.update(world, alpha, nowMs / 1000)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
@@ -551,6 +555,7 @@ export function createGameRenderer(
     dispose() {
       botsView?.dispose()
       bossView?.dispose()
+      burnView.dispose()
       renderer.dispose()
     },
   }

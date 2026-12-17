@@ -2,6 +2,7 @@ import { applyBaseCommand, updateDoors } from '../systems/base'
 import { updateBoss } from '../systems/boss'
 import { updateBots } from '../systems/bots'
 import { updateBox } from '../systems/box'
+import { updateBurn } from '../systems/burn'
 import { updateCollision } from '../systems/collision'
 import { updatePlayerDamage } from '../systems/damage'
 import { applyDevCommands } from '../systems/dev'
@@ -48,6 +49,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   }
   updateProjectiles(world, dt)
   updateCollision(world)
+  updateBurn(world, dt) // shotgun mods: fire over time, Wildfire, Dragon's breath blasts
   updateTurrets(world, dt)
   updateWeapons(world, dt, input.reload, input.fire, input.toggleAutoFire, input.switchWeapon)
   updateMelee(world, dt) // swing hits (after its delay) + knockback

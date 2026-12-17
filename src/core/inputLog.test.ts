@@ -162,7 +162,7 @@ describe('recorder + playback', () => {
     rec.loadout = ['shotgun', 'pistol', 'katana']
     rec.record(0, { ...createInputState(), moveX: 1 })
     const log = rec.export(10, 'deadbeef', 'test')
-    expect(log.v).toBe(8)
+    expect(log.v).toBe(9)
     expect(log.loadout).toEqual(['shotgun', 'pistol', 'katana'])
     const parsed = parseRunText(formatRunText(log, ['rodada 1']))
     expect(parsed).toEqual(log)

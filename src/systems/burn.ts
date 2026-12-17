@@ -1,0 +1,118 @@
+import { clearBurn, type Enemy, type World } from '../core/world'
+import { enemyKinds } from '../data/enemies'
+import {
+  BOSS_BURN_SHARE,
+  BURN_BLAST_RADIUS,
+  BURN_SPREAD_STEPS,
+  BURN_SPREAD_TIME,
+  BURSTS_PER_STEP,
+} from '../data/weaponMods'
+import { damageEnemy } from './collision'
+import { enemyRadius, maxEnemyRadius } from './enemies'
+
+/** Extra gap (m) between two zombies that still counts as touching, for Wildfire. */
+const TOUCH_GAP = 0.25
+
+/**
+ * Sets a zombie on fire (shotgun mods). A zombie already burning keeps the stronger values and
+ * the longer time left, so more shots never stack fire.
+ */
+export function ignite(
+  e: Enemy,
+  time: number,
+  share: number,
+  spread: boolean,
+  blast: number,
+): void {
+  if (!e.active || time <= 0 || share <= 0) return
+  e.burnTimer = Math.max(e.burnTimer, time)
+  e.burnShare = Math.max(e.burnShare, share)
+  e.burnSpread = e.burnSpread || spread
+  e.burnBlast = Math.max(e.burnBlast, blast)
+}
+
+/** Fire damage per second of a burning zombie (bosses capped at `BOSS_BURN_SHARE`). */
+export function burnDps(e: Enemy): number {
+  const boss = enemyKinds[e.kind]?.boss === true
+  const share = boss ? Math.min(e.burnShare, BOSS_BURN_SHARE) : e.burnShare
+  return share * (e.maxHp > 0 ? e.maxHp : e.hp)
+}
+
+/**
+ * Fire over time, Wildfire spread and Dragon's breath explosions. Runs after collision, so the
+ * enemy hash is the one `updateEnemies` built this step (dead zombies are skipped by `active`).
+ */
+export function updateBurn(world: World, dt: number): void {
+  const enemies = world.enemies
+  const spreadNow = world.tick % BURN_SPREAD_STEPS === 0
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i]
+    if (!e?.active || e.burnTimer <= 0) continue
+    const tick = Math.min(dt, e.burnTimer)
+    e.burnTimer -= dt
+    damageEnemy(world, e, burnDps(e) * tick)
+    if (!e.active) continue
+    if (spreadNow && e.burnSpread) spreadFire(world, e)
+    if (e.burnTimer <= 0) clearBurn(e)
+  }
+  drainBursts(world)
+}
+
+/** Wildfire: every zombie touching `src` that is not burning catches its fire. */
+function spreadFire(world: World, src: Enemy): void {
+  const buf = world.blastBuffer
+  const r = enemyRadius(world, src)
+  const n = world.enemyHash.query(src.x, src.z, r + maxEnemyRadius(world) + TOUCH_GAP, buf)
+  for (let k = 0; k < n; k++) {
+    const e = world.enemies[buf[k] ?? -1]
+    if (!e?.active || e === src || e.burnTimer > 0) continue
+    const reach = r + enemyRadius(world, e) + TOUCH_GAP
+    const dx = e.x - src.x
+    const dz = e.z - src.z
+    if (dx * dx + dz * dz > reach * reach) continue
+    ignite(e, BURN_SPREAD_TIME, src.burnShare, true, src.burnBlast)
+  }
+}
+
+/** Queues the explosion of a zombie that died burning with Dragon's breath (pool full: dropped). */
+export function queueBurst(world: World, e: Enemy): void {
+  if (e.burnTimer <= 0 || e.burnBlast <= 0) return
+  const b = world.bursts[world.burstCount]
+  if (!b) return
+  b.x = e.x
+  b.z = e.z
+  b.damage = e.burnBlast
+  world.burstCount++
+}
+
+/** Explodes up to `BURSTS_PER_STEP` pending bursts; chains (a burst killing a burning zombie) wait. */
+function drainBursts(world: World): void {
+  let handled = 0
+  while (world.burstCount > 0 && handled < BURSTS_PER_STEP) {
+    world.burstCount--
+    handled++
+    const b = world.bursts[world.burstCount]
+    if (!b) continue
+    const x = b.x
+    const z = b.z
+    const damage = b.damage
+    const buf = world.blastBuffer
+    const n = world.enemyHash.query(x, z, BURN_BLAST_RADIUS + maxEnemyRadius(world), buf)
+    for (let k = 0; k < n; k++) {
+      const e = world.enemies[buf[k] ?? -1]
+      if (!e?.active) continue
+      const reach = BURN_BLAST_RADIUS + enemyRadius(world, e)
+      const dx = e.x - x
+      const dz = e.z - z
+      if (dx * dx + dz * dz <= reach * reach) damageEnemy(world, e, damage)
+    }
+    const blast = world.blasts[world.blastCursor]
+    if (blast) {
+      blast.x = x
+      blast.z = z
+      blast.radius = BURN_BLAST_RADIUS
+      blast.tick = world.tick
+    }
+    world.blastCursor = (world.blastCursor + 1) % world.blasts.length
+  }
+}

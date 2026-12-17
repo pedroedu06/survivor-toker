@@ -1,7 +1,8 @@
 import { type CardId, sanitizeDeck } from '../data/cards'
 import { type CharacterId, getCharacter } from '../data/characters'
 import { type DifficultyId, difficulties } from '../data/modes'
-import { defaultLoadout, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
+import { type ModId, sanitizeEquippedMods } from '../data/weaponMods'
+import { defaultLoadout, getWeapon, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
 import type { InputState } from './input'
 
 /**
@@ -19,9 +20,10 @@ import type { InputState } from './input'
  * v1-v5 runs (before deck cards) have no `deck` = no cards (see `runDeck`).
  * v1-v6 runs (before character specials) have no `character` = null (no bonus; see `runCharacter`).
  * v1-v7 runs (before difficulties) have no `difficulty` = null (today's rounds; see `runDifficulty`).
+ * v1-v8 runs (before weapon mods) have no `mods` = none (see `runMods`).
  */
 export type RunLog = {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -47,6 +49,11 @@ export type RunLog = {
    * with `runDifficulty`, never directly.
    */
   difficulty?: DifficultyId
+  /**
+   * Weapon mods equipped per weapon id (v9+, only when any). Missing = none: read it with
+   * `runMods`, never directly.
+   */
+  mods?: Partial<Record<WeaponId, ModId[]>>
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -109,6 +116,11 @@ export function runDifficulty(log: RunLog): DifficultyId | null {
   return isDifficulty(log.difficulty) ? log.difficulty : null
 }
 
+/** Weapon mods of a logged run. A log without `mods` (v1-v8) was played with none. */
+export function runMods(log: RunLog): Partial<Record<WeaponId, ModId[]>> {
+  return log.mods ?? {}
+}
+
 export type InputRecorder = {
   /** Call once per simulated step, with the (quantized) input that step used. */
   record(tick: number, input: InputState): void
@@ -126,6 +138,8 @@ export type InputRecorder = {
   character: CharacterId | null
   /** Difficulty of the run, or null when none (written to the log when set). */
   difficulty: DifficultyId | null
+  /** Weapon mods of the run per weapon id (written to the log when any). */
+  mods: Partial<Record<WeaponId, readonly ModId[]>>
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -146,6 +160,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     deck: [],
     character: null,
     difficulty: null,
+    mods: {},
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -195,7 +210,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 8,
+        v: 9,
         seed: runSeed,
         map: this.map,
         day: this.day,
@@ -203,6 +218,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         deck: this.deck.slice(),
         ...(this.character ? { character: this.character } : {}),
         ...(this.difficulty ? { difficulty: this.difficulty } : {}),
+        ...(hasMods(this.mods) ? { mods: copyMods(this.mods) } : {}),
         build,
         ticks,
         checksum,
@@ -280,12 +296,12 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    ![1, 2, 3, 4, 5, 6, 7, 8].includes(log.v) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1-v8)')
+    throw new Error('Not a valid run (v1-v9)')
   }
   if (log.loadout !== undefined && !isLoadout(log.loadout)) {
     throw new Error('Not a valid run (bad loadout)')
@@ -298,6 +314,9 @@ export function parseRunText(text: string): RunLog {
   }
   if (log.difficulty !== undefined && !isDifficulty(log.difficulty)) {
     throw new Error('Not a valid run (bad difficulty)')
+  }
+  if (log.mods !== undefined && !isMods(log.mods)) {
+    throw new Error('Not a valid run (bad mods)')
   }
   return log
 }
@@ -313,6 +332,33 @@ function isLoadout(value: unknown): value is WeaponId[] {
 /** Valid deck: known card ids, no repeats, at most `DECK_SIZE` (what `sanitizeDeck` keeps). */
 function isDeck(value: unknown): value is CardId[] {
   return Array.isArray(value) && sanitizeDeck(value).length === value.length
+}
+
+function hasMods(mods: Partial<Record<WeaponId, readonly ModId[]>>): boolean {
+  return Object.values(mods).some((list) => list && list.length > 0)
+}
+
+function copyMods(
+  mods: Partial<Record<WeaponId, readonly ModId[]>>,
+): Partial<Record<WeaponId, ModId[]>> {
+  const out: Partial<Record<WeaponId, ModId[]>> = {}
+  for (const [id, list] of Object.entries(mods)) {
+    if (list?.length) out[id as WeaponId] = list.slice()
+  }
+  return out
+}
+
+/** Valid mods: per known weapon, a list `sanitizeEquippedMods` keeps whole. */
+function isMods(value: unknown): value is Partial<Record<WeaponId, ModId[]>> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return Object.entries(value as Record<string, unknown>).every(([id, list]) => {
+    const def = getWeapon(id)
+    return (
+      def !== undefined &&
+      Array.isArray(list) &&
+      sanitizeEquippedMods(def, list).length === list.length
+    )
+  })
 }
 
 /** Valid difficulty: a known difficulty id. */

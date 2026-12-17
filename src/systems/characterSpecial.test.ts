@@ -105,7 +105,7 @@ describe('character special', () => {
     rec.character = 'soldier'
     const log = rec.export(0, worldChecksum(b), 'test')
     const parsed = parseRunText(formatRunText(log, []))
-    expect(parsed.v).toBe(8)
+    expect(parsed.v).toBe(9)
     expect(parsed.character).toBe('soldier')
     expect(runCharacter(parsed)).toBe('soldier')
 

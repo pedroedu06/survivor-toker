@@ -81,10 +81,21 @@ export function updateWeapons(
   p.ammo--
 
   const baseAngle = Math.atan2(p.facingZ, p.facingX)
-  const damage = effectiveDamage(world)
+  let damage = effectiveDamage(world)
   const pierce = effectivePierce(world)
   const pierceArmor = effectivePierceArmor(world)
-  const blastDamage = effectiveBlastDamage(world)
+  let blastDamage = effectiveBlastDamage(world)
+  let blastRadius = w.blastRadius
+  const sp = w.special
+  if (sp) {
+    // Critical mod: one roll per shot (seeded RNG, so replays agree).
+    if (sp.critChance > 0 && world.rng.next() < sp.critChance) damage *= sp.critMul
+    // Overload mod: every Nth shot of the run explodes on hit.
+    if (sp.explosiveEvery > 0 && p.shots % sp.explosiveEvery === 0) {
+      blastRadius = Math.max(blastRadius, sp.explosiveRadius)
+      blastDamage = Math.max(blastDamage, damage * sp.explosiveDamageMul)
+    }
+  }
   const index = weaponIndex(w.id)
   // Spawn along the aim (not the pellet direction) so the fan opens from the muzzle.
   const fan = w.pellets > 1 ? (w.pelletFanDeg * DEG) / (w.pellets - 1) : 0
@@ -103,6 +114,7 @@ export function updateWeapons(
       pierce,
       pierceArmor,
       index,
+      blastRadius,
     )
   }
 }
@@ -170,6 +182,7 @@ export function fireProjectile(
   pierce: number,
   pierceArmor: boolean,
   index: number,
+  blastRadius = w.blastRadius,
 ): void {
   const slot = findFreeProjectile(world)
   if (slot < 0) return // Pool full: skip this pellet.
@@ -185,8 +198,15 @@ export function fireProjectile(
   proj.radius = w.projectileRadius
   proj.pierceLeft = pierce
   proj.pierceArmor = pierceArmor
-  proj.blastRadius = w.blastRadius
+  proj.blastRadius = blastRadius
   proj.blastDamage = blastDamage
+  proj.markPerHit = w.special?.markPerHit ?? 0
+  proj.markMax = w.special?.markMax ?? 0
+  proj.knockback = w.kind === 'gun' ? w.knockback : 0
+  proj.burnTime = w.special?.burnTime ?? 0
+  proj.burnShare = w.special?.burnShare ?? 0
+  proj.burnSpread = w.special?.burnSpread ?? false
+  proj.burnBlast = damage * (w.special?.burnBlastMul ?? 0)
   proj.weapon = index
   proj.hit0 = proj.hit1 = proj.hit2 = proj.hit3 = 0
   world.activeProjectiles++

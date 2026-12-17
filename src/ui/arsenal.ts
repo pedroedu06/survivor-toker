@@ -1,10 +1,11 @@
 import { DECK_SIZE } from '../data/cards'
-import { MAX_WEAPON_LEVEL, weaponLevel } from '../data/weaponMods'
+import { MAX_WEAPON_LEVEL, moddedWeapon, weaponLevel } from '../data/weaponMods'
 import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { equippedDeck } from '../meta/deck'
 import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
 import type { MetaStore } from '../meta/save'
 import { walletCoins, walletGems } from '../meta/wallet'
+import { equippedMods } from '../meta/weaponModsOwned'
 import { weaponXp } from '../meta/weaponXp'
 import type { WeaponTemplate } from '../render/weapons'
 import { createCardsView } from './cardsPanel'
@@ -33,6 +34,9 @@ type WeaponCard = {
   def: WeaponDef
   card: HTMLButtonElement
   chip: HTMLElement
+  stats: HTMLElement
+  /** Stats key last drawn (redrawn only when the equipped mods change them). */
+  statsKey: string
 }
 
 /** Weapons that can go in each slot. Eligibility is `slotOf` and nothing else. */
@@ -48,24 +52,32 @@ const FOCUSABLE = 'button, [tabindex]'
 
 const num = (n: number) => String(Number(n.toFixed(2)))
 
-/** The stats a card shows, read from the definition (never hardcoded per weapon). */
-function statsOf(def: WeaponDef): [label: string, value: string][] {
+/** One stat line: label, shown value and whether equipped mods made it better. */
+type StatLine = [label: string, value: string, improved: boolean]
+
+/**
+ * The stats a card shows, read from the definition (never hardcoded per weapon). `def` is the
+ * weapon with its equipped mods (`moddedWeapon`); `base` flags what they improved.
+ */
+function statsOf(def: WeaponDef, base: WeaponDef = def): StatLine[] {
   const a = strings.arsenal
-  const common: [string, string][] = [
-    [a.statDamage, num(def.damage)],
-    [a.statFireRate, a.perSecond(num(def.fireRate))],
+  const up = (v: number, b: number, lowerIsBetter = false) =>
+    lowerIsBetter ? v < b - 1e-9 : v > b + 1e-9
+  const common: StatLine[] = [
+    [a.statDamage, num(def.damage), up(def.damage, base.damage)],
+    [a.statFireRate, a.perSecond(num(def.fireRate)), up(def.fireRate, base.fireRate)],
   ]
   if (def.kind === 'melee') {
     return [
       ...common,
-      [a.statRange, a.meters(num(def.meleeRange))],
-      [a.statArc, a.degrees(num(def.meleeArcDeg))],
+      [a.statRange, a.meters(num(def.meleeRange)), false],
+      [a.statArc, a.degrees(num(def.meleeArcDeg)), false],
     ]
   }
   return [
     ...common,
-    [a.statMagazine, a.rounds(num(def.magSize))],
-    [a.statReload, a.seconds(num(def.reloadTime))],
+    [a.statMagazine, a.rounds(num(def.magSize)), up(def.magSize, base.magSize)],
+    [a.statReload, a.seconds(num(def.reloadTime)), up(def.reloadTime, base.reloadTime, true)],
   ]
 }
 
@@ -243,8 +255,25 @@ export function createArsenalPanel(
       c.card.setAttribute('aria-pressed', String(equipped))
       c.card.tabIndex = i === roving ? 0 : -1
       setText(c.chip, equipped ? strings.arsenal.equipped : strings.arsenal.equip)
+      refreshStats(c)
     })
     refreshModBar()
+  }
+
+  /** Card stats with the weapon's equipped mods (MODIFICAR); improved ones are highlighted. */
+  function refreshStats(c: WeaponCard) {
+    const modded = moddedWeapon(c.def, equippedMods(store, c.def.id))
+    const lines = statsOf(modded, c.def)
+    const key = lines.map((l) => l[1] + (l[2] ? '+' : '')).join('|')
+    if (key === c.statsKey) return
+    c.statsKey = key
+    c.stats.replaceChildren()
+    for (const [label, value, improved] of lines) {
+      const line = el('div', 'arsenal-stat', c.stats)
+      line.classList.toggle('arsenal-stat--up', improved)
+      el('dt', 'arsenal-stat-label', line).textContent = label
+      el('dd', 'arsenal-stat-value', line).textContent = improved ? `▲ ${value}` : value
+    }
   }
 
   function renderRow() {
@@ -283,17 +312,12 @@ export function createArsenalPanel(
         strings.weaponClasses[def.weaponClass] ?? def.weaponClass
       el('span', 'arsenal-card-name', card).textContent = weaponName(def.id)
       const stats = el('dl', 'arsenal-stats', card)
-      for (const [label, value] of statsOf(def)) {
-        const line = el('div', 'arsenal-stat', stats)
-        el('dt', 'arsenal-stat-label', line).textContent = label
-        el('dd', 'arsenal-stat-value', line).textContent = value
-      }
       const chip = el('span', 'arsenal-card-chip', card)
       card.addEventListener('focus', () => {
         roving = i
         refreshCards()
       })
-      return { def, card, chip }
+      return { def, card, chip, stats, statsKey: '' }
     })
     refreshCards()
   }

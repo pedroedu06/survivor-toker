@@ -3,6 +3,7 @@ import {
   type AnimationAction,
   type AnimationClip,
   AnimationMixer,
+  BoxGeometry,
   IcosahedronGeometry,
   LoopOnce,
   Mesh,
@@ -107,6 +108,11 @@ export type WeaponView = {
   play(name: string, timeScale: number): void
   /** Starts the muzzle flash. */
   flash(): void
+  /**
+   * Laser sight (weapon mod): a red beam from the muzzle along the aim (yaw, as the player's),
+   * `length` m long. Off when `length` <= 0. Call after `update`, so it follows the recoil.
+   */
+  laser(yaw: number, length: number): void
   update(dt: number): void
   /** Frees what this view created (flash mesh, mixers); the weapon clones go with the socket. */
   dispose(): void
@@ -150,6 +156,22 @@ export function createWeaponView(
     }),
   )
   flashMesh.visible = false
+  // Laser sight: one thin additive box, stretched along +Z, laid in the world (not on the bone,
+  // whose axes swing with the animation) and placed from the muzzle every frame.
+  const laserGeometry = new BoxGeometry(0.035, 0.035, 1)
+  laserGeometry.translate(0, 0, 0.5)
+  const laserMesh = new Mesh(
+    laserGeometry,
+    new MeshBasicMaterial({
+      color: 0xff2a2a,
+      transparent: true,
+      opacity: 0.75,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+  )
+  laserMesh.visible = false
+  laserMesh.frustumCulled = false
   const tmp = new Vector3()
   let current: Held | null = null
   let flashTimer = 0
@@ -190,6 +212,24 @@ export function createWeaponView(
       flashMesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3)
       flashMesh.scale.setScalar(0.8 + Math.random() * 0.6)
     },
+    laser(yaw, length) {
+      if (!current || length <= 0 || !current.root.visible) {
+        laserMesh.visible = false
+        return
+      }
+      if (!laserMesh.parent) {
+        let top: Object3D = socket
+        while (top.parent) top = top.parent
+        top.add(laserMesh)
+      }
+      const from = current.muzzle ?? current.root
+      from.updateWorldMatrix(true, false)
+      from.getWorldPosition(tmp)
+      laserMesh.position.copy(tmp)
+      laserMesh.rotation.set(0, yaw, 0)
+      laserMesh.scale.set(1, 1, length)
+      laserMesh.visible = true
+    },
     update(dt) {
       current?.mixer.update(dt)
       flashTimer = Math.max(0, flashTimer - dt)
@@ -202,6 +242,9 @@ export function createWeaponView(
         h.root.removeFromParent()
       }
       flashMesh.removeFromParent()
+      laserMesh.removeFromParent()
+      laserGeometry.dispose()
+      ;(laserMesh.material as MeshBasicMaterial).dispose()
       flashMesh.geometry.dispose()
       ;(flashMesh.material as MeshBasicMaterial).dispose()
     },

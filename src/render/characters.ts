@@ -19,10 +19,10 @@ import {
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
 import cowboyUrl from '../../art/characters/cowboy_game.glb?url'
 import ninjaUrl from '../../art/characters/ninja_game.glb?url'
 import pirateUrl from '../../art/characters/pirate_game.glb?url'
+import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
 import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
 import type { World } from '../core/world'
@@ -764,6 +764,9 @@ export function createPlayerView(
     material.emissive.setScalar(flash ? 0.6 : 0)
     mixer.update(dt)
     weaponView?.update(dt)
+    // Laser sight mod: a beam as long as the shot's range, off while reloading or swapping.
+    const laserOn = w.special?.laser === true && pose.reloadTimer === 0
+    weaponView?.laser(yaw, laserOn ? w.projectileSpeed * w.projectileLifetime : 0)
 
     // Blink now and then (after the mixer, which no longer touches the face bones).
     face.blink(dt)
@@ -1177,7 +1180,9 @@ export function createZombiesView(
           if (e.attacking) switchTo(inst, 'attack')
           else if (speed > RUN_SPEED_MIN) switchTo(inst, p.hidden ? 'walk' : 'run')
           else if (!spawned) switchTo(inst, i % 2 === 0 ? 'idle_a' : 'idle_b')
-          if (!spawned && e.hp < s.hp - 1e-6) {
+          // Fire ticks every step: only a real hit (more than a sliver of HP) plays the flinch.
+          const minHit = e.burnTimer > 0 ? Math.max(e.maxHp, 1) * 0.02 : 1e-6
+          if (!spawned && e.hp < s.hp - minHit) {
             const hit = inst.actions.get('hit')
             if (hit && !hit.isRunning()) hit.reset().setEffectiveWeight(0.8).play()
           }
