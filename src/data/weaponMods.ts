@@ -554,11 +554,11 @@ export function modAt(
 export function sanitizeEquippedMods(
   def: Pick<WeaponDef, 'id' | 'weaponClass'>,
   ids: readonly unknown[],
+  max = maxEquippedFor(def),
 ): ModId[] {
   const allowed = modsFor(def)
   const out: ModId[] = []
   const groups = new Set<string>()
-  const max = maxEquippedFor(def)
   for (const id of ids) {
     if (out.length >= max) break
     const m = allowed.find((x) => x.id === id)
@@ -623,8 +623,12 @@ function mergeSpecial(a: WeaponSpecial, b: Partial<WeaponSpecial>): WeaponSpecia
  * the def's fields, so magazine, reload, HUD and replays need nothing else; special effects go in
  * `special`. No valid mods = the base def itself.
  */
-export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef {
-  const mods = sanitizeEquippedMods(def, ids)
+export function moddedWeapon(
+  def: WeaponDef,
+  ids: readonly unknown[],
+  max = maxEquippedFor(def),
+): WeaponDef {
+  const mods = sanitizeEquippedMods(def, ids, max)
     .map(getMod)
     .filter((m): m is ModDef => m !== undefined)
   if (mods.length === 0) return def

@@ -106,7 +106,8 @@ describe('opening the box', () => {
     const slot = slotOf(def)
     expect(world.weapon.id).toBe(prize.weapon)
     expect(world.player.slot).toBe(slot)
-    expect(world.loadout[slot]).toBe(def)
+    // A copy with the prize's rarity build.
+    expect(world.loadout[slot]?.id).toBe(def.id)
     expect(world.slotRarity[slot]).toBe(prize.rarity)
   })
 
@@ -121,13 +122,15 @@ describe('opening the box', () => {
     expect(world.weapon.id).toBe(prize?.weapon ?? world.initialWeapon.id)
   })
 
-  test('a melee weapon has no box build yet: damage and fire rate stay the default ones', () => {
+  test('a mythic melee weapon comes with all 5 of its mods (more than a player equips)', () => {
     const world = atBox()
     const def = getWeapon('katana')
     if (!def) throw new Error('katana missing')
     stepWorld(world, { ...createInputState(), dev: 'box:katana:mythic' }, FIXED_DT)
     expect(world.slotRarity[slotOf(def)]).toBe('mythic')
-    expect(effectiveDamage(world)).toBe(def.damage)
+    expect(effectiveDamage(world)).toBeCloseTo(def.damage * 3) // inferno
+    expect(world.weapon.meleeArcDeg).toBe(360)
+    expect(world.weapon.special?.waveEvery).toBe(4)
     expect(effectiveFireRate(world)).toBe(def.fireRate)
   })
 

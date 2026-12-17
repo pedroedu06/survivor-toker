@@ -1,6 +1,6 @@
 import type { Rarity } from './box'
 import { type ModId, moddedWeapon } from './weaponMods'
-import type { WeaponClass, WeaponDef } from './weapons'
+import type { WeaponClass, WeaponDef, WeaponId } from './weapons'
 
 /**
  * Mystery Box builds (user 2026-12-17): a box weapon comes with ready-made mods by rarity, and
@@ -171,18 +171,109 @@ export const boxBuilds: Partial<Record<WeaponClass, ClassBuilds>> = {
   pistol,
 }
 
-/** How many builds a weapon has at this rarity (0 = none: it comes without mods). */
-export function boxBuildCount(def: Pick<WeaponDef, 'weaponClass'>, rarity: Rarity): number {
-  return boxBuilds[def.weaponClass]?.[rarity].length ?? 0
+// Melee weapons: each has its own 5 mods, so their builds are per weapon. Only 3 mods fit the
+// common/rare/epic level ranges, so they have 3 builds there. The box may give more mods than
+// the 3 a player can equip (legendary 4, mythic all 5): the box weapon is special.
+const knife: ClassBuilds = {
+  common: [['knife_pierce'], ['knife_quick'], ['knife_bleed']],
+  rare: [
+    ['knife_quick', 'knife_thousand'],
+    ['knife_bleed', 'knife_crit'],
+    ['knife_pierce', 'knife_thousand'],
+  ],
+  epic: [
+    ['knife_pierce', 'knife_quick', 'knife_bleed'],
+    ['knife_quick', 'knife_bleed', 'knife_crit'],
+    ['knife_pierce', 'knife_crit', 'knife_quick'],
+  ],
+  legendary: [
+    ['knife_quick', 'knife_bleed', 'knife_crit', 'knife_thousand'],
+    ['knife_pierce', 'knife_quick', 'knife_crit', 'knife_thousand'],
+  ],
+  mythic: [['knife_pierce', 'knife_quick', 'knife_bleed', 'knife_crit', 'knife_thousand']],
 }
 
-/** The mods of build `build` of this weapon at this rarity (empty when its class has none). */
+const katana: ClassBuilds = {
+  common: [['katana_flame'], ['katana_long'], ['katana_wildfire']],
+  rare: [
+    ['katana_flame', 'katana_inferno'],
+    ['katana_wildfire', 'katana_wave'],
+    ['katana_long', 'katana_inferno'],
+  ],
+  epic: [
+    ['katana_flame', 'katana_long', 'katana_wave'],
+    ['katana_long', 'katana_wildfire', 'katana_wave'],
+    ['katana_flame', 'katana_long', 'katana_wildfire'],
+  ],
+  legendary: [
+    ['katana_long', 'katana_wildfire', 'katana_wave', 'katana_inferno'],
+    ['katana_flame', 'katana_long', 'katana_wave', 'katana_inferno'],
+  ],
+  mythic: [['katana_flame', 'katana_long', 'katana_wildfire', 'katana_wave', 'katana_inferno']],
+}
+
+const axe: ClassBuilds = {
+  common: [['axe_heavy'], ['axe_breaker'], ['axe_slam']],
+  rare: [
+    ['axe_breaker', 'axe_quake'],
+    ['axe_slam', 'axe_execution'],
+    ['axe_heavy', 'axe_quake'],
+  ],
+  epic: [
+    ['axe_heavy', 'axe_breaker', 'axe_slam'],
+    ['axe_breaker', 'axe_slam', 'axe_execution'],
+    ['axe_heavy', 'axe_slam', 'axe_execution'],
+  ],
+  legendary: [
+    ['axe_breaker', 'axe_slam', 'axe_execution', 'axe_quake'],
+    ['axe_heavy', 'axe_breaker', 'axe_execution', 'axe_quake'],
+  ],
+  mythic: [['axe_heavy', 'axe_breaker', 'axe_slam', 'axe_execution', 'axe_quake']],
+}
+
+const cutlass: ClassBuilds = {
+  common: [['cutlass_steal'], ['cutlass_edge'], ['cutlass_shock']],
+  rare: [
+    ['cutlass_edge', 'cutlass_fury'],
+    ['cutlass_steal', 'cutlass_momentum'],
+    ['cutlass_shock', 'cutlass_fury'],
+  ],
+  epic: [
+    ['cutlass_steal', 'cutlass_edge', 'cutlass_shock'],
+    ['cutlass_edge', 'cutlass_shock', 'cutlass_momentum'],
+    ['cutlass_steal', 'cutlass_edge', 'cutlass_momentum'],
+  ],
+  legendary: [
+    ['cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_fury'],
+    ['cutlass_steal', 'cutlass_edge', 'cutlass_momentum', 'cutlass_fury'],
+  ],
+  mythic: [['cutlass_steal', 'cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_fury']],
+}
+
+/** Builds of weapons with their own mods (melee), checked before the class builds. */
+export const boxBuildsById: Partial<Record<WeaponId, ClassBuilds>> = {
+  knife,
+  katana,
+  axe,
+  cutlass,
+}
+
+function buildsOf(def: Pick<WeaponDef, 'id' | 'weaponClass'>): ClassBuilds | undefined {
+  return boxBuildsById[def.id] ?? boxBuilds[def.weaponClass]
+}
+
+/** How many builds a weapon has at this rarity (0 = none: it comes without mods). */
+export function boxBuildCount(def: Pick<WeaponDef, 'id' | 'weaponClass'>, rarity: Rarity): number {
+  return buildsOf(def)?.[rarity].length ?? 0
+}
+
+/** The mods of build `build` of this weapon at this rarity (empty when it has none). */
 export function boxBuildFor(
-  def: Pick<WeaponDef, 'weaponClass'>,
+  def: Pick<WeaponDef, 'id' | 'weaponClass'>,
   rarity: Rarity,
   build: number,
 ): readonly ModId[] {
-  const list = boxBuilds[def.weaponClass]?.[rarity]
+  const list = buildsOf(def)?.[rarity]
   if (!list || list.length === 0) return []
   const i = ((Math.trunc(build) % list.length) + list.length) % list.length
   return list[i] ?? []
@@ -191,5 +282,6 @@ export function boxBuildFor(
 /** The weapon as the box gives it: its rarity build applied (`moddedWeapon` copy). */
 export function boxWeapon(def: WeaponDef, rarity: Rarity, build: number): WeaponDef {
   const mods = boxBuildFor(def, rarity, build)
-  return mods.length > 0 ? moddedWeapon(def, mods) : def
+  // No equip limit here: a melee box weapon may carry more than the 3 a player equips.
+  return mods.length > 0 ? moddedWeapon(def, mods, mods.length) : def
 }

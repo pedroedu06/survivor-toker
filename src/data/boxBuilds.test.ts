@@ -2,19 +2,37 @@ import { describe, expect, test } from 'bun:test'
 import { dailyBoxPool } from '../core/boxPool'
 import { createRng } from '../core/rng'
 import { RARITIES, RARITY_ORDER } from './box'
-import { BOX_BUILD_LEVELS, BOX_BUILD_SIZE, boxBuildFor, boxBuilds, boxWeapon } from './boxBuilds'
-import { classMods, getMod } from './weaponMods'
+import {
+  BOX_BUILD_LEVELS,
+  BOX_BUILD_SIZE,
+  boxBuildCount,
+  boxBuildFor,
+  boxBuilds,
+  boxBuildsById,
+  boxWeapon,
+} from './boxBuilds'
+import { classMods, getMod, weaponOwnMods } from './weaponMods'
 import { getWeapon, weaponIds, weaponList } from './weapons'
 
 const COUNTS = { common: 4, rare: 3, epic: 3, legendary: 2, mythic: 1 }
+/** Melee: only 3 of a weapon's 5 mods fit the common level range. */
+const MELEE_COUNTS = { common: 3, rare: 3, epic: 3, legendary: 2, mythic: 1 }
 
 describe('box builds: rules', () => {
-  for (const [cls, builds] of Object.entries(boxBuilds)) {
+  const sets = [
+    ...Object.entries(boxBuilds).map(
+      ([k, b]) => [k, b, classMods[k as keyof typeof classMods], COUNTS] as const,
+    ),
+    ...Object.entries(boxBuildsById).map(
+      ([k, b]) => [k, b, weaponOwnMods[k as keyof typeof weaponOwnMods], MELEE_COUNTS] as const,
+    ),
+  ]
+  for (const [cls, builds, mods, counts] of sets) {
     test(`${cls}: sizes, counts, own mods, no repeats, one magazine, level ranges`, () => {
-      const own = new Set(classMods[cls as keyof typeof classMods]?.map((m) => m.id))
+      const own = new Set(mods?.map((m) => m.id))
       for (const rarity of RARITY_ORDER) {
         const list = builds?.[rarity] ?? []
-        expect(list).toHaveLength(COUNTS[rarity])
+        expect(list).toHaveLength(counts[rarity])
         const [lo, hi] = BOX_BUILD_LEVELS[rarity]
         for (const ids of list) {
           expect(ids).toHaveLength(BOX_BUILD_SIZE[rarity])
@@ -34,12 +52,15 @@ describe('box builds: rules', () => {
     })
   }
 
-  test('every gun class has builds; melee has none and comes unchanged', () => {
+  test('every weapon has builds; a mythic gets 5 mods, melee too (over the equip limit)', () => {
     for (const w of weaponList) {
-      const box = boxWeapon(w, 'mythic', 0)
-      if (w.kind === 'melee') expect(box).toBe(w)
-      else expect(boxBuildFor(w, 'mythic', 0)).toHaveLength(5)
+      expect(boxBuildFor(w, 'mythic', 0)).toHaveLength(5)
+      expect(boxWeapon(w, 'mythic', 0)).not.toBe(w)
     }
+    const knife = getWeapon('knife')
+    if (!knife) throw new Error('knife')
+    expect(boxWeapon(knife, 'mythic', 0).damage).toBeCloseTo(10)
+    expect(boxWeapon(knife, 'mythic', 0).special?.bleedShare).toBeGreaterThan(0)
   })
 
   test('mythic is the max damage build of each class', () => {
@@ -84,7 +105,7 @@ describe('box builds: daily pick', () => {
       for (const e of dailyBoxPool(d)) {
         const def = getWeapon(e.weapon)
         if (!def) throw new Error(e.weapon)
-        const n = boxBuilds[def.weaponClass]?.[e.rarity].length ?? 1
+        const n = Math.max(1, boxBuildCount(def, e.rarity))
         expect(e.build).toBeGreaterThanOrEqual(0)
         expect(e.build).toBeLessThan(n)
       }
