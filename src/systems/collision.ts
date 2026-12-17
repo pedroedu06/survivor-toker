@@ -1,5 +1,6 @@
 import { clearBurn, type Enemy, type Projectile, type World } from '../core/world'
 import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
+import { RICOCHET_RANGE, SHOCK_ARCS, SHOCK_RANGE, SHOCK_STUN } from '../data/weaponMods'
 import { ignite, queueBurst } from './burn'
 import { enemyRadius, maxEnemyRadius } from './enemies'
 
@@ -40,6 +41,7 @@ export function updateCollision(world: World): void {
       }
       damageEnemy(world, e, damage)
       if (e.active) hitEffects(pr, e)
+      if (pr.shock) shockArc(world, pr, e, damage)
 
       if (pr.blastRadius > 0) {
         explode(world, pr, e)
@@ -51,10 +53,94 @@ export function updateCollision(world: World): void {
         remember(pr, e.spawnId)
         continue
       }
+      // Ricochet (SMG mods): the bullet jumps to the nearest zombie it has not hit yet.
+      if (pr.bounceLeft > 0) {
+        remember(pr, e.spawnId)
+        if (ricochet(world, pr, e)) break
+      }
       deactivate(world, pr)
       break
     }
   }
+}
+
+/**
+ * Turns `pr` toward the nearest active zombie within `RICOCHET_RANGE` of `from` that it has not
+ * hit, with a fresh flight time. False when there is none (the bullet stops).
+ */
+function ricochet(world: World, pr: Projectile, from: Enemy): boolean {
+  const buf = world.blastBuffer
+  const n = world.enemyHash.query(from.x, from.z, RICOCHET_RANGE, buf)
+  let best: Enemy | null = null
+  let bestD = RICOCHET_RANGE * RICOCHET_RANGE
+  for (let k = 0; k < n; k++) {
+    const e = world.enemies[buf[k] ?? -1]
+    if (!e?.active || e === from || alreadyHit(pr, e.spawnId)) continue
+    const dx = e.x - from.x
+    const dz = e.z - from.z
+    const d = dx * dx + dz * dz
+    if (d < bestD) {
+      bestD = d
+      best = e
+    }
+  }
+  if (!best) return false
+  const speed = Math.hypot(pr.vx, pr.vz)
+  const dist = Math.sqrt(bestD)
+  if (dist < 1e-6) return false
+  pr.vx = ((best.x - from.x) / dist) * speed
+  pr.vz = ((best.z - from.z) / dist) * speed
+  // Start just outside the zombie it hit, with enough time to reach the next one.
+  pr.x = pr.prevX = from.x
+  pr.z = pr.prevZ = from.z
+  pr.life = Math.max(pr.life, (dist + 1) / speed)
+  pr.bounceLeft--
+  return true
+}
+
+/**
+ * Shock rounds (SMG mod): stuns the zombie hit and arcs to the `SHOCK_ARCS` nearest within
+ * `SHOCK_RANGE`, stunning and damaging them for the shot's damage. Bosses are hurt, not stunned.
+ */
+function shockArc(world: World, pr: Projectile, target: Enemy, damage: number): void {
+  pr.shock = false // one discharge per bullet
+  stun(target)
+  const buf = world.blastBuffer
+  const n = world.enemyHash.query(target.x, target.z, SHOCK_RANGE, buf)
+  for (let arc = 0; arc < SHOCK_ARCS; arc++) {
+    let best: Enemy | null = null
+    let bestD = SHOCK_RANGE * SHOCK_RANGE
+    for (let k = 0; k < n; k++) {
+      const e = world.enemies[buf[k] ?? -1]
+      if (!e?.active || e === target || e.stunTimer > 0) continue
+      const dx = e.x - target.x
+      const dz = e.z - target.z
+      const d = dx * dx + dz * dz
+      if (d < bestD) {
+        bestD = d
+        best = e
+      }
+    }
+    if (!best) break
+    const a = world.arcs[world.arcCursor]
+    if (a) {
+      a.x0 = target.x
+      a.z0 = target.z
+      a.x1 = best.x
+      a.z1 = best.z
+      a.tick = world.tick
+    }
+    world.arcCursor = (world.arcCursor + 1) % world.arcs.length
+    stun(best)
+    // A boss is never stunned, so mark it as already arced with a tiny timer it ignores.
+    if (best.stunTimer <= 0) best.stunTimer = 1e-3
+    damageEnemy(world, best, damage)
+  }
+}
+
+function stun(e: Enemy): void {
+  if (!e.active || enemyKinds[e.kind]?.boss) return
+  e.stunTimer = Math.max(e.stunTimer, SHOCK_STUN)
 }
 
 /** Damages a zombie; at 0 HP it dies and counts as a kill for the round. */

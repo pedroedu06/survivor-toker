@@ -106,6 +106,15 @@ export type WeaponSpecial = {
   burnSpread: boolean
   /** Dragon's breath: a zombie that dies burning explodes for this x the shot's damage (0 = no). */
   burnBlastMul: number
+  /** Ricochet (SMG): times a bullet jumps to another zombie after a hit. */
+  ricochet: number
+  /** Frenzy: each kill adds this fire rate (0.05 = +5%) up to `frenzyMax`, lost after a pause. */
+  frenzyPerKill: number
+  frenzyMax: number
+  /** Shock rounds: chance per shot to stun the target and arc to nearby zombies. */
+  shockChance: number
+  /** Bullet storm: every this many kills, `STORM_TIME` s without spending ammo (0 = never). */
+  stormEvery: number
 }
 
 const base = {

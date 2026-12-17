@@ -50,6 +50,7 @@ import { createMeleeTrail } from './meleeTrail'
 import { createMysteryBoxView } from './mysteryBoxView'
 import { createPropsView, type PropsView } from './propsView'
 import { createScenery } from './scenery'
+import { createShockView } from './shockView'
 import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
 import { createTurretsView, type TurretPlacement, type TurretsView } from './turretsView'
@@ -300,6 +301,8 @@ export function createGameRenderer(
   const spawnIndicators = createSpawnIndicators(scene, world, options.showSpawnMarkers ?? false)
   // Fire on burning zombies (shotgun mods).
   const burnView = createBurnView(scene)
+  // Shock round arcs (SMG mods).
+  const shockView = createShockView(scene, world.arcs.length)
 
   // Zombies: one instanced draw call for bodies, one for shadows.
   const eDef = world.enemyDef
@@ -409,6 +412,7 @@ export function createGameRenderer(
       camera.lookAt(focus.x + shake.x, 0, focus.z + shake.z)
       spawnIndicators.update(world, px, pz, nowMs)
       burnView.update(world, alpha, nowMs / 1000)
+      shockView.update(world)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
@@ -556,6 +560,7 @@ export function createGameRenderer(
       botsView?.dispose()
       bossView?.dispose()
       burnView.dispose()
+      shockView.dispose()
       renderer.dispose()
     },
   }

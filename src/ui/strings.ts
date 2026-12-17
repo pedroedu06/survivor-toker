@@ -250,7 +250,7 @@ export const strings = {
       rifle_overload: { name: 'Sobrecarga', desc: 'Dano ×4 e a cada 10 tiros um explode' },
       shotgun_ext_tube: { name: 'Tubo estendido', desc: '+3 cartuchos' },
       shotgun_choke: { name: 'Choke', desc: 'Chumbo mais junto e +40% de alcance' },
-      shotgun_buckshot: { name: 'Chumbo grosso', desc: 'Dano dobrado' },
+      shotgun_buckshot: { name: 'Chumbo grosso', desc: 'Dano ×2,5' },
       shotgun_double_load: { name: 'Carga dupla', desc: 'Recarrega na metade do tempo' },
       shotgun_flaming: {
         name: 'Cartucho incendiário',
@@ -261,11 +261,30 @@ export const strings = {
       shotgun_wildfire: { name: 'Fogo selvagem', desc: 'Zumbis queimando incendeiam os vizinhos' },
       shotgun_explosive: {
         name: 'Cartucho explosivo',
-        desc: 'Explosões 50% maiores e com o dobro de dano',
+        desc: 'Explosões 50% maiores e com 5× o dano',
       },
       shotgun_dragon: {
         name: 'Bafo de dragão',
-        desc: 'Dano dobrado, põe fogo e quem morre queimando explode',
+        desc: 'Dano ×2,7, põe fogo e quem morre queimando explode',
+      },
+      smg_ext_mag: { name: 'Pente estendido', desc: '+10 balas no pente' },
+      smg_grip: { name: 'Empunhadura', desc: '−30% de dispersão' },
+      smg_hollow_points: { name: 'Ponta oca', desc: 'Dano ×3,5' },
+      smg_quick_hands: { name: 'Mãos rápidas', desc: 'Recarrega 40% mais rápido' },
+      smg_ricochet: { name: 'Ricochete', desc: 'A bala pula para mais 1 zumbi' },
+      smg_turbo: { name: 'Gatilho turbo', desc: '+30% de cadência' },
+      smg_drum: { name: 'Tambor', desc: 'Pente de 60 balas' },
+      smg_frenzy: {
+        name: 'Frenesi',
+        desc: 'Cada abate dá +5% de cadência (até +50%), some após 2 s sem abater',
+      },
+      smg_shock: {
+        name: 'Munição de choque',
+        desc: '10% de chance de atordoar e dar choque em mais 3 zumbis',
+      },
+      smg_storm: {
+        name: 'Tempestade de balas',
+        desc: 'Dano ×4, pente de 80, ricocheteia 3 vezes e a cada 100 abates 5 s sem gastar bala',
       },
     } as Record<string, { name: string; desc: string }>,
   },

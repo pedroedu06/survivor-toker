@@ -49,6 +49,11 @@ export function updateEnemies(world: World, dt: number): void {
     e.prevX = e.x
     e.prevZ = e.z
     e.attacking = false
+    // Stunned by a shock arc (SMG mod): stands still, no attack.
+    if (e.stunTimer > 0) {
+      e.stunTimer -= dt
+      continue
+    }
     // Knocked back by a melee hit: slides away and, while the push is strong, does nothing else.
     if (e.kbX !== 0 || e.kbZ !== 0) {
       const kb = Math.hypot(e.kbX, e.kbZ)

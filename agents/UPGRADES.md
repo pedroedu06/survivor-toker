@@ -2,7 +2,7 @@
 
 [idea] Draft for the user to review. Every number is a guess.
 
-**Rifles and shotguns: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
+**Rifles, shotguns and SMGs: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
 
 Each class has 10 mod slots on the existing weapon track (see "Weapon mods" in `DESIGN.md`): one every 5 levels, bought with coins. Melee weapons are left out for now.
 
@@ -42,7 +42,7 @@ Identity: fire first, then spreading fire, then explosions.
 | 45 | 900 | Explosive shells | one area explosion per shot |
 | 50 | 1000 | **Dragon's breath** | cone of fire; zombies that die burning explode |
 
-## SMGs (SMG, Uzi)
+## SMGs (SMG, Uzi) — implemented
 
 Identity: a huge number of bullets that bounce and chain.
 

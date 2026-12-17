@@ -180,12 +180,24 @@ export type ModId =
   | 'shotgun_wildfire'
   | 'shotgun_explosive'
   | 'shotgun_dragon'
+  | 'smg_ext_mag'
+  | 'smg_grip'
+  | 'smg_hollow_points'
+  | 'smg_quick_hands'
+  | 'smg_ricochet'
+  | 'smg_turbo'
+  | 'smg_drum'
+  | 'smg_frenzy'
+  | 'smg_shock'
+  | 'smg_storm'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
   magMul?: number
   /** Extra rounds in the magazine (after `magMul`). */
   magAdd?: number
+  /** Magazine of at least this many rounds (applied after the other magazine mods). */
+  magSet?: number
   /** Extra projectiles per shot (shotgun pellets). */
   pelletsAdd?: number
   /** Pellet fan width multiplier (< 1 = tighter). */
@@ -239,7 +251,7 @@ const rifleMods: readonly ModDef[] = [
 const shotgunMods: readonly ModDef[] = [
   { id: 'shotgun_ext_tube', level: 5, effect: { magAdd: 3 } },
   { id: 'shotgun_choke', level: 10, effect: { fanMul: 0.55, lifetimeMul: 1.4 } },
-  { id: 'shotgun_buckshot', level: 15, effect: { damageMul: 2 } },
+  { id: 'shotgun_buckshot', level: 15, effect: { damageMul: 2.5 } },
   { id: 'shotgun_double_load', level: 20, effect: { reloadMul: 0.5 } },
   { id: 'shotgun_flaming', level: 25, effect: { special: { burnTime: 3, burnShare: 0.04 } } },
   { id: 'shotgun_kick', level: 30, effect: { knockbackAdd: 10 } },
@@ -249,13 +261,46 @@ const shotgunMods: readonly ModDef[] = [
     level: 40,
     effect: { special: { burnTime: 3, burnShare: 0.04, burnSpread: true } },
   },
-  { id: 'shotgun_explosive', level: 45, effect: { blastRadiusMul: 1.5, blastDamageMul: 2 } },
+  { id: 'shotgun_explosive', level: 45, effect: { blastRadiusMul: 1.5, blastDamageMul: 5 } },
   {
     id: 'shotgun_dragon',
     level: 50,
-    effect: { damageMul: 2, special: { burnTime: 3, burnShare: 0.04, burnBlastMul: 2 } },
+    effect: { damageMul: 2.7, special: { burnTime: 3, burnShare: 0.04, burnBlastMul: 2 } },
   },
 ]
+
+/** SMGs (SMG, Uzi): a storm of bullets that bounce and chain. */
+const smgMods: readonly ModDef[] = [
+  { id: 'smg_ext_mag', level: 5, group: 'mag', effect: { magAdd: 10 } },
+  { id: 'smg_grip', level: 10, effect: { spreadMul: 0.7 } },
+  { id: 'smg_hollow_points', level: 15, effect: { damageMul: 3.5 } },
+  { id: 'smg_quick_hands', level: 20, effect: { reloadMul: 0.6 } },
+  { id: 'smg_ricochet', level: 25, effect: { special: { ricochet: 1 } } },
+  { id: 'smg_turbo', level: 30, effect: { fireRateMul: 1.3 } },
+  { id: 'smg_drum', level: 35, group: 'mag', effect: { magSet: 60 } },
+  {
+    id: 'smg_frenzy',
+    level: 40,
+    effect: { special: { frenzyPerKill: 0.05, frenzyMax: 0.5 } },
+  },
+  { id: 'smg_shock', level: 45, effect: { special: { shockChance: 0.1 } } },
+  {
+    id: 'smg_storm',
+    level: 50,
+    effect: { damageMul: 4, magSet: 80, special: { ricochet: 3, stormEvery: 100 } },
+  },
+]
+
+/** Ricochet: a bounce looks for the next zombie within this range (m). */
+export const RICOCHET_RANGE = 7
+/** Frenzy: the bonus is lost after this many seconds without a kill. */
+export const FRENZY_TIME = 2
+/** Shock rounds: zombies the arc jumps to, its range (m), and the stun (s) it gives. */
+export const SHOCK_ARCS = 3
+export const SHOCK_RANGE = 4
+export const SHOCK_STUN = 0.8
+/** Bullet storm: seconds without spending ammo every `stormEvery` kills. */
+export const STORM_TIME = 5
 
 /** Seconds a Wildfire spread lasts on the zombie it catches. */
 export const BURN_SPREAD_TIME = 3
@@ -272,6 +317,7 @@ export const BURSTS_PER_STEP = 16
 export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
   rifle: rifleMods,
   shotgun: shotgunMods,
+  smg: smgMods,
 }
 
 /** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
@@ -333,6 +379,11 @@ const NO_SPECIAL: WeaponSpecial = {
   burnShare: 0,
   burnSpread: false,
   burnBlastMul: 0,
+  ricochet: 0,
+  frenzyPerKill: 0,
+  frenzyMax: 0,
+  shockChance: 0,
+  stormEvery: 0,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */
@@ -358,7 +409,9 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
   if (mods.length === 0) return def
   const out: WeaponDef = { ...def }
   let special: WeaponSpecial | undefined
+  let magSet = 0
   for (const { effect: e } of mods) {
+    if (e.magSet) magSet = Math.max(magSet, e.magSet)
     if (e.magMul) out.magSize = Math.round(out.magSize * e.magMul)
     if (e.magAdd) out.magSize += e.magAdd
     if (e.pelletsAdd) out.pellets += e.pelletsAdd
@@ -375,6 +428,7 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
     if (e.pierceArmor) out.pierceArmor = true
     if (e.special) special = mergeSpecial(special ?? NO_SPECIAL, e.special)
   }
+  out.magSize = Math.max(out.magSize, magSet)
   if (special) out.special = special
   return out
 }

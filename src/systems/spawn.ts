@@ -77,6 +77,7 @@ export function spawnEnemy(world: World, forcedKind?: number): boolean {
   e.kbX = e.kbZ = 0
   e.wanderX = e.wanderZ = e.wanderTimer = 0
   e.marks = 0
+  e.stunTimer = 0
   clearBurn(e)
   e.idle = false
   // The werewolf enters howling (stands still, no attacks) before it hunts.

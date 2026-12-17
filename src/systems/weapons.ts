@@ -1,5 +1,6 @@
 import type { World } from '../core/world'
 import type { Rarity } from '../data/box'
+import { FRENZY_TIME, STORM_TIME } from '../data/weaponMods'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
@@ -35,6 +36,7 @@ export function updateWeapons(
   const w = world.weapon
 
   if (toggleAuto) p.autoFire = !p.autoFire
+  updateSmgMods(world, dt)
   if (p.swapTimer > 0) {
     p.swapTimer -= dt
     if (p.swapTimer < 0) p.swapTimer = 0
@@ -66,7 +68,7 @@ export function updateWeapons(
   if (p.fireCooldown > 0) return
 
   // Keep the remainder so the fire rate does not drift with the step size.
-  const rate = effectiveFireRate(world)
+  const rate = effectiveFireRate(world) * (1 + p.frenzy)
   p.fireCooldown += 1 / rate
   if (p.fireCooldown < 0) p.fireCooldown = 0
   p.shots++
@@ -78,7 +80,8 @@ export function updateWeapons(
     p.swingZ = p.facingZ
     return
   }
-  p.ammo--
+  // Bullet storm: while it lasts, shots cost no ammo.
+  if (p.stormTimer <= 0) p.ammo--
 
   const baseAngle = Math.atan2(p.facingZ, p.facingX)
   let damage = effectiveDamage(world)
@@ -87,7 +90,10 @@ export function updateWeapons(
   let blastDamage = effectiveBlastDamage(world)
   let blastRadius = w.blastRadius
   const sp = w.special
+  let shock = false
   if (sp) {
+    // Shock rounds: one roll per shot (seeded RNG).
+    if (sp.shockChance > 0 && world.rng.next() < sp.shockChance) shock = true
     // Critical mod: one roll per shot (seeded RNG, so replays agree).
     if (sp.critChance > 0 && world.rng.next() < sp.critChance) damage *= sp.critMul
     // Overload mod: every Nth shot of the run explodes on hit.
@@ -102,7 +108,7 @@ export function updateWeapons(
   for (let k = 0; k < w.pellets; k++) {
     const spread = w.spreadDeg > 0 ? world.rng.range(-w.spreadDeg, w.spreadDeg) * DEG : 0
     const angle = baseAngle + (k - (w.pellets - 1) / 2) * fan + spread
-    fireProjectile(
+    const slot = fireProjectile(
       world,
       w,
       p.x + p.facingX * w.spawnOffset,
@@ -116,6 +122,43 @@ export function updateWeapons(
       index,
       blastRadius,
     )
+    const pr = world.projectiles[slot]
+    if (pr) pr.shock = shock
+  }
+}
+
+/**
+ * SMG mods that follow kills: Frenzy (each kill of the run adds fire rate, lost after
+ * `FRENZY_TIME` s without one) and Bullet storm (every `stormEvery` kills, `STORM_TIME` s
+ * without spending ammo). Kills count while the modded weapon is in hand.
+ */
+function updateSmgMods(world: World, dt: number): void {
+  const p = world.player
+  const sp = world.weapon.special
+  const newKills = world.kills - p.frenzyKills
+  p.frenzyKills = world.kills
+  if (p.stormTimer > 0) p.stormTimer = Math.max(0, p.stormTimer - dt)
+  if (!sp) {
+    p.frenzy = 0
+    return
+  }
+  if (sp.frenzyPerKill > 0 && newKills > 0) {
+    p.frenzy = Math.min(sp.frenzyMax, p.frenzy + sp.frenzyPerKill * newKills)
+    p.frenzyTimer = FRENZY_TIME
+  } else if (p.frenzyTimer > 0) {
+    p.frenzyTimer -= dt
+    if (p.frenzyTimer <= 0) {
+      p.frenzyTimer = 0
+      p.frenzy = 0
+    }
+  }
+  if (sp.frenzyPerKill <= 0) p.frenzy = 0
+  if (sp.stormEvery > 0 && newKills > 0) {
+    p.stormKills += newKills
+    if (p.stormKills >= sp.stormEvery) {
+      p.stormKills -= sp.stormEvery
+      p.stormTimer = STORM_TIME
+    }
   }
 }
 
@@ -168,7 +211,7 @@ export function equipWeapon(world: World, def: WeaponDef, rarity: Rarity = 'comm
 
 /**
  * Puts one projectile of weapon `w` in flight from (x, z) along (dx, dz). Shared by the player
- * and the dev ally bots. Pool full: the pellet is skipped.
+ * and the dev ally bots. Returns its pool slot; pool full: the pellet is skipped (-1).
  */
 export function fireProjectile(
   world: World,
@@ -183,11 +226,11 @@ export function fireProjectile(
   pierceArmor: boolean,
   index: number,
   blastRadius = w.blastRadius,
-): void {
+): number {
   const slot = findFreeProjectile(world)
-  if (slot < 0) return // Pool full: skip this pellet.
+  if (slot < 0) return -1 // Pool full: skip this pellet.
   const proj = world.projectiles[slot]
-  if (!proj) return
+  if (!proj) return -1
   proj.active = true
   proj.x = proj.prevX = x
   proj.z = proj.prevZ = z
@@ -207,9 +250,12 @@ export function fireProjectile(
   proj.burnShare = w.special?.burnShare ?? 0
   proj.burnSpread = w.special?.burnSpread ?? false
   proj.burnBlast = damage * (w.special?.burnBlastMul ?? 0)
+  proj.bounceLeft = w.special?.ricochet ?? 0
+  proj.shock = false
   proj.weapon = index
   proj.hit0 = proj.hit1 = proj.hit2 = proj.hit3 = 0
   world.activeProjectiles++
+  return slot
 }
 
 function findFreeProjectile(world: World): number {

@@ -405,6 +405,144 @@ def m_sg_dragon():
         ico(f"drg_spark{i}", 0.12, (0.1, y, z), GOLD_GLOW, sub=1)
 
 
+def smg_round(prefix, loc, scale=1.0, rot=(0, 0, 0), tip=COPPER):
+    """Short pistol-caliber round (SMG): squat brass case, round-nose bullet."""
+    s = scale
+    parts = [
+        cyl(prefix + "_case", 0.13 * s, 0.4 * s, (0, 0, 0.2 * s), BRASS),
+        cyl(prefix + "_rim", 0.135 * s, 0.04 * s, (0, 0, 0.02 * s), BRASS),
+        cyl(prefix + "_bullet", 0.12 * s, 0.18 * s, (0, 0, 0.49 * s), tip),
+        ico(prefix + "_nose", 0.12 * s, (0, 0, 0.58 * s), tip, sub=2),
+    ]
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for p in parts:
+        p.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def stick_mag(prefix, loc, length=1.6, material=METAL):
+    """Straight stick magazine (SMG), standing along -Z."""
+    x, y, z = loc
+    box(prefix + "_body", (0.26, 0.5, length), (x, y, z - length / 2), material, bevel=0.03)
+    box(prefix + "_base", (0.3, 0.56, 0.08), (x, y, z - length - 0.04), POLY, bevel=0.02)
+    smg_round(prefix + "_r", (x, y + 0.04, z + 0.08), 0.5, rot=(math.pi / 2, 0, 0))
+
+
+def bolt(prefix, pts, x=0.1, thick=0.12, material=None):
+    """Zig-zag lightning bolt through (y, z) points."""
+    for i in range(len(pts) - 1):
+        (y0, z0), (y1, z1) = pts[i], pts[i + 1]
+        L = math.hypot(y1 - y0, z1 - z0)
+        a = math.atan2(y1 - y0, z1 - z0)
+        box(f"{prefix}{i}", (0.06, thick, L + 0.06), (x, (y0 + y1) / 2, (z0 + z1) / 2),
+            material or CYAN_GLOW, rot=(-a, 0, 0))
+
+
+def m_smg_ext_mag():
+    coll("mod_smg_ext_mag")
+    stick_mag("sext", (0, 0, 1.1), 2.3)
+    box("sext_band", (0.3, 0.54, 0.1), (0, 0, 0.2), GREEN_GLOW, bevel=0.01)
+    box("sext_plus_h", (0.04, 0.34, 0.09), (0.18, -0.55, -0.4), GREEN_GLOW)
+    box("sext_plus_v", (0.04, 0.09, 0.34), (0.18, -0.55, -0.4), GREEN_GLOW)
+
+
+def m_smg_grip():
+    coll("mod_smg_grip")
+    box("grip_rail", (0.36, 1.8, 0.18), (0, 0, 0.75), METAL_L, bevel=0.03)
+    for i in range(6):
+        box(f"grip_tooth{i}", (0.38, 0.12, 0.08), (0, -0.75 + i * 0.3, 0.88), METAL)
+    cyl("grip_post", 0.25, 1.4, (0, 0, -0.05), POLY, r2=0.3)
+    for i in range(4):
+        torus(f"grip_ring{i}", 0.27, 0.04, (0, 0, 0.35 - i * 0.3), METAL_L)
+    cyl("grip_cap", 0.32, 0.12, (0, 0, -0.8), METAL)
+
+
+def m_smg_hollow_points():
+    coll("mod_smg_hollow_points")
+    smg_round("hp_a", (0, 0, -0.8), 2.4)
+    torus("hp_hole", 0.13, 0.05, (0, 0, 0.7), RED_GLOW)
+    smg_round("hp_b", (0.45, 0.45, -0.8), 1.6)
+    smg_round("hp_c", (-0.45, 0.5, -0.8), 1.6)
+
+
+def m_smg_quick_hands():
+    coll("mod_smg_quick_hands")
+    stick_mag("qh", (0, 0.2, 0.75), 1.6)
+    for i in range(3):
+        y = -0.45 - i * 0.32
+        box(f"qh_chev{i}a", (0.06, 0.32, 0.08), (0.05, y, 0.05), CYAN_GLOW, rot=(-0.7, 0, 0))
+        box(f"qh_chev{i}b", (0.06, 0.32, 0.08), (0.05, y, -0.15), CYAN_GLOW, rot=(0.7, 0, 0))
+
+
+def m_smg_ricochet():
+    coll("mod_smg_ricochet")
+    box("ric_wall", (0.5, 0.2, 1.8), (0, 0.9, 0), METAL_L, bevel=0.04)
+    smg_round("ric_r", (0, -0.9, -0.55), 1.2, rot=(-0.9, 0, 0))
+    pts = [(-0.55, -0.15), (0.75, 0.25), (-0.4, 0.95)]
+    for i in range(len(pts) - 1):
+        (y0, z0), (y1, z1) = pts[i], pts[i + 1]
+        L = math.hypot(y1 - y0, z1 - z0)
+        a = math.atan2(y1 - y0, z1 - z0)
+        box(f"ric_path{i}", (0.05, 0.07, L), (0.1, (y0 + y1) / 2, (z0 + z1) / 2), GOLD_GLOW, rot=(-a, 0, 0))
+    ico("ric_spark", 0.14, (0.1, 0.75, 0.25), GOLD_GLOW, sub=0)
+
+
+def m_smg_turbo():
+    coll("mod_smg_turbo")
+    box("turbo_frame", (0.3, 1.6, 0.3), (0, 0.2, 0.5), POLY, bevel=0.05)
+    torus("turbo_guard", 0.5, 0.07, (0, 0.1, -0.05), METAL_L, rot=(0, math.pi / 2, 0))
+    for i in range(8):
+        box(f"turbo_blade{i}", (0.14, 0.12, 0.1), (0, 0.2 - 0.012 * i * i, 0.33 - i * 0.07), BRASS,
+            rot=(0.16 * i, 0, 0))
+    for i in range(3):
+        ico(f"turbo_b{i}", 0.12, (0.0, -0.9 - i * 0.45, 0.45), COPPER, sub=2)
+        box(f"turbo_trail{i}", (0.04, 0.3, 0.05), (0.0, -0.7 - i * 0.45, 0.45), ORANGE_GLOW)
+
+
+def m_smg_drum():
+    coll("mod_smg_drum")
+    cyl("sdrum_body", 0.8, 0.5, (0, 0, -0.35), METAL, rot=(0, math.pi / 2, 0), verts=32)
+    cyl("sdrum_cap", 0.55, 0.56, (0, 0, -0.35), METAL_L, rot=(0, math.pi / 2, 0), verts=32)
+    cyl("sdrum_hub", 0.16, 0.62, (0, 0, -0.35), BRASS, rot=(0, math.pi / 2, 0), verts=16)
+    box("sdrum_feed", (0.26, 0.42, 0.8), (0, 0.0, 0.6), METAL, bevel=0.03)
+    smg_round("sdrum_r", (0, 0.05, 1.0), 0.5, rot=(math.pi / 2, 0, 0))
+
+
+def m_smg_frenzy():
+    coll("mod_smg_frenzy")
+    # Skull-ish kill mark with rising bars (more kills, more speed).
+    ico("fr_skull", 0.5, (0, -0.55, 0.35), STEEL, sub=2)
+    box("fr_eye_l", (0.1, 0.14, 0.14), (0.42, -0.72, 0.42), RED_GLOW)
+    box("fr_eye_r", (0.1, 0.14, 0.14), (0.42, -0.38, 0.42), RED_GLOW)
+    for i in range(4):
+        h = 0.4 + i * 0.35
+        box(f"fr_bar{i}", (0.18, 0.22, h), (0, 0.25 + i * 0.32, -0.8 + h / 2),
+            ORANGE_GLOW if i < 3 else RED_GLOW, bevel=0.02)
+
+
+def m_smg_shock():
+    coll("mod_smg_shock")
+    smg_round("sh_r", (0, 0.35, -1.0), 2.0, tip=CYAN_GLOW)
+    bolt("sh_bolt", [(-0.9, 1.0), (-0.45, 0.35), (-0.75, 0.25), (-0.3, -0.55)])
+    for i, a in enumerate((0.6, 2.2, 3.9, 5.4)):
+        box(f"sh_spark{i}", (0.04, 0.05, 0.3), (0, 0.35 + math.sin(a) * 0.6, 0.3 + math.cos(a) * 0.6),
+            CYAN_GLOW, rot=(-a, 0, 0))
+
+
+def m_smg_storm():
+    coll("mod_smg_storm")
+    for i in range(9):
+        a = i * 0.7
+        r = 0.25 + i * 0.09
+        smg_round(f"st_r{i}", (math.sin(a) * r * 0.4, math.cos(a) * r, -0.9 + i * 0.2), 0.6,
+                  rot=(math.cos(a) * 0.8, 0, math.sin(a)))
+    bolt("st_bolt", [(-0.95, 1.1), (-0.6, 0.55), (-0.85, 0.45), (-0.5, -0.1)], material=GOLD_GLOW)
+    torus("st_ring", 0.9, 0.04, (0, 0, 0), ORANGE_GLOW, rot=(0.3, 0, 0))
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -426,6 +564,16 @@ MODELS = [
     ("shotgun_wildfire", m_sg_wildfire),
     ("shotgun_explosive", m_sg_explosive),
     ("shotgun_dragon", m_sg_dragon),
+    ("smg_ext_mag", m_smg_ext_mag),
+    ("smg_grip", m_smg_grip),
+    ("smg_hollow_points", m_smg_hollow_points),
+    ("smg_quick_hands", m_smg_quick_hands),
+    ("smg_ricochet", m_smg_ricochet),
+    ("smg_turbo", m_smg_turbo),
+    ("smg_drum", m_smg_drum),
+    ("smg_frenzy", m_smg_frenzy),
+    ("smg_shock", m_smg_shock),
+    ("smg_storm", m_smg_storm),
 ]
 for _, build in MODELS:
     build()

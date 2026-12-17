@@ -72,6 +72,13 @@ export type Player = {
   reloadTimer: number
   /** Shots fired so far (monotonic; render plays the fire/recoil animation when it changes). */
   shots: number
+  /** SMG Frenzy: fire rate bonus (0.5 = +50%), seconds before it is lost, kills already counted. */
+  frenzy: number
+  frenzyTimer: number
+  frenzyKills: number
+  /** SMG Bullet storm: kills toward the next storm and seconds left without spending ammo. */
+  stormKills: number
+  stormTimer: number
   /** Melee: seconds until the swing in progress hits (0 = none pending) and its direction. */
   swingTimer: number
   swingX: number
@@ -126,6 +133,9 @@ export type Projectile = {
   burnShare: number
   burnSpread: boolean
   burnBlast: number
+  /** Ricochet: jumps left to another zombie; shock: stuns and arcs on hit. */
+  bounceLeft: number
+  shock: boolean
   /** Index in `weaponList`, -1 = turret (render: look of the shot). */
   weapon: number
   /** spawnIds of the zombies it already went through (0 = empty), so it never hits one twice. */
@@ -198,6 +208,8 @@ export type Enemy = {
   marks: number
   /** Health at spawn (burn damage is a share of it). */
   maxHp: number
+  /** Seconds stunned by a shock arc (SMG mod): does not move or attack. */
+  stunTimer: number
   /** Seconds of fire left (shotgun mods; 0 = not burning) and the share of `maxHp` it burns per second. */
   burnTimer: number
   burnShare: number
@@ -409,10 +421,14 @@ export type World = {
    */
   bursts: { x: number; z: number; damage: number }[]
   burstCount: number
+  /** Shock arcs for the render (ring of `MAX_ARCS`, newest at `arcCursor - 1`). */
+  arcs: { x0: number; z0: number; x1: number; z1: number; tick: number }[]
+  arcCursor: number
 }
 
 /** Pending death explosions kept at most (more in the same step are dropped). */
 export const MAX_BURSTS = 64
+export const MAX_ARCS = 32
 
 export type BoxState = {
   timer: number
@@ -503,6 +519,11 @@ function initialPlayer(
     swapTimer: 0,
     reloadTimer: 0,
     shots: 0,
+    frenzy: 0,
+    frenzyTimer: 0,
+    frenzyKills: 0,
+    stormKills: 0,
+    stormTimer: 0,
     swingTimer: 0,
     swingX: 0,
     swingZ: -1,
@@ -531,6 +552,8 @@ export function clearProjectile(p: Projectile): void {
   p.knockback = 0
   p.burnTime = p.burnShare = p.burnBlast = 0
   p.burnSpread = false
+  p.bounceLeft = 0
+  p.shock = false
   p.weapon = -1
   p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
 }
@@ -581,6 +604,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.player = initialPlayer(world.playerDef, world.map, world.weapon, world.loadout)
   for (const p of world.projectiles) clearProjectile(p)
   world.burstCount = 0
+  world.arcCursor = 0
+  for (const a of world.arcs) a.tick = -1000
   for (const r of world.bossRocks) clearBossRock(r)
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
@@ -594,6 +619,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.marks = 0
     clearBurn(e)
     e.maxHp = 0
+    e.stunTimer = 0
     e.idle = false
     e.kind = 0
     e.attacking = false
@@ -765,6 +791,7 @@ export function createWorld(options: WorldOptions = {}): World {
       wanderTimer: 0,
       marks: 0,
       maxHp: 0,
+      stunTimer: 0,
       burnTimer: 0,
       burnShare: 0,
       burnSpread: false,
@@ -861,6 +888,8 @@ export function createWorld(options: WorldOptions = {}): World {
     weaponMods,
     bursts: Array.from({ length: MAX_BURSTS }, () => ({ x: 0, z: 0, damage: 0 })),
     burstCount: 0,
+    arcs: Array.from({ length: MAX_ARCS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, tick: -1000 })),
+    arcCursor: 0,
   }
   resetBase(world)
   return world

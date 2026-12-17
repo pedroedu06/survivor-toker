@@ -81,16 +81,16 @@ describe('shotgun mods: stats', () => {
     expect(w.magSize).toBe(8)
     expect(w.pelletFanDeg).toBeCloseTo(11)
     expect(w.projectileLifetime).toBeCloseTo(0.56)
-    expect(w.damage).toBeCloseTo(3)
+    expect(w.damage).toBeCloseTo(3.75)
     expect(w.reloadTime).toBeCloseTo(2.67 / 2)
     expect(w.pellets).toBe(7)
     const ex = moddedWeapon(shotgun, ['shotgun_explosive'])
     expect(ex.blastRadius).toBeCloseTo(1.8)
-    expect(ex.blastDamage).toBeCloseTo(2)
+    expect(ex.blastDamage).toBeCloseTo(5)
   })
 
-  test('max damage build: buckshot x dragon = x4 per pellet', () => {
-    expect(moddedWeapon(shotgun, ['shotgun_buckshot', 'shotgun_dragon']).damage).toBeCloseTo(6)
+  test('max damage build: buckshot x dragon = ~x6.75 per pellet (about 10)', () => {
+    expect(moddedWeapon(shotgun, ['shotgun_buckshot', 'shotgun_dragon']).damage).toBeCloseTo(10.125)
   })
 
   test('a shot fires the extra pellets', () => {
