@@ -139,6 +139,10 @@ export type Projectile = {
   /** Ricochet: jumps left to another zombie; shock: stuns and arcs on hit. */
   bounceLeft: number
   shock: boolean
+  /** A critical hit (chain shot jumps from it); execution threshold (pistol mods). */
+  crit: boolean
+  critChain: number
+  executeBelow: number
   /** Index in `weaponList`, -1 = turret (render: look of the shot). */
   weapon: number
   /** spawnIds of the zombies it already went through (0 = empty), so it never hits one twice. */
@@ -385,7 +389,7 @@ export type World = {
   hideCells: Uint8Array
   /** Zombie navigation (flow field toward the player). */
   nav: NavGrid
-  /** Mystery Box keys (dropped by bosses later; see `BOX_INFINITE_KEYS`). */
+  /** Mystery Box keys: each boss drops one (`BOSS_KEY_DROP`); DEV starts with `DEV_KEYS`. */
   keys: number
   /** Day (UTC index) the run was started on: picks the daily box pool. */
   boxDay: number
@@ -442,6 +446,10 @@ export type BoxState = {
   prize: BoxEntry | null
   /** Boxes opened this run (the render starts the roulette when it changes). */
   opened: number
+  /** Round whose intermission already had its opening (one per intermission; 0 = none yet). */
+  openedRound: number
+  /** DEV (`boxFree` dev command): no one-per-intermission limit. */
+  free: boolean
 }
 
 export type WorldOptions = {
@@ -562,6 +570,8 @@ export function clearProjectile(p: Projectile): void {
   p.bounceLeft = 0
   p.shock = false
   p.hpShare = p.killBlast = 0
+  p.crit = false
+  p.critChain = p.executeBelow = 0
   p.weapon = -1
   p.hit0 = p.hit1 = p.hit2 = p.hit3 = 0
 }
@@ -763,7 +773,7 @@ function createWeaponKills(): Record<WeaponId, number> {
 }
 
 function initialBox(): BoxState {
-  return { timer: 0, prize: null, opened: 0 }
+  return { timer: 0, prize: null, opened: 0, openedRound: 0, free: false }
 }
 
 export function createWorld(options: WorldOptions = {}): World {

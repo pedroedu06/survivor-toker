@@ -1,5 +1,6 @@
 import { clearBossRock, type World } from '../core/world'
 import { RARITY_ORDER, type Rarity } from '../data/box'
+import { boxWeapon } from '../data/boxBuilds'
 import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF } from '../data/enemies'
 import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
@@ -29,14 +30,15 @@ import { equipWeapon } from './weapons'
  *   turret:<side>        place a free turret (n/e/s/w)
  *   weapon:<id>          put a weapon in its loadout slot (full magazine) and equip it
  *   keys:N               add N Mystery Box keys
+ *   boxFree              no one-opening-per-intermission limit (DEV)
  *   bots:N               N dev ally bots (0-3; roam near the player and shoot, immortal)
- *   box:<id>:<rarity>    give a weapon as if won from the box (rarity default common)
+ *   box:<id>:<rarity>[:<build>]  give a weapon as if won from the box (default common, build 0)
  * Unknown commands are ignored.
  */
 export function applyDevCommands(world: World, commands: string): void {
   if (!commands) return
   for (const raw of commands.split(';')) {
-    const [name = '', arg = '', arg2 = ''] = raw.trim().split(':')
+    const [name = '', arg = '', arg2 = '', arg3 = ''] = raw.trim().split(':')
     const n = Number(arg)
     switch (name) {
       case 'coins':
@@ -128,6 +130,9 @@ export function applyDevCommands(world: World, commands: string): void {
         if (def) equipWeapon(world, def)
         break
       }
+      case 'boxFree':
+        world.box.free = true
+        break
       case 'keys':
         if (Number.isFinite(n)) world.keys = Math.max(0, world.keys + Math.trunc(n))
         break
@@ -136,7 +141,7 @@ export function applyDevCommands(world: World, commands: string): void {
         const rarity = (RARITY_ORDER as readonly string[]).includes(arg2)
           ? (arg2 as Rarity)
           : 'common'
-        if (def) equipWeapon(world, def, rarity)
+        if (def) equipWeapon(world, boxWeapon(def, rarity, Number(arg3) || 0), rarity)
         break
       }
       case 'potions':

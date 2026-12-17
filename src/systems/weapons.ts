@@ -1,6 +1,12 @@
 import type { World } from '../core/world'
 import type { Rarity } from '../data/box'
-import { FRENZY_TIME, RAIL_TRAIL_MAX, RAIL_TRAIL_TIME, STORM_TIME } from '../data/weaponMods'
+import {
+  AKIMBO_GAP,
+  FRENZY_TIME,
+  RAIL_TRAIL_MAX,
+  RAIL_TRAIL_TIME,
+  STORM_TIME,
+} from '../data/weaponMods'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
 import {
@@ -91,11 +97,15 @@ export function updateWeapons(
   let blastRadius = w.blastRadius
   const sp = w.special
   let shock = false
+  let crit = false
   if (sp) {
     // Shock rounds: one roll per shot (seeded RNG).
     if (sp.shockChance > 0 && world.rng.next() < sp.shockChance) shock = true
     // Critical mod: one roll per shot (seeded RNG, so replays agree).
-    if (sp.critChance > 0 && world.rng.next() < sp.critChance) damage *= sp.critMul
+    if (sp.critChance > 0 && world.rng.next() < sp.critChance) {
+      damage *= sp.critMul
+      crit = true
+    }
     // Overload mod: every Nth shot of the run explodes on hit.
     if (sp.explosiveEvery > 0 && p.shots % sp.explosiveEvery === 0) {
       blastRadius = Math.max(blastRadius, sp.explosiveRadius)
@@ -105,14 +115,17 @@ export function updateWeapons(
   const index = weaponIndex(w.id)
   // Spawn along the aim (not the pellet direction) so the fan opens from the muzzle.
   const fan = w.pellets > 1 ? (w.pelletFanDeg * DEG) / (w.pellets - 1) : 0
+  const akimbo = sp?.akimbo === true
   for (let k = 0; k < w.pellets; k++) {
     const spread = w.spreadDeg > 0 ? world.rng.range(-w.spreadDeg, w.spreadDeg) * DEG : 0
-    const angle = baseAngle + (k - (w.pellets - 1) / 2) * fan + spread
+    // Akimbo: the bullets leave side by side (one per pistol), same direction.
+    const side = akimbo ? (k - (w.pellets - 1) / 2) * AKIMBO_GAP : 0
+    const angle = baseAngle + (akimbo ? 0 : (k - (w.pellets - 1) / 2) * fan) + spread
     const slot = fireProjectile(
       world,
       w,
-      p.x + p.facingX * w.spawnOffset,
-      p.z + p.facingZ * w.spawnOffset,
+      p.x + p.facingX * w.spawnOffset - p.facingZ * side,
+      p.z + p.facingZ * w.spawnOffset + p.facingX * side,
       Math.cos(angle),
       Math.sin(angle),
       damage,
@@ -123,7 +136,10 @@ export function updateWeapons(
       blastRadius,
     )
     const pr = world.projectiles[slot]
-    if (pr) pr.shock = shock
+    if (pr) {
+      pr.shock = shock
+      pr.crit = crit
+    }
   }
   // Railgun: the shot leaves a burning trail along its whole path.
   if (sp?.railTrail) {
@@ -267,6 +283,9 @@ export function fireProjectile(
   proj.burnBlast = damage * (w.special?.burnBlastMul ?? 0)
   proj.bounceLeft = w.special?.ricochet ?? 0
   proj.hpShare = w.special?.hpShare ?? 0
+  proj.crit = false
+  proj.critChain = w.special?.critChain ?? 0
+  proj.executeBelow = w.special?.executeBelow ?? 0
   proj.killBlast = damage * (w.special?.killBlastMul ?? 0)
   proj.shock = false
   proj.weapon = index

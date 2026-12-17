@@ -1,9 +1,13 @@
 import type { World } from '../core/world'
 import { BOX_ROLL_TIME, type BoxEntry, RARITIES, RARITY_ORDER } from '../data/box'
+import { boxBuildFor } from '../data/boxBuilds'
+import { MAX_EQUIPPED_MODS } from '../data/weaponMods'
+import { getWeapon } from '../data/weapons'
 import { boxBlock } from '../systems/box'
 import { el, pressButton, setText } from './dom'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
+import { modIconUrl } from './modIcon'
 import { strings } from './strings'
 import { weaponIconUrl } from './weaponBar'
 
@@ -43,6 +47,15 @@ export function createBoxHud(parent: HTMLElement, arc: HTMLElement, onOpen: () =
   const track = el('div', 'box-track', windowEl)
   el('div', 'box-line', windowEl)
   const result = el('div', 'box-result', roulette)
+  // The prize's rarity build, as mod icons under the result (none for melee).
+  const modsRow = el('div', 'box-mods', roulette)
+  const modImgs = Array.from({ length: MAX_EQUIPPED_MODS }, () => {
+    const img = el('img', 'box-mod', modsRow)
+    img.alt = ''
+    img.draggable = false
+    img.hidden = true
+    return img
+  })
   const cards = Array.from({ length: CARDS }, () => {
     const card = el('div', 'box-card', track)
     const icon = el('img', 'box-card-icon', card)
@@ -74,6 +87,20 @@ export function createBoxHud(parent: HTMLElement, arc: HTMLElement, onOpen: () =
     }
   }
 
+  const showBuild = (entry: BoxEntry) => {
+    const def = getWeapon(entry.weapon)
+    const ids = def ? boxBuildFor(def, entry.rarity, entry.build) : []
+    modImgs.forEach((img, i) => {
+      const id = ids[i]
+      const url = id ? modIconUrl(id) : ''
+      if (url) img.src = url
+      img.hidden = !url
+      img.title = id ? (strings.arsenal.modDefs[id]?.name ?? id) : ''
+    })
+    modsRow.hidden = ids.length === 0
+    modsRow.style.setProperty('--rarity', RARITIES[entry.rarity].color)
+  }
+
   return {
     update(world, now) {
       const box = world.box
@@ -83,12 +110,22 @@ export function createBoxHud(parent: HTMLElement, arc: HTMLElement, onOpen: () =
 
       // ---- Prompt ----
       const block = boxBlock(world)
-      const showPrompt = block === null || block === 'noKey'
+      // Near the box in the intermission: open, or a greyed button (no key / already opened).
+      const showPrompt = block === null || block === 'noKey' || block === 'usedThisBreak'
       const promptKey = showPrompt ? `${block}|${world.keys}` : ''
       if (promptKey !== shownPrompt) {
         shownPrompt = promptKey
         prompt.hidden = !showPrompt
-        prompt.disabled = block === 'noKey'
+        prompt.disabled = block !== null
+        const label =
+          block === 'usedThisBreak'
+            ? strings.boxUsedThisBreak
+            : block === 'noKey'
+              ? strings.boxNoKey
+              : strings.openBox
+        prompt.setAttribute('aria-label', label)
+        prompt.title = label
+        prompt.textContent = block === 'usedThisBreak' ? strings.boxUsed : strings.open
       }
 
       // ---- Roulette ----
@@ -98,6 +135,8 @@ export function createBoxHud(parent: HTMLElement, arc: HTMLElement, onOpen: () =
         fill(world.boxPool, prize)
         rolling = true
         lastCard = -1
+        // A new roll right after the last one: its result timer must not close this roulette.
+        resultUntil = 0
         // Land somewhere inside the prize card, not always dead center (UI only).
         jitter = (Math.random() - 0.5) * 0.7
         roulette.classList.add('show')
@@ -125,6 +164,7 @@ export function createBoxHud(parent: HTMLElement, arc: HTMLElement, onOpen: () =
             roulette.classList.add('done')
             result.style.setProperty('--rarity', RARITIES[prize.rarity].color)
             result.textContent = `${strings.rarity[prize.rarity]} · ${strings.weapons[prize.weapon] ?? prize.weapon}`
+            showBuild(prize)
             haptics.success()
           }
           resultUntil = now + RESULT_MS
@@ -152,7 +192,7 @@ function pickVisual(pool: readonly BoxEntry[]): BoxEntry {
     r -= RARITIES[e.rarity].weight / countOf(pool, e)
     if (r < 0) return e
   }
-  return pool[0] ?? { weapon: 'pistol', rarity: RARITY_ORDER[0] ?? 'common' }
+  return pool[0] ?? { weapon: 'pistol', rarity: RARITY_ORDER[0] ?? 'common', build: 0 }
 }
 
 function countOf(pool: readonly BoxEntry[], e: BoxEntry): number {

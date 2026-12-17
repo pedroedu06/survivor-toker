@@ -21,6 +21,7 @@ import type { WeaponTemplate } from '../render/weapons'
 import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
+import { modIconUrl } from './modIcon'
 import { strings } from './strings'
 import { weaponIconUrl } from './weaponBar'
 
@@ -85,14 +86,6 @@ const PAGE_STEP = 5
 const TOAST_MS = 1400
 
 const weaponName = (id: string) => strings.weapons[id] ?? id
-
-/** Mod icons rendered from art/weapons/mods.blend (see agents/MODELS.md "Mod icons"). */
-const MOD_ICONS = import.meta.glob<string>('./modIcons/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
-export const modIconUrl = (id: string) => MOD_ICONS[`./modIcons/${id}.png`] ?? ''
 
 const modText = (id: string) => strings.arsenal.modDefs[id] ?? { name: id, desc: '' }
 

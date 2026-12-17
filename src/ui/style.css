@@ -2095,6 +2095,33 @@ button {
   border-color: var(--gold);
 }
 
+/* The prize's rarity build (mod icons), shown with the result. */
+.box-mods {
+  display: flex;
+  gap: calc(6 * var(--u));
+  justify-content: center;
+  visibility: hidden;
+}
+
+.box-mods[hidden] {
+  display: none;
+}
+
+.box-mod {
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  padding: calc(3 * var(--u));
+  border: calc(2 * var(--u)) solid var(--rarity, var(--gold));
+  border-radius: calc(10 * var(--u));
+  background: rgb(8 10 18 / 82%);
+  object-fit: contain;
+}
+
+.box-roulette.done .box-mods {
+  visibility: visible;
+  animation: box-result-pop 260ms ease-out;
+}
+
 @keyframes box-result-pop {
   from {
     transform: scale(0.6);

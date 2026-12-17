@@ -647,6 +647,121 @@ def m_sn_railgun():
     flame("rg_f2", (0.0, -1.5, -0.75), 0.45, 0.16)
 
 
+def pistol(prefix, loc, scale=1.0, rot=(0, 0, 0)):
+    """Small handgun facing -Y: slide, frame, grip, trigger guard."""
+    s = scale
+    parts = [
+        box(prefix + "_slide", (0.28 * s, 1.3 * s, 0.3 * s), (0, 0, 0.2 * s), METAL, bevel=0.03 * s),
+        box(prefix + "_frame", (0.26 * s, 1.0 * s, 0.18 * s), (0, 0.1 * s, -0.04 * s), POLY, bevel=0.02 * s),
+        box(prefix + "_grip", (0.26 * s, 0.36 * s, 0.85 * s), (0, 0.42 * s, -0.45 * s), POLY,
+            rot=(-0.25, 0, 0), bevel=0.04 * s),
+        torus(prefix + "_guard", 0.16 * s, 0.03 * s, (0, 0.02 * s, -0.22 * s), METAL_L,
+              rot=(0, math.pi / 2, 0)),
+        cyl(prefix + "_muzzle", 0.06 * s, 0.05 * s, (0, -0.66 * s, 0.2 * s), STEEL,
+            rot=(math.pi / 2, 0, 0)),
+    ]
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for p in parts:
+        p.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def m_ps_ext_mag():
+    coll("mod_pistol_ext_mag")
+    box("pm_body", (0.26, 0.4, 1.9), (0, 0, 0), METAL, bevel=0.03)
+    box("pm_base", (0.3, 0.46, 0.1), (0, 0, -1.0), POLY, bevel=0.02)
+    smg_round("pm_r", (0, 0.03, 0.95), 0.5, rot=(math.pi / 2, 0, 0))
+    box("pm_band", (0.3, 0.44, 0.1), (0, 0, 0.0), GREEN_GLOW, bevel=0.01)
+    box("pm_plus_h", (0.04, 0.34, 0.09), (0.18, -0.55, -0.5), GREEN_GLOW)
+    box("pm_plus_v", (0.04, 0.09, 0.34), (0.18, -0.55, -0.5), GREEN_GLOW)
+
+
+def m_ps_red_dot():
+    coll("mod_pistol_red_dot")
+    box("rd_base", (0.6, 1.0, 0.2), (0, 0, -0.5), METAL, bevel=0.04)
+    torus("rd_frame", 0.55, 0.1, (0, 0, 0.15), METAL, rot=(math.pi / 2, 0, 0))
+    cyl("rd_glass", 0.5, 0.04, (0, 0, 0.15), CYAN_GLOW, rot=(math.pi / 2, 0, 0))
+    ico("rd_dot", 0.12, (0, -0.1, 0.15), RED_GLOW, sub=2)
+
+
+def m_ps_magnum():
+    coll("mod_pistol_magnum")
+    smg_round("mg_a", (0, 0, -1.0), 2.6, tip=COPPER)
+    smg_round("mg_b", (0.5, 0.5, -1.0), 1.7)
+    smg_round("mg_c", (-0.5, 0.5, -1.0), 1.7)
+
+
+def m_ps_speed_loader():
+    coll("mod_pistol_speed_loader")
+    cyl("sl_body", 0.6, 0.35, (0, 0, -0.4), METAL_L, verts=32)
+    cyl("sl_knob", 0.2, 0.3, (0, 0, -0.7), POLY)
+    for i in range(6):
+        a = i * math.pi / 3
+        smg_round(f"sl_r{i}", (math.cos(a) * 0.38, math.sin(a) * 0.38, -0.25), 1.0)
+    for i in range(3):
+        y = -0.4 + i * 0.32
+        box(f"sl_chev{i}a", (0.06, 0.32, 0.08), (0.05, y, 1.05), CYAN_GLOW, rot=(0.7, 0, 0))
+        box(f"sl_chev{i}b", (0.06, 0.32, 0.08), (0.05, y, 0.85), CYAN_GLOW, rot=(-0.7, 0, 0))
+
+
+def m_ps_headhunter():
+    coll("mod_pistol_headhunter")
+    ico("hh_skull", 0.55, (0, 0, 0.1), STEEL, sub=2)
+    box("hh_eye_l", (0.1, 0.16, 0.16), (0.47, -0.2, 0.18), POLY)
+    box("hh_eye_r", (0.1, 0.16, 0.16), (0.47, 0.2, 0.18), POLY)
+    torus("hh_ring", 0.9, 0.05, (0.3, 0, 0.1), RED_GLOW, rot=(0, math.pi / 2, 0))
+    for i in range(4):
+        a = i * math.pi / 2
+        box(f"hh_tick{i}", (0.06, 0.08, 0.45), (0.3, math.sin(a) * 0.95, 0.1 + math.cos(a) * 0.95),
+            RED_GLOW, rot=(-a, 0, 0))
+
+
+def m_ps_hair_trigger():
+    coll("mod_pistol_hair_trigger")
+    pistol("ht_gun", (0, 0.2, 0.1), 1.5)
+    for i, z in enumerate((0.55, 0.35, 0.15)):
+        box(f"ht_line{i}", (0.05, 0.5, 0.05), (0.0, -1.55, z), GOLD_GLOW)
+
+
+def m_ps_long_barrel():
+    coll("mod_pistol_long_barrel")
+    pistol("lb_gun", (0, 0.6, 0.0), 1.2)
+    cyl("lb_barrel", 0.11, 1.5, (0, -0.8, 0.24), METAL_L, rot=(math.pi / 2, 0, 0))
+    for i in range(4):
+        torus(f"lb_ring{i}", 0.12, 0.025, (0, -0.4 - i * 0.35, 0.24), STEEL, rot=(math.pi / 2, 0, 0))
+    cyl("lb_trace", 0.05, 0.8, (0, -2.0, 0.24), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+
+
+def m_ps_execution():
+    coll("mod_pistol_execution")
+    box("ex_bar", (0.3, 2.0, 0.45), (0, 0, 0.6), POLY, bevel=0.05)
+    box("ex_fill", (0.32, 0.3, 0.35), (0, -0.8, 0.6), RED_GLOW, bevel=0.03)
+    # A skull under the near-empty bar.
+    ico("ex_skull", 0.45, (0, 0, -0.45), STEEL, sub=2)
+    box("ex_eye_l", (0.1, 0.14, 0.14), (0.38, -0.16, -0.38), RED_GLOW)
+    box("ex_eye_r", (0.1, 0.14, 0.14), (0.38, 0.16, -0.38), RED_GLOW)
+
+
+def m_ps_chain_shot():
+    coll("mod_pistol_chain_shot")
+    for i, (y, z) in enumerate(((-0.9, -0.5), (0.0, 0.45), (0.85, -0.35), (0.3, -1.0))):
+        ico(f"cs_node{i}", 0.2, (0, y, z), GOLD_GLOW, sub=1)
+    bolt("cs_a", [(-0.9, -0.5), (-0.5, 0.15), (0.0, 0.45)], material=GOLD_GLOW)
+    bolt("cs_b", [(0.0, 0.45), (0.5, 0.2), (0.85, -0.35)], material=GOLD_GLOW)
+    bolt("cs_c", [(0.85, -0.35), (0.55, -0.7), (0.3, -1.0)], material=GOLD_GLOW)
+
+
+def m_ps_akimbo():
+    coll("mod_pistol_akimbo")
+    pistol("ak_l", (0.3, 0.35, 0.55), 1.15, rot=(0.12, 0, 0))
+    pistol("ak_r", (-0.3, -0.05, -0.55), 1.15, rot=(-0.12, 0, 0))
+    for i, (y, z) in enumerate(((-0.75, 0.83), (-1.15, -0.25))):
+        cyl(f"ak_trace{i}", 0.045, 0.7, (0.0, y, z), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -688,6 +803,16 @@ MODELS = [
     ("sniper_head_burst", m_sn_head_burst),
     ("sniper_crit", m_sn_crit),
     ("sniper_railgun", m_sn_railgun),
+    ("pistol_ext_mag", m_ps_ext_mag),
+    ("pistol_red_dot", m_ps_red_dot),
+    ("pistol_magnum", m_ps_magnum),
+    ("pistol_speed_loader", m_ps_speed_loader),
+    ("pistol_headhunter", m_ps_headhunter),
+    ("pistol_hair_trigger", m_ps_hair_trigger),
+    ("pistol_long_barrel", m_ps_long_barrel),
+    ("pistol_execution", m_ps_execution),
+    ("pistol_chain_shot", m_ps_chain_shot),
+    ("pistol_akimbo", m_ps_akimbo),
 ]
 for _, build in MODELS:
     build()

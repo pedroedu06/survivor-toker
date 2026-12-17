@@ -304,6 +304,28 @@ export const strings = {
         name: 'Railgun',
         desc: 'Dano ×2,5, tiro 2× mais rápido que atravessa tudo e deixa um rastro de fogo',
       },
+      pistol_ext_mag: { name: 'Pente estendido', desc: '+50% de balas no pente' },
+      pistol_red_dot: { name: 'Red dot', desc: '−40% de dispersão' },
+      pistol_magnum: { name: 'Munição magnum', desc: 'Dano ×3' },
+      pistol_speed_loader: { name: 'Carregador rápido', desc: 'Recarrega na metade do tempo' },
+      pistol_headhunter: { name: 'Caçador de cabeças', desc: '25% de chance de dano ×3' },
+      pistol_hair_trigger: { name: 'Gatilho sensível', desc: '+30% de cadência' },
+      pistol_long_barrel: {
+        name: 'Cano longo',
+        desc: 'Atravessa mais 1 zumbi e +30% de alcance',
+      },
+      pistol_execution: {
+        name: 'Execução',
+        desc: 'Mata na hora zumbis com menos de 15% da vida (menos chefes)',
+      },
+      pistol_chain_shot: {
+        name: 'Tiro em cadeia',
+        desc: 'Um acerto crítico pula para mais 3 zumbis',
+      },
+      pistol_akimbo: {
+        name: 'Akimbo',
+        desc: 'Duas pistolas: dano ×2,8, 2 balas por tiro e pente dobrado',
+      },
       smg_storm: {
         name: 'Tempestade de balas',
         desc: 'Dano ×4, pente de 80, ricocheteia 3 vezes e a cada 100 abates 5 s sem gastar bala',
@@ -368,6 +390,9 @@ export const strings = {
   } as Record<string, string>,
   openBox: 'Abrir caixa',
   open: 'Abrir',
+  boxUsed: 'Aberta',
+  boxUsedThisBreak: 'Já abriu a caixa neste intervalo: teste a arma na próxima rodada',
+  boxNoKey: 'Sem chave: cada chefe derrotado dá uma',
   keys: 'Keys da caixa',
   rarity: {
     common: 'Comum',

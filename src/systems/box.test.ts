@@ -8,9 +8,11 @@ import { replayRun } from '../core/replay'
 import { stepWorld } from '../core/step'
 import { createWorld, setBoxDay, type World } from '../core/world'
 import { BOX_POOL_SIZE, BOX_ROLL_TIME, RARITIES, RARITY_ORDER } from '../data/box'
+import { KIND_BRUTE } from '../data/enemies'
 import { startBase } from '../data/maps'
 import { getWeapon, slotOf } from '../data/weapons'
 import { boxBlock, updateBox } from './box'
+import { damageEnemy } from './collision'
 import { startRound } from './rounds'
 import { effectiveDamage, effectiveFireRate } from './weaponStats'
 
@@ -22,6 +24,7 @@ function atBox(day = 7): World {
   world.round.timer = 30
   world.player.x = 0
   world.player.z = -3.6
+  world.keys = 1
   return world
 }
 
@@ -118,7 +121,7 @@ describe('opening the box', () => {
     expect(world.weapon.id).toBe(prize?.weapon ?? world.initialWeapon.id)
   })
 
-  test('rarity is color only: damage and fire rate stay the default ones', () => {
+  test('a melee weapon has no box build yet: damage and fire rate stay the default ones', () => {
     const world = atBox()
     const def = getWeapon('katana')
     if (!def) throw new Error('katana missing')
@@ -128,11 +131,100 @@ describe('opening the box', () => {
     expect(effectiveFireRate(world)).toBe(def.fireRate)
   })
 
+  test('a box prize comes with its rarity build (mythic MP5: 9.8 damage, 80 rounds)', () => {
+    const world = atBox()
+    world.box.prize = { weapon: 'smg', rarity: 'mythic', build: 0 }
+    world.box.timer = FIXED_DT
+    updateBox(world, false, FIXED_DT)
+    expect(world.weapon.id).toBe('smg')
+    expect(world.weapon.damage).toBeCloseTo(9.8)
+    expect(world.weapon.magSize).toBe(80)
+    expect(world.player.ammo).toBe(80)
+  })
+
+  test('dev box command gives the build too (legendary: 4 mods)', () => {
+    const world = atBox()
+    stepWorld(world, { ...createInputState(), dev: 'box:smg:legendary:1' }, FIXED_DT)
+    // Legendary build 1: hollow points, shock, ricochet, drum.
+    expect(world.weapon.damage).toBeCloseTo(0.7 * 3.5)
+    expect(world.weapon.magSize).toBe(60)
+    expect(world.weapon.special?.shockChance).toBeGreaterThan(0)
+  })
+
   test('the daily pool can be changed for a replay', () => {
     const world = atBox(1)
     setBoxDay(world, 2)
     expect(world.boxDay).toBe(2)
     expect(world.boxPool).toEqual(dailyBoxPool(2))
+  })
+})
+
+describe('box keys', () => {
+  test('opening spends a key; without one the box stays shut', () => {
+    const world = atBox()
+    updateBox(world, true, FIXED_DT)
+    expect(world.keys).toBe(0)
+    expect(world.box.opened).toBe(1)
+    roll(world)
+    world.box.openedRound = 0 // as if in another intermission
+    expect(boxBlock(world)).toBe('noKey')
+    updateBox(world, true, FIXED_DT)
+    expect(world.box.opened).toBe(1)
+  })
+
+  test('keys pile up, but only one opening per intermission', () => {
+    const world = atBox()
+    world.keys = 3
+    updateBox(world, true, FIXED_DT)
+    roll(world)
+    expect(boxBlock(world)).toBe('usedThisBreak')
+    updateBox(world, true, FIXED_DT)
+    expect(world.box.opened).toBe(1)
+    expect(world.keys).toBe(2)
+    // Next intermission: open again.
+    world.round.number++
+    expect(boxBlock(world)).toBeNull()
+    updateBox(world, true, FIXED_DT)
+    expect(world.box.opened).toBe(2)
+    expect(world.keys).toBe(1)
+  })
+
+  test('DEV boxFree: open as often as wanted', () => {
+    const world = atBox()
+    stepWorld(world, { ...createInputState(), dev: 'keys:5;boxFree' }, FIXED_DT)
+    world.round.phase = 'intermission'
+    world.round.timer = 30
+    for (let i = 0; i < 3; i++) {
+      updateBox(world, true, FIXED_DT)
+      roll(world)
+    }
+    expect(world.box.opened).toBe(3)
+  })
+
+  test('a new run starts without keys', () => {
+    const world = createWorld({ seed: 1, map: startBase })
+    expect(world.keys).toBe(0)
+  })
+
+  test('each boss killed drops one key; a normal zombie none', () => {
+    const world = createWorld({ seed: 1, map: startBase })
+    startRound(world, 1)
+    const e = world.enemies[0]
+    const b = world.enemies[1]
+    if (!e || !b) throw new Error('no slots')
+    for (const [z, kind] of [
+      [e, 0],
+      [b, KIND_BRUTE],
+    ] as const) {
+      z.active = true
+      z.hp = 1
+      z.kind = kind
+      world.activeEnemies++
+    }
+    damageEnemy(world, e, 5)
+    expect(world.keys).toBe(0)
+    damageEnemy(world, b, 5)
+    expect(world.keys).toBe(1)
   })
 })
 
@@ -145,7 +237,7 @@ describe('box in a recorded run', () => {
     const input = createInputState()
     for (let t = 0; t < 60 * 9; t++) {
       Object.assign(input, createInputState())
-      if (t === 1) input.dev = 'round:1'
+      if (t === 1) input.dev = 'round:1;keys:1'
       if (t === 2) input.dev = 'endRound'
       if (t > 3 && t < 70) input.moveZ = -1
       if (t === 90) input.openBox = true
@@ -155,6 +247,7 @@ describe('box in a recorded run', () => {
     }
     expect(world.box.opened).toBe(1)
     expect(world.box.timer).toBe(0)
+    expect(world.keys).toBe(0)
     const log = rec.export(world.tick, worldChecksum(world), 'test')
     expect(log.day).toBe(321)
     expect(log.c.some((c) => c[10] === 1)).toBe(true)

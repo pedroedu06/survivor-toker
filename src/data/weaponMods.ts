@@ -200,6 +200,16 @@ export type ModId =
   | 'sniper_head_burst'
   | 'sniper_crit'
   | 'sniper_railgun'
+  | 'pistol_ext_mag'
+  | 'pistol_red_dot'
+  | 'pistol_magnum'
+  | 'pistol_speed_loader'
+  | 'pistol_headhunter'
+  | 'pistol_hair_trigger'
+  | 'pistol_long_barrel'
+  | 'pistol_execution'
+  | 'pistol_chain_shot'
+  | 'pistol_akimbo'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
@@ -342,6 +352,29 @@ const sniperMods: readonly ModDef[] = [
   },
 ]
 
+/** Pistols (pistol, M1911, revolver): precise shots with critical hits, a strong secondary. */
+const pistolMods: readonly ModDef[] = [
+  { id: 'pistol_ext_mag', level: 5, effect: { magMul: 1.5 } },
+  { id: 'pistol_red_dot', level: 10, effect: { spreadMul: 0.6 } },
+  { id: 'pistol_magnum', level: 15, effect: { damageMul: 3 } },
+  { id: 'pistol_speed_loader', level: 20, effect: { reloadMul: 0.5 } },
+  { id: 'pistol_headhunter', level: 25, effect: { special: { critChance: 0.25, critMul: 3 } } },
+  { id: 'pistol_hair_trigger', level: 30, effect: { fireRateMul: 1.3 } },
+  { id: 'pistol_long_barrel', level: 35, effect: { pierceAdd: 1, lifetimeMul: 1.3 } },
+  { id: 'pistol_execution', level: 40, effect: { special: { executeBelow: 0.15 } } },
+  { id: 'pistol_chain_shot', level: 45, effect: { special: { critChain: 3 } } },
+  {
+    id: 'pistol_akimbo',
+    level: 50,
+    effect: { damageMul: 2.8, magMul: 2, pelletsAdd: 1, special: { akimbo: true } },
+  },
+]
+
+/** Chain shot: range (m) of each jump of a critical hit. */
+export const CHAIN_RANGE = 4
+/** Akimbo: side gap (m) between the two pistols' bullets. */
+export const AKIMBO_GAP = 0.4
+
 /** Ricochet: a bounce looks for the next zombie within this range (m). */
 export const RICOCHET_RANGE = 7
 /** Frenzy: the bonus is lost after this many seconds without a kill. */
@@ -370,6 +403,7 @@ export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
   shotgun: shotgunMods,
   smg: smgMods,
   sniper: sniperMods,
+  pistol: pistolMods,
 }
 
 /** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
@@ -439,6 +473,9 @@ const NO_SPECIAL: WeaponSpecial = {
   hpShare: 0,
   killBlastMul: 0,
   railTrail: false,
+  executeBelow: 0,
+  critChain: 0,
+  akimbo: false,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */

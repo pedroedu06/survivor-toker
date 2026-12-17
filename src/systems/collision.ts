@@ -1,7 +1,9 @@
 import { clearBurn, type Enemy, type Projectile, type World } from '../core/world'
+import { BOSS_KEY_DROP } from '../data/box'
 import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
 import {
   BOSS_HP_SHARE,
+  CHAIN_RANGE,
   HEAD_BURST_RADIUS,
   RICOCHET_RANGE,
   SHOCK_ARCS,
@@ -52,12 +54,26 @@ export function updateCollision(world: World): void {
         damage += share * (e.maxHp > 0 ? e.maxHp : e.hp)
       }
       damageEnemy(world, e, damage)
+      // Execution (pistol mod): a non-boss zombie left below the threshold dies.
+      if (e.active && pr.executeBelow > 0 && !enemyKinds[e.kind]?.boss) {
+        if (e.hp < pr.executeBelow * (e.maxHp > 0 ? e.maxHp : e.hp)) damageEnemy(world, e, e.hp)
+      }
       // Head burst: a zombie this shot kills explodes around it.
       if (!e.active && pr.killBlast > 0) {
         pushBurst(world, e.x, e.z, pr.killBlast, HEAD_BURST_RADIUS)
       }
       if (e.active) hitEffects(pr, e)
-      if (pr.shock) shockArc(world, pr, e, damage)
+      if (pr.shock) {
+        // Shock rounds (SMG mod): stun the target and arc to nearby zombies, stunning them.
+        pr.shock = false // one discharge per bullet
+        stun(e)
+        chainArc(world, e, damage, SHOCK_ARCS, SHOCK_RANGE, true)
+      }
+      if (pr.crit && pr.critChain > 0) {
+        // Chain shot (pistol mod): a critical hit jumps to nearby zombies.
+        pr.crit = false
+        chainArc(world, e, damage, pr.critChain, CHAIN_RANGE, false)
+      }
 
       if (pr.blastRadius > 0) {
         explode(world, pr, e)
@@ -114,21 +130,32 @@ function ricochet(world: World, pr: Projectile, from: Enemy): boolean {
   return true
 }
 
+/** Zombies already reached by the arc in progress (no allocation per hit). */
+const chained = new Int32Array(8)
+
 /**
- * Shock rounds (SMG mod): stuns the zombie hit and arcs to the `SHOCK_ARCS` nearest within
- * `SHOCK_RANGE`, stunning and damaging them for the shot's damage. Bosses are hurt, not stunned.
+ * Jumps from `target` to the `count` nearest active zombies within `range` (each one once),
+ * damaging them for `damage` and stunning them when `stunHits` (bosses are never stunned).
+ * Shock rounds and chain shot; each jump is drawn as an arc (`world.arcs`).
  */
-function shockArc(world: World, pr: Projectile, target: Enemy, damage: number): void {
-  pr.shock = false // one discharge per bullet
-  stun(target)
+function chainArc(
+  world: World,
+  target: Enemy,
+  damage: number,
+  count: number,
+  range: number,
+  stunHits: boolean,
+): void {
   const buf = world.blastBuffer
-  const n = world.enemyHash.query(target.x, target.z, SHOCK_RANGE, buf)
-  for (let arc = 0; arc < SHOCK_ARCS; arc++) {
+  const n = world.enemyHash.query(target.x, target.z, range, buf)
+  const jumps = Math.min(count, chained.length)
+  let picked = 0
+  for (let arc = 0; arc < jumps; arc++) {
     let best: Enemy | null = null
-    let bestD = SHOCK_RANGE * SHOCK_RANGE
+    let bestD = range * range
     for (let k = 0; k < n; k++) {
       const e = world.enemies[buf[k] ?? -1]
-      if (!e?.active || e === target || e.stunTimer > 0) continue
+      if (!e?.active || e === target || isChained(e.spawnId, picked)) continue
       const dx = e.x - target.x
       const dz = e.z - target.z
       const d = dx * dx + dz * dz
@@ -138,6 +165,7 @@ function shockArc(world: World, pr: Projectile, target: Enemy, damage: number): 
       }
     }
     if (!best) break
+    chained[picked++] = best.spawnId
     const a = world.arcs[world.arcCursor]
     if (a) {
       a.x0 = target.x
@@ -147,11 +175,14 @@ function shockArc(world: World, pr: Projectile, target: Enemy, damage: number): 
       a.tick = world.tick
     }
     world.arcCursor = (world.arcCursor + 1) % world.arcs.length
-    stun(best)
-    // A boss is never stunned, so mark it as already arced with a tiny timer it ignores.
-    if (best.stunTimer <= 0) best.stunTimer = 1e-3
+    if (stunHits) stun(best)
     damageEnemy(world, best, damage)
   }
+}
+
+function isChained(id: number, picked: number): boolean {
+  for (let i = 0; i < picked; i++) if (chained[i] === id) return true
+  return false
 }
 
 function stun(e: Enemy): void {
@@ -174,6 +205,8 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
     const held = world.loadout[world.player.slot]
     if (held) world.weaponKills[held.id]++
     world.round.killed++
+    // Each boss drops a Mystery Box key.
+    if (enemyKinds[e.kind]?.boss) world.keys += BOSS_KEY_DROP
   }
 }
 

@@ -121,6 +121,12 @@ export type WeaponSpecial = {
   killBlastMul: number
   /** Railgun: each shot leaves a burning trail along its path. */
   railTrail: boolean
+  /** Execution: a hit leaves a non-boss zombie below this share of max HP dead (0 = off). */
+  executeBelow: number
+  /** Chain shot: a critical hit jumps to this many nearby zombies (0 = off). */
+  critChain: number
+  /** Akimbo: two pistols, their bullets side by side (not a fan). */
+  akimbo: boolean
 }
 
 const base = {

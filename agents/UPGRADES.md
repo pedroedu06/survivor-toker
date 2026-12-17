@@ -2,9 +2,9 @@
 
 [idea] Draft for the user to review. Every number is a guess.
 
-**Rifles, shotguns, SMGs and snipers: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
+**Rifles, shotguns, SMGs, snipers and pistols: implemented** (2026-12-17, values [provisional], see "Weapon mods" in `DESIGN.md`): max 5 mods equipped per weapon, the extended mag and the drum are exclusive. Melee weapons: 5 items (levels 10..50), content not decided. The other classes are still ideas. Shotgun values as built: see "Weapon mods" in `DESIGN.md` (buckshot and dragon's breath were raised to x2 like the rifles).
 
-Each class has 10 mod slots on the existing weapon track (see "Weapon mods" in `DESIGN.md`): one every 5 levels, bought with coins. Melee weapons are left out for now.
+Each firearm class has 10 mod slots on the existing weapon track (see "Weapon mods" in `DESIGN.md`): one every 5 levels, bought with coins. Melee weapons have only 5 (see "Melee weapons" below).
 
 Levels 5-20 and 30-35 improve the basics. Levels **25, 40 and 50** give the class its identity.
 
@@ -59,7 +59,7 @@ Identity: a huge number of bullets that bounce and chain.
 | 45 | 900 | Shock rounds | 10% chance to stun and arc to 3 zombies |
 | 50 | 1000 | **Bullet storm** | magazine 80, ricochets 3 times, no reload for 5 s every 100 kills |
 
-## Pistols (pistol, M1911, revolver)
+## Pistols (pistol, M1911, revolver) — implemented
 
 Identity: precise shots with critical hits, a strong secondary.
 
@@ -93,8 +93,57 @@ Identity: one shot that clears a whole line.
 | 45 | 900 | Critical | 30% chance of 3x damage |
 | 50 | 1000 | **Railgun** | a beam through everything that leaves a burning trail |
 
+## Mystery Box builds
+
+Box weapons come with ready-made builds of these mods by rarity (common 1 mod ... mythic 5, the strongest build), several per rarity, rotating with the daily pool. Table in `src/data/boxBuilds.ts`, rules in DESIGN.md "Mystery Box".
+
+## Melee weapons (knife, katana, axe, cutlass)
+
+Only **5** abilities each, one every 10 levels. Each weapon has its own track.
+
+### Knife: piercing and speed
+
+| Level | Coins | Ability | Effect |
+|---|---|---|---|
+| 10 | 200 | **Piercing stab** | 30% chance the hit goes through to 2 zombies behind |
+| 20 | 400 | Quick hands | +35% attack speed |
+| 30 | 600 | **Bleed** | hit zombies lose 3% of max HP per second for 4 s |
+| 40 | 800 | Critical | 25% chance of 3x damage |
+| 50 | 1000 | **Thousand cuts** | every hit pierces the whole line; kills heal 1 HP |
+
+### Katana: fire
+
+| Level | Coins | Ability | Effect |
+|---|---|---|---|
+| 10 | 200 | **Flaming blade** | hits burn for 3 s, 4% of max HP per second |
+| 20 | 400 | Long blade | wider arc and longer reach |
+| 30 | 600 | **Wildfire** | burning zombies ignite the ones touching them |
+| 40 | 800 | Fire wave | every 4th swing throws a wave of fire forward |
+| 50 | 1000 | **Inferno** | 360-degree slash; zombies that die burning explode |
+
+### Axe: brute force
+
+| Level | Coins | Ability | Effect |
+|---|---|---|---|
+| 10 | 200 | **Heavy blow** | +50% knockback |
+| 20 | 400 | Armor breaker | 2x damage against armored zombies |
+| 30 | 600 | **Ground slam** | every 3rd hit damages and stuns in an area |
+| 40 | 800 | Execution | instantly kills zombies below 20% HP |
+| 50 | 1000 | **Earthquake** | every swing sends a shockwave that stuns the area |
+
+### Cutlass: pirate (life steal and lightning)
+
+| Level | Coins | Ability | Effect |
+|---|---|---|---|
+| 10 | 200 | **Life steal** | 15% chance to heal 2 HP on hit |
+| 20 | 400 | Sharpened edge | +30% damage |
+| 30 | 600 | **Shock** | 20% chance to arc lightning to 3 zombies |
+| 40 | 800 | Momentum | each kill adds +5% attack speed, up to +50% |
+| 50 | 1000 | **Pirate's fury** | 3 rapid slashes that instantly kill every zombie in the area, armored or not; bosses are not affected. 7 s cooldown (range 6-8 s) |
+
 ## Open points
 
 - [open] These mods give permanent power, but `DESIGN.md` says meta-progression is unlocks only, never permanent power. That rule must change (or mods must be limited) before implementing.
 - [open] Very hard difficulty: flat bonuses fall behind `hpGrowth`, so late-round strength depends on the % of max HP effects. Check their caps on bosses.
 - [open] Performance: explosions, fire spread and chains need per-frame limits for large hordes, with pooled objects.
+- [open] The weapon track has 10 slots every 5 levels today; melee would need 5 slots every 10 levels.

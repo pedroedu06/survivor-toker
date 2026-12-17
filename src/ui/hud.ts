@@ -1,7 +1,7 @@
 import type { World } from '../core/world'
-import { BOX_INFINITE_KEYS } from '../data/box'
 import { bossHpForRound, enemyKinds } from '../data/enemies'
 import { scaleBossHp } from '../data/rounds'
+import { isDebugEnabled } from '../dev/debug'
 import { createBoxHud } from './boxHud'
 import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
@@ -304,7 +304,8 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       if (world.keys !== shownKeys) {
         if (shownKeys >= 0 && world.keys > shownKeys) bump(keysPill)
         shownKeys = world.keys
-        setText(keysValue, BOX_INFINITE_KEYS ? '∞' : String(world.keys))
+        // DEV has plenty of keys: shown as infinite.
+        setText(keysValue, isDebugEnabled() ? '∞' : String(world.keys))
       }
 
       weaponBar.update(world)

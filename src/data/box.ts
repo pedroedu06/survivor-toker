@@ -26,7 +26,8 @@ export const RARITIES: Record<Rarity, RarityDef> = {
   mythic: { color: '#ff3b3b', weight: 3, perPool: 1 },
 }
 
-export type BoxEntry = { weapon: WeaponId; rarity: Rarity }
+/** A pool entry: weapon, rarity and which of its rarity builds it comes with (`data/boxBuilds.ts`). */
+export type BoxEntry = { weapon: WeaponId; rarity: Rarity; build: number }
 
 /** Weapons in the daily pool. */
 export const BOX_POOL_SIZE = 10
@@ -34,8 +35,10 @@ export const BOX_POOL_SIZE = 10
 export const BOX_ROLL_TIME = 110 / 24
 /** [provisional] How close the player must be to open the box (m). */
 export const BOX_INTERACT_RADIUS = 1.8
-/** [provisional] Keys are unlimited until the bosses that drop them exist. */
-export const BOX_INFINITE_KEYS = true
+/** Keys a boss drops when it dies (one box opening each; user 2026-12-17). */
+export const BOSS_KEY_DROP = 1
+/** Keys the DEV mode gets at the start of each run (a dev command, so the run's log replays it). */
+export const DEV_KEYS = 999
 
 /** Day index (UTC) of a timestamp: the daily pool changes when it does. */
 export function dayIndex(ms: number): number {

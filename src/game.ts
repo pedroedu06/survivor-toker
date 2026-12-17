@@ -25,7 +25,7 @@ import {
   setInitialLoadout,
   setWeaponMods,
 } from './core/world'
-import { dayIndex } from './data/box'
+import { DEV_KEYS, dayIndex } from './data/box'
 import { type CardDef, type CardId, cardById } from './data/cards'
 import { type CharacterDef, type CharacterId, getCharacter } from './data/characters'
 import { type Side, startBase } from './data/maps'
@@ -261,6 +261,9 @@ export function createGame(options: GameOptions): Game {
     // Dev ally bots picked in the lobby: a dev command at tick 0, so the run's log replays them.
     const bots = DEBUG ? (options.bots?.() ?? 0) : 0
     if (bots > 0) input.requestDev(`bots:${bots}`)
+    // DEV: open the box as often as wanted: plenty of keys and no once-per-intermission limit
+    // (tick-0 dev commands, so the log replays them).
+    if (DEBUG) input.requestDev(`keys:${DEV_KEYS};boxFree`)
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0
