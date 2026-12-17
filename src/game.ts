@@ -7,6 +7,7 @@ import {
   parseRunText,
   quantizeInput,
   runCharacter,
+  runDifficulty,
   runDeck,
   runLoadout,
 } from './core/inputLog'
@@ -18,12 +19,14 @@ import {
   resetWorld,
   setBoxDay,
   setCharacter,
+  setDifficulty,
   setDeck,
   setInitialLoadout,
 } from './core/world'
 import { dayIndex } from './data/box'
 import { type CardDef, type CardId, cardById } from './data/cards'
 import { type CharacterDef, type CharacterId, getCharacter } from './data/characters'
+import type { DifficultyId } from './data/modes'
 import { type Side, startBase } from './data/maps'
 import { XP_PER_KILL } from './data/weaponMods'
 import {
@@ -87,6 +90,11 @@ export type GameOptions = {
    */
   character?(): CharacterId
   /**
+   * Difficulty picked on the mode screen, read at every run start like `character`. Left out in
+   * tests and tools: null (today's round rules) then.
+   */
+  difficulty?(): DifficultyId
+  /**
    * Banks weapon XP when a run ends (see "Weapon mods" in DESIGN.md). Left out in tests and
    * tools, which then earn no XP.
    */
@@ -129,6 +137,8 @@ export function createGame(options: GameOptions): Game {
     const def = getCharacter(options.character())
     return def?.available ? def : null
   }
+  /** Difficulty picked on the mode screen, or null when none is wired in. */
+  const selectedDifficulty = (): DifficultyId | null => options.difficulty?.() ?? null
   const world = createWorld({
     seed: newSeed(),
     map: MAP,
@@ -136,6 +146,7 @@ export function createGame(options: GameOptions): Game {
     loadout: equipped(),
     deck: equippedDeck(),
     character: selectedCharacterDef(),
+    difficulty: selectedDifficulty(),
   })
   // Spawn markers ("portals") stay visible while testing; remove for the final game.
   const renderer = createGameRenderer(canvas, world, {
@@ -168,6 +179,7 @@ export function createGame(options: GameOptions): Game {
   const recorder = createInputRecorder(world.seed, MAP.id)
   recorder.day = world.boxDay
   recorder.character = world.character?.id ?? null
+  recorder.difficulty = world.difficulty
   const clock = createFixedClock()
 
   // ---- Run state outside the sim (real time, tools) ----
@@ -208,6 +220,7 @@ export function createGame(options: GameOptions): Game {
     loadout: readonly WeaponDef[] = equipped(),
     deck: readonly CardDef[] = equippedDeck(),
     character: CharacterDef | null = selectedCharacterDef(),
+    difficulty: DifficultyId | null = selectedDifficulty(),
   ) {
     // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
     bankWeaponXp()
@@ -222,11 +235,13 @@ export function createGame(options: GameOptions): Game {
     // Same for the deck and character: the run and its log must agree on them.
     setDeck(world, deck)
     setCharacter(world, character)
+    setDifficulty(world, difficulty)
     resetWorld(world, seed)
     recorder.day = day
     recorder.loadout = world.initialLoadout.map((w) => w.id)
     recorder.deck = world.deck.map((c) => c.id)
     recorder.character = world.character?.id ?? null
+    recorder.difficulty = world.difficulty
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0
@@ -337,6 +352,7 @@ export function createGame(options: GameOptions): Game {
         runLoadout(log).map(weaponById),
         runDeck(log).map(cardById),
         charId ? (getCharacter(charId) ?? null) : null,
+        runDifficulty(log),
       )
       // A replayed run must never award XP. Checking `replay` is not enough: `step` clears it the
       // moment playback finishes, and the next exit would then bank the replayed kills (pasting

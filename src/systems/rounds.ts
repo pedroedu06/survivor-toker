@@ -14,10 +14,10 @@ export function startRound(world: World, n: number): void {
   r.number = n
   r.phase = 'active'
   r.timer = def.duration
-  r.total = def.baseCount + def.countPerRound * n
+  r.total = Math.floor(def.baseCount + def.countPerRound * n)
   r.spawned = 0
   r.killed = 0
-  r.enemyHp = world.enemyDef.hp * def.hpGrowth ** n
+  r.enemyHp = world.enemyDef.hp * (def.hpScale ?? 1) * def.hpGrowth ** n
   r.bossTotal = isBossRound(def, n) ? 1 : 0
   r.bossSpawned = 0
   r.knightsTotal = Math.min(Math.max(0, r.total - r.bossTotal), knightCount(def, n, r.total))

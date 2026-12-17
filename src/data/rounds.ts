@@ -4,11 +4,19 @@ export type RoundsDef = {
   duration: number
   /** Break between rounds, in seconds (can be skipped). */
   intermission: number
-  /** Zombies in a round: baseCount + countPerRound * round. */
+  /** Zombies in a round: floor(baseCount + countPerRound * round). */
   baseCount: number
   countPerRound: number
-  /** Zombie HP: enemy base hp * hpGrowth ^ round. */
+  /** Zombie HP: enemy base hp * hpScale * hpGrowth ^ round. */
   hpGrowth: number
+  /** Flat zombie HP multiplier (difficulty). Missing = 1. */
+  hpScale?: number
+  /** Multiplier on zombie contact damage (difficulty; 10 today). Missing = 1. */
+  contactDamageScale?: number
+  /** Boss HP multiplier (difficulty). Missing = 1. */
+  bossHpScale?: number
+  /** Multiplier on every boss attack (slam, rock, claw, blow, beam, orb). Missing = 1. */
+  bossDamageScale?: number
   /** Seconds between spawns: start - perRound * round, never below min. */
   spawnIntervalStart: number
   spawnIntervalPerRound: number
@@ -38,6 +46,16 @@ export const rounds: RoundsDef = {
 /** True when `round` is a boss round (every `bossEvery` rounds, starting at `bossEvery`). */
 export function isBossRound(def: RoundsDef, round: number): boolean {
   return def.bossEvery > 0 && round > 0 && round % def.bossEvery === 0
+}
+
+/** Boss HP on `round`: the kind's boss-round HP (`bossHpForRound`) times `bossHpScale`. */
+export function scaleBossHp(def: RoundsDef, hp: number): number {
+  return Math.round(hp * (def.bossHpScale ?? 1))
+}
+
+/** Damage of a boss attack after the difficulty's `bossDamageScale`. */
+export function scaleBossDamage(def: RoundsDef, damage: number): number {
+  return damage * (def.bossDamageScale ?? 1)
 }
 
 /** How many of a round's `total` zombies are knights. */

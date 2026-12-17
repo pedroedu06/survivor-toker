@@ -8,6 +8,7 @@ import {
   KIND_WEREWOLF,
 } from '../data/enemies'
 import type { SpawnPointDef } from '../data/maps'
+import { scaleBossHp } from '../data/rounds'
 import { BOSS_ATTACK_HOWL } from './boss'
 import { enemyRadius } from './enemies'
 
@@ -62,7 +63,10 @@ export function spawnEnemy(world: World, forcedKind?: number): boolean {
   e.prevX = x
   e.prevZ = z
   if (kind?.fixedHp !== undefined) {
-    e.hp = bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery)
+    e.hp = scaleBossHp(
+      world.roundsDef,
+      bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery),
+    )
   } else {
     // Mythic card: the extra health armor gives is ignored (the zombie stays armored otherwise).
     const ignoreArmor = kind?.armored === true && deckHasFlag(world.deck, 'ignoreArmor')

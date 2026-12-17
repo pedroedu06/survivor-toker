@@ -1,6 +1,7 @@
 import type { Enemy, World } from '../core/world'
 import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF, type MageDef } from '../data/enemies'
 import type { BoxDef } from '../data/maps'
+import { scaleBossDamage } from '../data/rounds'
 import { applyDamage } from './damage'
 import { KB_STUN } from './enemies'
 import { pushOutOfBox } from './obstacles'
@@ -54,7 +55,7 @@ export function updateBoss(world: World, dt: number): void {
           e.attackDone = true
           if (!p.hidden && world.round.phase !== 'failed') {
             if (Math.hypot(p.x - e.x, p.z - e.z) <= def.slamHitRange) {
-              applyDamage(world, def.slamDamage)
+              applyDamage(world, scaleBossDamage(world.roundsDef, def.slamDamage))
             }
           }
         }
@@ -143,12 +144,12 @@ function updateWerewolf(world: World, e: Enemy, dt: number): void {
       if (!e.attackDone && e.attackTimer >= def.clawHit1) {
         e.attackDone = true
         if (canHit && Math.hypot(p.x - e.x, p.z - e.z) <= def.clawHitRange) {
-          applyDamage(world, def.clawDamage)
+          applyDamage(world, scaleBossDamage(world.roundsDef, def.clawDamage))
         }
       }
       if (e.attackTimer >= def.clawHit2 && e.attackTimer - dt * def.clawSpeed < def.clawHit2) {
         if (canHit && Math.hypot(p.x - e.x, p.z - e.z) <= def.clawHitRange) {
-          applyDamage(world, def.clawDamage)
+          applyDamage(world, scaleBossDamage(world.roundsDef, def.clawDamage))
         }
       }
       if (e.attackTimer >= def.clawDuration) endAttack(e, def.clawCooldown)
@@ -171,7 +172,7 @@ function updateWerewolf(world: World, e: Enemy, dt: number): void {
       ) {
         if (inBreathCone(world, e)) {
           e.attackDone = true
-          applyDamage(world, def.blowDamage)
+          applyDamage(world, scaleBossDamage(world.roundsDef, def.blowDamage))
         }
       }
       if (e.attackTimer >= def.blowDuration) {
@@ -262,7 +263,7 @@ function updateMage(world: World, e: Enemy, dt: number): void {
         const dx = p.x - e.x
         const dz = p.z - e.z
         lockAim(e, dx, dz, Math.hypot(dx, dz))
-        if (canHit && Math.hypot(dx, dz) <= def.beamHitRange) applyDamage(world, def.beamDamage)
+        if (canHit && Math.hypot(dx, dz) <= def.beamHitRange) applyDamage(world, scaleBossDamage(world.roundsDef, def.beamDamage))
       } else if (!p.hidden) {
         const dx = p.x - e.x
         const dz = p.z - e.z
@@ -371,7 +372,7 @@ function updateBossRocks(world: World, dt: number): void {
     const dz = p.z - r.z
     const hitDist = r.radius + world.playerDef.radius
     if (dx * dx + dz * dz <= hitDist * hitDist) {
-      applyDamage(world, r.damage)
+      applyDamage(world, scaleBossDamage(world.roundsDef, r.damage))
       r.active = false
       continue
     }

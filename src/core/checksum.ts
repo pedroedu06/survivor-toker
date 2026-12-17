@@ -1,6 +1,7 @@
 import { RARITY_ORDER } from '../data/box'
 import { cardIndex } from '../data/cards'
 import { characterIndex } from '../data/characters'
+import { difficulties } from '../data/modes'
 import { weaponIds, weaponIndex } from '../data/weapons'
 import type { World } from './world'
 
@@ -49,6 +50,8 @@ export function worldChecksum(world: World): string {
   for (const r of world.slotRarity) mix(RARITY_ORDER.indexOf(r))
   for (const c of world.deck) mix(cardIndex(c.id))
   if (world.character) mix(characterIndex(world.character.id) + 1)
+  // Only when set, so runs logged before difficulties keep their checksum.
+  if (world.difficulty) mix(100 + difficulties.findIndex((d) => d.id === world.difficulty))
   mix(world.keys)
   mix(world.boxDay)
   mix(world.box.timer)

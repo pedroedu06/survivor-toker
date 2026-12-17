@@ -114,7 +114,21 @@ The first screen, before a run (Lobby 1.0, brought forward at the user's request
 - [decided] **Wallet:** the top pills are the **persistent wallet** (`meta/wallet.ts`, `walletCoins` on the left and `walletGems` on the right, save **v5**), using the cropped PNG art in `src/ui/currencyIcons/` (`coin.png` and `gem.png` via `src/ui/currency.ts`) across the lobby, Store and Arsenal. They are distinct from the **run coins** (`world.coins`, which only exist inside a run). [decided 2026-12-06] The in-run `.coin-icon` (HUD, shop, turret placement) now shows the same `coin.png`: the standard PNGs are used for every price in the game. Both start at 0; no earning rule yet (comes with the modes and the Reward Crate). Only shown and saved.
 - [provisional] **Modes** (`data/modes.ts`): Story, Rush (100 rounds) and Infinity. Today the game only has endless rounds on `start_base`, which is Infinity without the difficulty choice, so only **Infinito** can be picked (selected by default). Story and Rush show locked ("Em breve").
 - [decided] **Mode screen** (user 2026-12-16, `ui/lobby/modeSelect.ts`): full screen over the lobby. Left: the 3 modes as square tiles with icons (locked ones toast "Em breve"). Center top: the maps, 5 cards (5 maps at launch): **Floresta** (top-down picture `ui/maps/forest.jpg`, = `start_base`) and 4 locked "???". Below: the difficulty, **Fácil / Médio / Difícil / Ultra difícil** (default Médio), and on its right **SELECIONAR**, which saves mode + map + difficulty (save v8: `mode`, `menuMap`, `difficulty`) and goes back to the lobby, where JOGAR starts. Back / Esc leave without saving.
-- [open] What each difficulty changes in the run (next step: today it is only picked and saved).
+- [provisional] **Difficulty** (user 2026-12-16, `data/difficulty.ts`, tune by playing): each difficulty swaps the run's round rules (`world.roundsDef`, set by `setDifficulty` at run start; logged in the run log v8 and the checksum, so replays keep it; logs without one replay with today's `rounds`).
+
+  | | Fácil | Médio | Difícil | Ultra difícil |
+  |---|---|---|---|---|
+  | Zombies per round (base + per round) | 4 + 1 | 7 + 2 | 8 + 2.5 | 10 + 3 |
+  | Round 10 total | 14 | 27 | 33 | 40 |
+  | Zombie HP (× today) | 0.7 | 1.1 | 1.3 | 1.6 |
+  | HP growth per round | 1.05 | 1.06 | 1.06 | 1.06 |
+  | Spawn interval (start → min, s) | 1.3 → 0.35 | 1.0 → 0.25 | 0.85 → 0.2 | 0.7 → 0.15 |
+  | Armored zombies from round | 15 | 10 | 5 | 1 |
+  | Armored share (start → max) | 8% → 30% | 10% → 50% | 12% → 55% | 15% → 60% |
+  | Zombie contact damage (today 10) | 3 | 10 | 12 | 15 |
+  | Boss HP / boss attack damage | ×0.7 / ×0.6 | ×1 / ×1 | ×1.4 / ×1.3 | ×2 / ×1.6 |
+
+  HP growth stays at today's rate on purpose: a steeper curve compounds (1.075/round = ~16× today's HP at round 30) and weapons and cards do not keep up, so the difficulty is a flat multiplier. The 50-alive cap holds on every difficulty (Ultra passes it from round 14 and refills as zombies die). Boss rounds (every 10) and the 300 s round time do not change. Médio is a bit harder than the pre-difficulty game (which stays as `rounds` for tests and old logs).
 - [decided] **JOGAR:** a loading screen, then the run starts through the existing flow. [open] Final loading screen design; for now a placeholder: lobby background, "Carregando…" and a real progress bar (map and model `.glb` downloads).
 - [decided] **Lobby ↔ run:** entering a run stops the lobby loop and disposes its scene (geometries, materials, textures, its renderer and canvas). Going back rebuilds it. Nothing may leak (memory or state). The run's renderer is created on the first JOGAR and kept, hidden, while in the lobby.
 - [decided] **Back to the lobby:** the mission failed screen (died or time up) has **"Voltar ao lobby"** next to "Jogar de novo", and the pause menu has **"Voltar ao lobby"** too (leaves the run; the next JOGAR starts a new one).

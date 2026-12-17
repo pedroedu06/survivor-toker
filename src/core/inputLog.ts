@@ -1,5 +1,6 @@
 import { type CardId, sanitizeDeck } from '../data/cards'
 import { type CharacterId, getCharacter } from '../data/characters'
+import { type DifficultyId, difficulties } from '../data/modes'
 import { defaultLoadout, SLOT_COUNT, type WeaponId, weaponIds } from '../data/weapons'
 import type { InputState } from './input'
 
@@ -17,9 +18,10 @@ import type { InputState } from './input'
  * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
  * v1-v5 runs (before deck cards) have no `deck` = no cards (see `runDeck`).
  * v1-v6 runs (before character specials) have no `character` = null (no bonus; see `runCharacter`).
+ * v1-v7 runs (before difficulties) have no `difficulty` = null (today's rounds; see `runDifficulty`).
  */
 export type RunLog = {
-  v: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   seed: number
   /** Map id (`data/maps.ts`). Missing in v1 runs = 'testArena'. */
   map?: string
@@ -40,6 +42,11 @@ export type RunLog = {
    * read it with `runCharacter`, never directly.
    */
   character?: CharacterId
+  /**
+   * Difficulty the run was played on (v8+). Missing (v1-v7) = null (today's round rules): read it
+   * with `runDifficulty`, never directly.
+   */
+  difficulty?: DifficultyId
   /** Build id of the game that recorded it (informative). */
   build: string
   /** Ticks simulated when the log was exported. */
@@ -97,6 +104,11 @@ export function runCharacter(log: RunLog): CharacterId | null {
   return def?.available ? def.id : null
 }
 
+/** Difficulty of a logged run; a log without one (v1-v7) gives null (today's round rules). */
+export function runDifficulty(log: RunLog): DifficultyId | null {
+  return isDifficulty(log.difficulty) ? log.difficulty : null
+}
+
 export type InputRecorder = {
   /** Call once per simulated step, with the (quantized) input that step used. */
   record(tick: number, input: InputState): void
@@ -112,6 +124,8 @@ export type InputRecorder = {
   deck: CardId[]
   /** Selected character id of the run, or null when none (written to the log when set). */
   character: CharacterId | null
+  /** Difficulty of the run, or null when none (written to the log when set). */
+  difficulty: DifficultyId | null
   export(ticks: number, checksum: string, build: string): RunLog
 }
 
@@ -131,6 +145,7 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     loadout: DEFAULT_LOADOUT_IDS.slice(),
     deck: [],
     character: null,
+    difficulty: null,
     record(tick, input) {
       const mx = toInt(input.moveX)
       const mz = toInt(input.moveZ)
@@ -180,13 +195,14 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
     },
     export(ticks, checksum, build) {
       return {
-        v: 7,
+        v: 8,
         seed: runSeed,
         map: this.map,
         day: this.day,
         loadout: this.loadout.slice(),
         deck: this.deck.slice(),
         ...(this.character ? { character: this.character } : {}),
+        ...(this.difficulty ? { difficulty: this.difficulty } : {}),
         build,
         ticks,
         checksum,
@@ -264,12 +280,12 @@ export function parseRunText(text: string): RunLog {
   if (!line) throw new Error('No run JSON found in the text')
   const log = JSON.parse(line) as RunLog
   if (
-    ![1, 2, 3, 4, 5, 6, 7].includes(log.v) ||
+    ![1, 2, 3, 4, 5, 6, 7, 8].includes(log.v) ||
     !Number.isFinite(log.seed) ||
     !Array.isArray(log.n) ||
     !Array.isArray(log.c)
   ) {
-    throw new Error('Not a valid run (v1-v7)')
+    throw new Error('Not a valid run (v1-v8)')
   }
   if (log.loadout !== undefined && !isLoadout(log.loadout)) {
     throw new Error('Not a valid run (bad loadout)')
@@ -279,6 +295,9 @@ export function parseRunText(text: string): RunLog {
   }
   if (log.character !== undefined && !isCharacter(log.character)) {
     throw new Error('Not a valid run (bad character)')
+  }
+  if (log.difficulty !== undefined && !isDifficulty(log.difficulty)) {
+    throw new Error('Not a valid run (bad difficulty)')
   }
   return log
 }
@@ -294,6 +313,11 @@ function isLoadout(value: unknown): value is WeaponId[] {
 /** Valid deck: known card ids, no repeats, at most `DECK_SIZE` (what `sanitizeDeck` keeps). */
 function isDeck(value: unknown): value is CardId[] {
   return Array.isArray(value) && sanitizeDeck(value).length === value.length
+}
+
+/** Valid difficulty: a known difficulty id. */
+function isDifficulty(value: unknown): value is DifficultyId {
+  return difficulties.some((d) => d.id === value)
 }
 
 /** Valid character: known and available character id. */

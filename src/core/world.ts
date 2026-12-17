@@ -3,6 +3,7 @@ import { type BaseDef, base as defaultBase, tierDef } from '../data/base'
 import type { BoxEntry, Rarity } from '../data/box'
 import { type CardDef, DECK_SIZE } from '../data/cards'
 import type { CharacterDef } from '../data/characters'
+import { roundsFor } from '../data/difficulty'
 import { economy as defaultEconomy, type EconomyDef } from '../data/economy'
 import {
   type BruteDef,
@@ -17,7 +18,8 @@ import {
 } from '../data/enemies'
 import { decodeHideGrid, type MapDef, testArena } from '../data/maps'
 import { player as defaultPlayer, type PlayerDef } from '../data/player'
-import { rounds as defaultRounds, type RoundsDef } from '../data/rounds'
+import type { DifficultyId } from '../data/modes'
+import type { RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
 import {
@@ -344,6 +346,11 @@ export type World = {
    * character special bonus).
    */
   character: CharacterDef | null
+  /**
+   * Difficulty of the run (picks `roundsDef`, see `setDifficulty`). Fixed for the run like the
+   * character. Null in tests and older replay logs (today's `rounds`).
+   */
+  difficulty: DifficultyId | null
 }
 
 export type BoxState = {
@@ -378,6 +385,8 @@ export type WorldOptions = {
   deck?: readonly CardDef[]
   /** Selected character of the run. Default: null (no special bonus). */
   character?: CharacterDef | null
+  /** Difficulty of the run (its round rules). Default: null (today's `rounds`). */
+  difficulty?: DifficultyId | null
 }
 
 function initialRound(): RoundState {
@@ -575,6 +584,15 @@ export function setCharacter(world: World, def: CharacterDef | null): void {
   world.character = def
 }
 
+/**
+ * Sets the run's difficulty and its round rules (`data/difficulty.ts`). Fixed for the run like
+ * `setCharacter`; call before `resetWorld`. Null = today's `rounds` (tests, older logs).
+ */
+export function setDifficulty(world: World, id: DifficultyId | null): void {
+  world.difficulty = id
+  world.roundsDef = roundsFor(id)
+}
+
 function makeDeck(deck: readonly CardDef[]): CardDef[] {
   const out: CardDef[] = []
   for (const c of deck) {
@@ -658,7 +676,7 @@ export function createWorld(options: WorldOptions = {}): World {
     werewolfDef: options.werewolfDef ?? defaultWerewolf,
     mageDef: options.mageDef ?? defaultMage,
     spawnDef: options.spawnDef ?? defaultSpawn,
-    roundsDef: options.roundsDef ?? defaultRounds,
+    roundsDef: options.roundsDef ?? roundsFor(options.difficulty ?? null),
     round: initialRound(),
     player: initialPlayer(options.playerDef ?? defaultPlayer, map, weapon, loadout),
     projectiles,
@@ -710,6 +728,7 @@ export function createWorld(options: WorldOptions = {}): World {
     slotRarity: loadout.map((): Rarity => 'common'),
     deck: makeDeck(options.deck ?? []),
     character: options.character ?? null,
+    difficulty: options.difficulty ?? null,
   }
   resetBase(world)
   return world

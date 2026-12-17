@@ -76,5 +76,5 @@ function touchingZombieDamage(world: World): number {
     const dmg = enemyKinds[e.kind]?.contactDamage ?? world.enemyDef.contactDamage
     if (dmg > maxDmg) maxDmg = dmg
   }
-  return maxDmg
+  return maxDmg * (world.roundsDef.contactDamageScale ?? 1)
 }

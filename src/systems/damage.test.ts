@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { FIXED_DT } from '../core/loop'
 import { createWorld, type World } from '../core/world'
+import type { DifficultyId } from '../data/modes'
 import { player as playerDef } from '../data/player'
 import { applyDamage, updatePlayerDamage } from './damage'
 import { rebuildEnemyHash } from './enemies'
 import { startRound } from './rounds'
 
-function withZombieAt(x: number, z: number): World {
-  const world = createWorld()
+function withZombieAt(x: number, z: number, difficulty: DifficultyId | null = null): World {
+  const world = createWorld({ difficulty })
   startRound(world, 1)
   const e = world.enemies[0]
   if (!e) throw new Error('no slot')
@@ -109,5 +110,16 @@ describe('updatePlayerDamage', () => {
     applyDamage(world, 10)
     for (let i = 0; i < 60 * 3; i++) updatePlayerDamage(world, FIXED_DT)
     expect(world.player.hp).toBe(40)
+  })
+})
+
+describe('contact damage per difficulty', () => {
+  test('a touching zombie takes 3 / 10 / 12 / 15 shield', () => {
+    const lost = (['easy', 'normal', 'hard', 'ultra'] as const).map((d) => {
+      const world = withZombieAt(touching - 0.01, 0, d)
+      updatePlayerDamage(world, FIXED_DT)
+      return 100 - world.player.shield
+    })
+    expect(lost.map((v) => Math.round(v))).toEqual([3, 10, 12, 15])
   })
 })

@@ -4,6 +4,7 @@ import { createGame, type Game } from './game'
 import { selectedCharacter, setUnlockAllCharacters } from './meta/character'
 import { equippedDeck } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
+import { selectedSetup } from './meta/matchSetup'
 import { createMetaStore, indexedDbBackend } from './meta/save'
 import { addWeaponXp } from './meta/weaponXp'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
@@ -95,6 +96,7 @@ async function play() {
         loadout: () => equippedLoadout(store),
         deck: () => equippedDeck(store),
         character: () => selectedCharacter(store),
+        difficulty: () => selectedSetup(store).difficulty,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
       })
     }

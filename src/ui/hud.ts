@@ -1,6 +1,7 @@
 import type { World } from '../core/world'
 import { BOX_INFINITE_KEYS } from '../data/box'
 import { bossHpForRound, enemyKinds } from '../data/enemies'
+import { scaleBossHp } from '../data/rounds'
 import { createBoxHud } from './boxHud'
 import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
@@ -259,7 +260,11 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         if (!kind?.boss) continue
         bossHp = Math.ceil(e.hp)
         bossId = kind.id
-        bossMax = bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery) || 100
+        bossMax =
+          scaleBossHp(
+            world.roundsDef,
+            bossHpForRound(kind, world.round.number, world.roundsDef.bossEvery),
+          ) || 100
         break
       }
       if (bossId && bossId !== shownBossId) {
