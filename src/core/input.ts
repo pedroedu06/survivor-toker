@@ -39,6 +39,8 @@ export type InputState = {
   base: string
   /** One-step command: open the Mystery Box (intermission, near it, with a key). */
   openBox: boolean
+  /** One-step command: the weapon's special button (pirate's fury on the cutlass). */
+  special: boolean
   /** One-step dev command(s), ';'-separated (see systems/dev.ts). '' = nothing. */
   dev: string
 }
@@ -59,6 +61,7 @@ export function createInputState(): InputState {
     switchWeapon: -1,
     base: '',
     openBox: false,
+    special: false,
     dev: '',
   }
 }

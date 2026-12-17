@@ -9,7 +9,12 @@ const GROW = 0.12
 /** Height above the ground (drawn over the floor, like the spawn arrows). */
 const HEIGHT = 0.35
 /** [provisional] Slash color per melee weapon. */
-const COLORS: Record<string, number> = { knife: 0xe8eef5, katana: 0xbff3ff, axe: 0xffc27a, cutlass: 0xf2f6fa }
+const COLORS: Record<string, number> = {
+  knife: 0xe8eef5,
+  katana: 0xbff3ff,
+  axe: 0xffc27a,
+  cutlass: 0xf2f6fa,
+}
 
 /**
  * Melee slash effect: a flat crescent in front of the player, the width of the weapon's arc
@@ -60,7 +65,15 @@ export function createMeleeTrail(scene: Scene, world: World): MeleeTrail {
             fx.mesh.geometry = geometry(s.range, s.arcDeg)
             fx.mesh.position.set(s.x, HEIGHT, s.z)
             fx.mesh.rotation.y = Math.atan2(-s.dirZ, s.dirX)
-            fx.mat.color.setHex(COLORS[world.weapon.id] ?? 0xffffff)
+            // Mods tint the slash: fire (katana) orange, pirate's fury red.
+            const sp = world.weapon.special
+            const color =
+              sp?.fury && s.arcDeg >= 360
+                ? 0xff3b30
+                : (sp?.burnTime ?? 0) > 0
+                  ? 0xff8a3a
+                  : (COLORS[world.weapon.id] ?? 0xffffff)
+            fx.mat.color.setHex(color)
           }
         }
         if (fx.life <= 0) {

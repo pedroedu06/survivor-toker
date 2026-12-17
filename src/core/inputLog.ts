@@ -13,7 +13,8 @@ import type { InputState } from './input'
  *  - `n`: flat numbers, 6 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000,
  *    fire(0/1)] (v1-v3: 5 per change, no fire)
  *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1),
- *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1)]
+ *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1), special(0/1)]
+ *    (`special` is optional: logs from before the weapon special button do not have it)
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
  * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
  * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
@@ -22,6 +23,22 @@ import type { InputState } from './input'
  * v1-v7 runs (before difficulties) have no `difficulty` = null (today's rounds; see `runDifficulty`).
  * v1-v8 runs (before weapon mods) have no `mods` = none (see `runMods`).
  */
+/** One-step commands of a tick (see the format above; trailing columns are optional). */
+export type RunCommand = [
+  number,
+  number,
+  string,
+  string,
+  string,
+  string,
+  string?,
+  number?,
+  number?,
+  number?,
+  number?,
+  number?,
+]
+
 export type RunLog = {
   v: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
   seed: number
@@ -61,9 +78,7 @@ export type RunLog = {
   /** worldChecksum at `ticks`, to verify a replay. */
   checksum: string
   n: number[]
-  c: Array<
-    [number, number, string, string, string, string, string?, number?, number?, number?, number?]
-  >
+  c: RunCommand[]
 }
 
 const MOVE_STEP = 0.05
@@ -185,9 +200,10 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.reload ||
         input.toggleAutoFire ||
         input.switchWeapon >= 0 ||
-        input.openBox
+        input.openBox ||
+        input.special
       ) {
-        c.push([
+        const cmd: RunCommand = [
           tick,
           input.skipIntermission ? 1 : 0,
           input.buyItem,
@@ -199,7 +215,10 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.toggleAutoFire ? 1 : 0,
           input.switchWeapon + 1,
           input.openBox ? 1 : 0,
-        ])
+        ]
+        // Only logs with the special button carry the 12th column (older logs stay the same).
+        if (input.special) cmd.push(1)
+        c.push(cmd)
       }
     },
     reset(newSeed) {
@@ -262,6 +281,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.toggleAutoFire = false
       out.switchWeapon = -1
       out.openBox = false
+      out.special = false
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -275,6 +295,7 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.toggleAutoFire = cmd[8] === 1
         out.switchWeapon = (cmd[9] ?? 0) - 1
         out.openBox = cmd[10] === 1
+        out.special = cmd[11] === 1
       }
     },
   }

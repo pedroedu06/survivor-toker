@@ -138,7 +138,7 @@ const chained = new Int32Array(8)
  * damaging them for `damage` and stunning them when `stunHits` (bosses are never stunned).
  * Shock rounds and chain shot; each jump is drawn as an arc (`world.arcs`).
  */
-function chainArc(
+export function chainArc(
   world: World,
   target: Enemy,
   damage: number,
@@ -186,8 +186,13 @@ function isChained(id: number, picked: number): boolean {
 }
 
 function stun(e: Enemy): void {
+  stunEnemy(e, SHOCK_STUN)
+}
+
+/** Stuns a zombie for `time` s (it stands still, no attack). Bosses are never stunned. */
+export function stunEnemy(e: Enemy, time: number): void {
   if (!e.active || enemyKinds[e.kind]?.boss) return
-  e.stunTimer = Math.max(e.stunTimer, SHOCK_STUN)
+  e.stunTimer = Math.max(e.stunTimer, time)
 }
 
 /** Damages a zombie; at 0 HP it dies and counts as a kill for the round. */

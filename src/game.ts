@@ -283,6 +283,7 @@ export function createGame(options: GameOptions): Game {
     onToggleAutoFire: () => input.requestToggleAutoFire(),
     onSwitchWeapon: (slot) => input.requestSwitchWeapon(slot),
     onOpenBox: () => input.requestOpenBox(),
+    onSpecial: () => input.requestSpecial(),
   })
   const shop = createShopPanel(ui, {
     onBuy: (id) => input.requestBuy(id),
@@ -326,6 +327,7 @@ export function createGame(options: GameOptions): Game {
     skip: () => input.requestSkip(),
     reload: () => input.requestReload(),
     openBox: () => input.requestOpenBox(),
+    special: () => input.requestSpecial(),
     toggleAutoFire: () => input.requestToggleAutoFire(),
     cycleWeapon: (step) => {
       const n = world.loadout.length
@@ -441,8 +443,10 @@ export function createGame(options: GameOptions): Game {
       }
       const skip = state.skipIntermission
       const openBox = state.openBox
+      const special = state.special
       botInput(world, state)
       if (openBox) state.openBox = true
+      if (special) state.special = true
       if (ui.dev) state.dev = ui.dev
       if (ui.buy) state.buyItem = ui.buy
       if (ui.use) state.useItem = ui.use

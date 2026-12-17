@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   ConeGeometry,
   DynamicDrawUsage,
+  IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -47,6 +48,17 @@ export function createBurnView(parent: Object3D): BurnView {
     parent.add(m)
     return m
   })
+  // Knife bleed: two small red drops dripping from each bleeding zombie.
+  const dropGeo = new IcosahedronGeometry(0.07, 1)
+  const drops = new InstancedMesh(
+    dropGeo,
+    new MeshBasicMaterial({ color: 0xc8101e, transparent: true, opacity: 0.9 }),
+    MAX_FLAMES * 2,
+  )
+  drops.instanceMatrix.setUsage(DynamicDrawUsage)
+  drops.frustumCulled = false
+  drops.count = 0
+  parent.add(drops)
   const matrix = new Matrix4()
   const pos = new Vector3()
   const scale = new Vector3()
@@ -77,6 +89,23 @@ export function createBurnView(parent: Object3D): BurnView {
         m.count = n
         m.instanceMatrix.needsUpdate = true
       }
+      let d = 0
+      for (let i = 0; i < world.enemies.length && d < MAX_FLAMES * 2; i += 1) {
+        const e = world.enemies[i]
+        if (!e?.active || e.bleedTimer <= 0) continue
+        const x = e.prevX + (e.x - e.prevX) * alpha
+        const z = e.prevZ + (e.z - e.prevZ) * alpha
+        for (let k = 0; k < 2; k++) {
+          // Falls from chest height to the ground, then starts again.
+          const t = (timeS * 1.6 + i * 0.37 + k * 0.5) % 1
+          pos.set(x + (k === 0 ? 0.18 : -0.15), 0.8 * (1 - t * t), z + (k === 0 ? 0.05 : -0.1))
+          scale.set(1, 1.6, 1)
+          matrix.compose(pos, rot, scale)
+          drops.setMatrixAt(d++, matrix)
+        }
+      }
+      drops.count = d
+      drops.instanceMatrix.needsUpdate = true
     },
     dispose() {
       for (const m of meshes) {
@@ -84,6 +113,9 @@ export function createBurnView(parent: Object3D): BurnView {
         ;(m.material as MeshBasicMaterial).dispose()
       }
       geometry.dispose()
+      drops.removeFromParent()
+      ;(drops.material as MeshBasicMaterial).dispose()
+      dropGeo.dispose()
     },
   }
 }

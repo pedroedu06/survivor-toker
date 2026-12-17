@@ -48,6 +48,8 @@ ORANGE_GLOW = mat("Mod_OrangeGlow", (1, 0.16, 0.01), 0, 0.4, (1, 0.12, 0.0), 0.9
 GREEN_GLOW = mat("Mod_GreenGlow", (0.15, 1, 0.2), 0, 0.4, (0.1, 0.9, 0.15), 1.1)
 SHELL_RED = mat("Mod_ShellRed", (0.62, 0.04, 0.04), 0.0, 0.45)
 LEAD = mat("Mod_Lead", (0.3, 0.31, 0.33), 0.6, 0.45)
+WOOD = mat("Mod_Wood", (0.32, 0.17, 0.07), 0.0, 0.7)
+BLOOD = mat("Mod_Blood", (0.55, 0.0, 0.02), 0.1, 0.25, (0.5, 0.0, 0.02), 0.4)
 LENS = mat("Mod_Lens", (0.6, 0.02, 0.02), 0.2, 0.05, (1, 0.05, 0.03), 1.5)
 
 
@@ -762,6 +764,259 @@ def m_ps_akimbo():
         cyl(f"ak_trace{i}", 0.045, 0.7, (0.0, y, z), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
 
 
+def knife_shape(prefix, loc, scale=1.0, rot=(0, 0, 0), blade=None):
+    """Combat knife standing on +Z: grip, guard, blade with a point."""
+    s = scale
+    parts = [
+        cyl(prefix + "_grip", 0.12 * s, 0.7 * s, (0, 0, -0.55 * s), POLY),
+        box(prefix + "_guard", (0.16 * s, 0.6 * s, 0.08 * s), (0, 0, -0.18 * s), METAL_L),
+        box(prefix + "_blade", (0.05 * s, 0.32 * s, 1.0 * s), (0, 0, 0.36 * s), blade or STEEL, bevel=0.01 * s),
+        cyl(prefix + "_tip", 0.16 * s, 0.35 * s, (0, 0, 1.03 * s), blade or STEEL, verts=4, r2=0.0),
+    ]
+    parts[-1].scale = (0.3, 1.0, 1.0)
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for q in parts:
+        q.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def katana_shape(prefix, loc, scale=1.0, rot=(0, 0, 0), blade=None):
+    """Katana standing on +Z: wrapped grip, round guard, long slightly curved blade."""
+    s = scale
+    parts = [cyl(prefix + "_grip", 0.1 * s, 0.8 * s, (0, 0, -0.75 * s), POLY),
+             cyl(prefix + "_tsuba", 0.24 * s, 0.06 * s, (0, 0, -0.32 * s), BRASS)]
+    for i in range(8):
+        z = -0.15 * s + i * 0.28 * s
+        parts.append(box(f"{prefix}_b{i}", (0.04 * s, 0.17 * s, 0.36 * s), (0, -0.007 * i * i * s, z),
+                         blade or STEEL, rot=(0.025 * i, 0, 0)))
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for q in parts:
+        q.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def axe_shape(prefix, loc, scale=1.0, rot=(0, 0, 0), head=None):
+    """Axe standing on +Z: wooden handle, wide head to -Y."""
+    s = scale
+    parts = [
+        cyl(prefix + "_handle", 0.1 * s, 2.0 * s, (0, 0, 0), WOOD),
+        box(prefix + "_head", (0.16 * s, 0.7 * s, 0.6 * s), (0, -0.35 * s, 0.75 * s), head or METAL_L, bevel=0.03 * s),
+        box(prefix + "_edge", (0.08 * s, 0.12 * s, 0.85 * s), (0, -0.72 * s, 0.75 * s), STEEL),
+        box(prefix + "_back", (0.18 * s, 0.22 * s, 0.3 * s), (0, 0.15 * s, 0.75 * s), METAL),
+    ]
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for q in parts:
+        q.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def cutlass_shape(prefix, loc, scale=1.0, rot=(0, 0, 0), blade=None):
+    """Pirate cutlass on +Z: grip, brass basket guard, wide curved blade."""
+    s = scale
+    parts = [cyl(prefix + "_grip", 0.1 * s, 0.6 * s, (0, 0, -0.65 * s), WOOD),
+             torus(prefix + "_basket", 0.26 * s, 0.05 * s, (0, -0.12 * s, -0.55 * s), BRASS,
+                   rot=(0, math.pi / 2, 0)),
+             box(prefix + "_guard", (0.12 * s, 0.5 * s, 0.08 * s), (0, 0, -0.3 * s), BRASS)]
+    for i in range(5):
+        z = -0.1 * s + i * 0.36 * s
+        parts.append(box(f"{prefix}_b{i}", (0.05 * s, (0.3 - 0.02 * i) * s, 0.4 * s),
+                         (0, -0.02 * i * i * s, z), blade or STEEL, rot=(0.06 * i, 0, 0)))
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for q in parts:
+        q.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def drop(prefix, loc, r=0.12):
+    x, y, z = loc
+    ico(prefix, r, (x, y, z), BLOOD, sub=2)
+    cyl(prefix + "_t", r * 0.9, r * 1.6, (x, y, z + r * 1.0), BLOOD, r2=0.0, verts=12)
+
+
+def plus(prefix, loc):
+    x, y, z = loc
+    box(prefix + "_h", (0.04, 0.34, 0.09), (x, y, z), GREEN_GLOW)
+    box(prefix + "_v", (0.04, 0.09, 0.34), (x, y, z), GREEN_GLOW)
+
+
+# ---- knife
+def m_kn_pierce():
+    coll("mod_knife_pierce")
+    knife_shape("kp", (0, 0.9, 0), 1.0, rot=(math.pi / 2, 0, 0))
+    for i in range(2):
+        box(f"kp_z{i}", (0.5, 0.12, 0.9), (0, -0.3 - i * 0.55, 0), METAL, bevel=0.03)
+    cyl("kp_line", 0.05, 2.4, (0, -0.4, 0), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+
+
+def m_kn_quick():
+    coll("mod_knife_quick")
+    knife_shape("kq", (0, 0.2, -0.4), 1.2, rot=(0.4, 0, 0))
+    for i in range(3):
+        y = -0.6 - i * 0.32
+        box(f"kq_c{i}a", (0.06, 0.32, 0.08), (0.05, y, 0.55), CYAN_GLOW, rot=(-0.7, 0, 0))
+        box(f"kq_c{i}b", (0.06, 0.32, 0.08), (0.05, y, 0.35), CYAN_GLOW, rot=(0.7, 0, 0))
+
+
+def m_kn_bleed():
+    coll("mod_knife_bleed")
+    knife_shape("kb", (0, 0.2, -0.3), 1.2, rot=(0.35, 0, 0), blade=STEEL)
+    drop("kb_d1", (0, -0.55, 0.35), 0.15)
+    drop("kb_d2", (0, -0.8, -0.35), 0.11)
+    drop("kb_d3", (0, -0.35, -0.85), 0.09)
+
+
+def m_kn_crit():
+    coll("mod_knife_crit")
+    torus("kc_ring", 0.85, 0.06, (0.3, 0, 0.1), RED_GLOW, rot=(0, math.pi / 2, 0))
+    for i in range(4):
+        a = i * math.pi / 2
+        box(f"kc_t{i}", (0.06, 0.08, 0.45), (0.3, math.sin(a) * 0.9, 0.1 + math.cos(a) * 0.9),
+            RED_GLOW, rot=(-a, 0, 0))
+    knife_shape("kc", (0, 0.15, -0.5), 1.15, rot=(0.6, 0, 0))
+
+
+def m_kn_thousand():
+    coll("mod_knife_thousand")
+    for i, a in enumerate((-0.9, -0.3, 0.3, 0.9)):
+        knife_shape(f"kt{i}", (0, math.sin(a) * 0.9, -0.25 + math.cos(a) * 0.1), 0.8, rot=(a, 0, 0))
+    torus("kt_ring", 1.05, 0.04, (0, 0, 0.1), GOLD_GLOW, rot=(0, math.pi / 2, 0))
+    plus("kt_plus", (0.25, 0.0, -1.0))
+
+
+# ---- katana
+def m_ka_flame():
+    coll("mod_katana_flame")
+    katana_shape("kf", (0, 0.1, -0.5), 0.95, rot=(0.25, 0, 0), blade=ORANGE_GLOW)
+    flame("kf_f1", (0.0, -0.45, -0.2), 0.8, 0.22)
+    flame("kf_f2", (0.0, -0.75, 0.35), 0.6, 0.18)
+
+
+def m_ka_long():
+    coll("mod_katana_long")
+    katana_shape("kl", (0, 0.25, -0.6), 1.15, rot=(0.15, 0, 0))
+    for i in range(2):
+        box(f"kl_arr{i}", (0.05, 0.08, 0.5), (0.2, -0.75, 0.6 + i * 0.4), CYAN_GLOW, rot=(0.6 - i * 1.2, 0, 0))
+
+
+def m_ka_wildfire():
+    coll("mod_katana_wildfire")
+    katana_shape("kw", (0, 0.55, -0.4), 0.9, rot=(0.3, 0, 0), blade=ORANGE_GLOW)
+    flame("kw_a", (0, -0.2, -0.7), 1.1, 0.33)
+    flame("kw_b", (0, -0.75, -0.7), 0.8, 0.26)
+    flame("kw_c", (0.35, -0.5, -0.7), 0.6, 0.2)
+
+
+def m_ka_wave():
+    coll("mod_katana_wave")
+    katana_shape("kv", (0, 0.9, -0.3), 0.8, rot=(0.5, 0, 0))
+    for i in range(3):
+        torus(f"kv_w{i}", 0.45 + i * 0.25, 0.07, (0, -0.4 - i * 0.35, 0.1), ORANGE_GLOW,
+              rot=(math.pi / 2, 0, 0))
+
+
+def m_ka_inferno():
+    coll("mod_katana_inferno")
+    torus("ki_ring", 1.0, 0.09, (0, 0, -0.1), ORANGE_GLOW, rot=(0.35, 0, 0))
+    katana_shape("ki", (0, 0, -0.5), 1.0, rot=(0.1, 0, 0), blade=GOLD_GLOW)
+    for i in range(5):
+        a = i * 2 * math.pi / 5
+        flame(f"ki_f{i}", (math.sin(a) * 0.25, math.cos(a) * 1.0, -0.4 + math.sin(a) * 0.35), 0.55, 0.16)
+
+
+# ---- axe
+def m_ax_heavy():
+    coll("mod_axe_heavy")
+    axe_shape("ah", (0, 0.3, -0.2), 1.0, rot=(0.25, 0, 0))
+    for i in range(3):
+        box(f"ah_l{i}", (0.05, 0.6, 0.06), (0, -1.3, 0.75 - i * 0.25), GOLD_GLOW)
+
+
+def m_ax_breaker():
+    coll("mod_axe_breaker")
+    box("ab_plate", (0.2, 1.1, 1.3), (0, -0.5, 0), METAL_L, bevel=0.05)
+    for i, a in enumerate((0.3, 1.5, 2.6, 4.0, 5.2)):
+        box(f"ab_crack{i}", (0.22, 0.04, 0.4), (0.02, -0.5 + math.cos(a) * 0.2, math.sin(a) * 0.2),
+            GOLD_GLOW, rot=(a, 0, 0))
+    axe_shape("ab", (0, 0.6, -0.1), 0.9, rot=(-0.4, 0, 0))
+
+
+def m_ax_slam():
+    coll("mod_axe_slam")
+    axe_shape("as", (0, 0.1, 0.2), 0.85, rot=(0, 0, 0))
+    cyl("as_ground", 1.3, 0.08, (0, 0, -0.85), METAL, verts=24)
+    for i in range(2):
+        torus(f"as_ring{i}", 0.6 + i * 0.45, 0.05, (0, 0, -0.78), ORANGE_GLOW)
+
+
+def m_ax_execution():
+    coll("mod_axe_execution")
+    box("ae_bar", (0.3, 2.0, 0.45), (0, 0, 0.75), POLY, bevel=0.05)
+    box("ae_fill", (0.32, 0.4, 0.35), (0, -0.75, 0.75), RED_GLOW, bevel=0.03)
+    axe_shape("ae", (0, 0.2, -0.55), 0.75, rot=(1.1, 0, 0))
+
+
+def m_ax_quake():
+    coll("mod_axe_quake")
+    axe_shape("aq", (0, 0.0, 0.25), 0.85)
+    cyl("aq_ground", 1.4, 0.1, (0, 0, -0.85), METAL, verts=24)
+    for i in range(3):
+        torus(f"aq_ring{i}", 0.5 + i * 0.4, 0.05, (0, 0, -0.78), CYAN_GLOW if i % 2 else ORANGE_GLOW)
+    for i, a in enumerate((0.4, 2.0, 3.6, 5.0)):
+        box(f"aq_crack{i}", (0.6, 0.06, 0.05), (math.cos(a) * 0.7, math.sin(a) * 0.7, -0.79), GOLD_GLOW,
+            rot=(0, 0, a))
+
+
+# ---- cutlass
+def m_cu_steal():
+    coll("mod_cutlass_steal")
+    cutlass_shape("cs", (0, 0.45, -0.4), 1.0, rot=(0.3, 0, 0))
+    box("cs_heart_l", (0.25, 0.35, 0.35), (0, -0.62, 0.35), RED_GLOW, rot=(0.78, 0, 0), bevel=0.08)
+    box("cs_heart_r", (0.25, 0.35, 0.35), (0, -0.38, 0.35), RED_GLOW, rot=(-0.78, 0, 0), bevel=0.08)
+    plus("cs_plus", (0.25, -0.5, -0.4))
+
+
+def m_cu_edge():
+    coll("mod_cutlass_edge")
+    cutlass_shape("ce", (0, 0.2, -0.6), 1.15, rot=(0.2, 0, 0))
+    for i in range(4):
+        box(f"ce_spark{i}", (0.04, 0.05, 0.3), (0.1, -0.5 + i * 0.12, 0.2 + i * 0.25), GOLD_GLOW, rot=(0.8, 0, 0))
+
+
+def m_cu_shock():
+    coll("mod_cutlass_shock")
+    cutlass_shape("cz", (0, 0.5, -0.4), 1.0, rot=(0.3, 0, 0), blade=CYAN_GLOW)
+    bolt("cz_bolt", [(-0.95, 1.0), (-0.5, 0.35), (-0.8, 0.25), (-0.35, -0.55)])
+
+
+def m_cu_momentum():
+    coll("mod_cutlass_momentum")
+    cutlass_shape("cm", (0, 0.5, -0.4), 0.95, rot=(0.35, 0, 0))
+    for i in range(4):
+        h = 0.3 + i * 0.25
+        box(f"cm_bar{i}", (0.15, 0.18, h), (0, -0.4 - i * 0.25, -0.8 + h / 2), ORANGE_GLOW if i < 3 else RED_GLOW)
+
+
+def m_cu_fury():
+    coll("mod_cutlass_fury")
+    for i in range(3):
+        a = i * 2 * math.pi / 3
+        cutlass_shape(f"cf{i}", (0, math.sin(a) * 0.35, math.cos(a) * 0.35 - 0.1), 0.75, rot=(a + 0.4, 0, 0))
+    torus("cf_ring", 1.05, 0.06, (0, 0, -0.05), RED_GLOW, rot=(0, math.pi / 2, 0))
+    torus("cf_ring2", 1.25, 0.03, (0, 0, -0.05), ORANGE_GLOW, rot=(0, math.pi / 2, 0))
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -813,6 +1068,26 @@ MODELS = [
     ("pistol_execution", m_ps_execution),
     ("pistol_chain_shot", m_ps_chain_shot),
     ("pistol_akimbo", m_ps_akimbo),
+    ("knife_pierce", m_kn_pierce),
+    ("knife_quick", m_kn_quick),
+    ("knife_bleed", m_kn_bleed),
+    ("knife_crit", m_kn_crit),
+    ("knife_thousand", m_kn_thousand),
+    ("katana_flame", m_ka_flame),
+    ("katana_long", m_ka_long),
+    ("katana_wildfire", m_ka_wildfire),
+    ("katana_wave", m_ka_wave),
+    ("katana_inferno", m_ka_inferno),
+    ("axe_heavy", m_ax_heavy),
+    ("axe_breaker", m_ax_breaker),
+    ("axe_slam", m_ax_slam),
+    ("axe_execution", m_ax_execution),
+    ("axe_quake", m_ax_quake),
+    ("cutlass_steal", m_cu_steal),
+    ("cutlass_edge", m_cu_edge),
+    ("cutlass_shock", m_cu_shock),
+    ("cutlass_momentum", m_cu_momentum),
+    ("cutlass_fury", m_cu_fury),
 ]
 for _, build in MODELS:
     build()

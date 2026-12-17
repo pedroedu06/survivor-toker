@@ -1858,6 +1858,7 @@ button {
   }
 
   .hud-auto[data-key]::before,
+  .fury-button[data-key]::before,
   .box-prompt[data-key]::before,
   .hud-reload[data-key]::before,
   .hud-potion[data-key]::before {
@@ -1898,6 +1899,56 @@ button {
   .hud-banner {
     top: 20%;
   }
+}
+
+/* ---------- Pirate's fury button (cutlass mod), in the action arc above AUTO ---------- */
+.fury-button {
+  --x: -62;
+  --y: -178;
+  --p: 1;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  width: calc(62 * var(--u));
+  height: calc(62 * var(--u));
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 75%);
+  border-radius: 50%;
+  background:
+    conic-gradient(rgb(255 255 255 / 0%) calc(var(--p) * 360deg), rgb(0 0 0 / 55%) 0),
+    radial-gradient(circle at 50% 35%, #ff6a5a, #b3171f 75%);
+  color: #fff;
+  font:
+    900 calc(10 * var(--u)) / 1 system-ui,
+    sans-serif;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 calc(18 * var(--u)) rgb(255 70 50 / 75%);
+}
+
+.fury-button[hidden] {
+  display: none;
+}
+
+.fury-button:disabled {
+  filter: grayscale(0.6);
+  box-shadow: none;
+}
+
+.fury-icon {
+  font-size: calc(22 * var(--u));
+  line-height: 1;
+}
+
+.placing-turret .fury-button {
+  display: none;
 }
 
 /* ---------- Mystery Box: open button + roulette strip ---------- */

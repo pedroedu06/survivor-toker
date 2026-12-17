@@ -326,6 +326,65 @@ export const strings = {
         name: 'Akimbo',
         desc: 'Duas pistolas: dano ×2,8, 2 balas por tiro e pente dobrado',
       },
+      knife_pierce: {
+        name: 'Estocada perfurante',
+        desc: '30% de chance do golpe atravessar e acertar mais 2 zumbis atrás',
+      },
+      knife_quick: { name: 'Mãos rápidas', desc: '+35% de velocidade de ataque' },
+      knife_bleed: {
+        name: 'Sangramento',
+        desc: 'Zumbis atingidos perdem 3% da vida por segundo por 4 s',
+      },
+      knife_crit: { name: 'Crítico', desc: '25% de chance de dano ×3' },
+      knife_thousand: {
+        name: 'Mil cortes',
+        desc: 'Dano ×5, todo golpe corta a fila inteira e cada abate cura 1 de vida',
+      },
+      katana_flame: {
+        name: 'Lâmina flamejante',
+        desc: 'Zumbis queimam 3 s, perdendo 4% da vida por segundo',
+      },
+      katana_long: { name: 'Lâmina longa', desc: 'Arco mais largo e mais alcance' },
+      katana_wildfire: {
+        name: 'Fogo selvagem',
+        desc: 'Põe fogo, e zumbis queimando incendeiam os vizinhos',
+      },
+      katana_wave: {
+        name: 'Onda de fogo',
+        desc: 'A cada 4 golpes, lança uma onda de fogo para a frente',
+      },
+      katana_inferno: {
+        name: 'Inferno',
+        desc: 'Dano ×3, corte em 360° que põe fogo; quem morre queimando explode',
+      },
+      axe_heavy: { name: 'Golpe pesado', desc: '+50% de empurrão' },
+      axe_breaker: { name: 'Quebra-armadura', desc: 'Dano dobrado em zumbis com armadura' },
+      axe_slam: {
+        name: 'Pancada no chão',
+        desc: 'A cada 3 golpes, fere e atordoa quem está em volta',
+      },
+      axe_execution: {
+        name: 'Execução',
+        desc: 'Mata na hora zumbis com menos de 20% da vida (menos chefes)',
+      },
+      axe_quake: {
+        name: 'Terremoto',
+        desc: 'Dano ×2 e todo golpe solta uma onda de choque que atordoa a área',
+      },
+      cutlass_steal: {
+        name: 'Roubo de vida',
+        desc: '15% de chance de curar 2 de vida a cada acerto',
+      },
+      cutlass_edge: { name: 'Fio afiado', desc: 'Dano ×2' },
+      cutlass_shock: { name: 'Choque', desc: '20% de chance de soltar um raio em mais 3 zumbis' },
+      cutlass_momentum: {
+        name: 'Embalo',
+        desc: 'Cada abate dá +5% de velocidade de ataque (até +50%)',
+      },
+      cutlass_fury: {
+        name: 'Fúria pirata',
+        desc: 'Dano ×2 e um botão: 3 golpes rápidos que matam todo zumbi em volta (menos chefes), recarga 10 s',
+      },
       smg_storm: {
         name: 'Tempestade de balas',
         desc: 'Dano ×4, pente de 80, ricocheteia 3 vezes e a cada 100 abates 5 s sem gastar bala',
@@ -391,6 +450,8 @@ export const strings = {
   openBox: 'Abrir caixa',
   open: 'Abrir',
   boxUsed: 'Aberta',
+  fury: 'Fúria pirata',
+  furyShort: 'FÚRIA',
   boxUsedThisBreak: 'Já abriu a caixa neste intervalo: teste a arma na próxima rodada',
   boxNoKey: 'Sem chave: cada chefe derrotado dá uma',
   keys: 'Keys da caixa',

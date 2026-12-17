@@ -81,6 +81,12 @@ export type Player = {
   stormTimer: number
   /** Melee: seconds until the swing in progress hits (0 = none pending) and its direction. */
   swingTimer: number
+  /** Melee swings that hit this run (fire wave / ground slam every Nth). */
+  swingHits: number
+  /** Pirate's fury: seconds before the button works again, slashes left, steps to the next. */
+  furyCooldown: number
+  furyLeft: number
+  furySteps: number
   swingX: number
   swingZ: number
   hp: number
@@ -217,6 +223,9 @@ export type Enemy = {
   maxHp: number
   /** Seconds stunned by a shock arc (SMG mod): does not move or attack. */
   stunTimer: number
+  /** Knife bleed: seconds left and share of max HP lost per second. */
+  bleedTimer: number
+  bleedShare: number
   /** Seconds of fire left (shotgun mods; 0 = not burning) and the share of `maxHp` it burns per second. */
   burnTimer: number
   burnShare: number
@@ -540,6 +549,10 @@ function initialPlayer(
     stormKills: 0,
     stormTimer: 0,
     swingTimer: 0,
+    swingHits: 0,
+    furyCooldown: 0,
+    furyLeft: 0,
+    furySteps: 0,
     swingX: 0,
     swingZ: -1,
     hp: def.maxHp,
@@ -640,6 +653,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     clearBurn(e)
     e.maxHp = 0
     e.stunTimer = 0
+    e.bleedTimer = e.bleedShare = 0
     e.idle = false
     e.kind = 0
     e.attacking = false
@@ -812,6 +826,8 @@ export function createWorld(options: WorldOptions = {}): World {
       marks: 0,
       maxHp: 0,
       stunTimer: 0,
+      bleedTimer: 0,
+      bleedShare: 0,
       burnTimer: 0,
       burnShare: 0,
       burnSpread: false,

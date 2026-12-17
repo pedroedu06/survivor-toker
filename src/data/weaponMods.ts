@@ -1,4 +1,4 @@
-import type { WeaponClass, WeaponDef, WeaponSpecial } from './weapons'
+import type { WeaponClass, WeaponDef, WeaponId, WeaponSpecial } from './weapons'
 
 /**
  * Weapon level track (Arsenal "MODIFICAR" screen): using a weapon earns XP on it, up to level 50.
@@ -210,6 +210,26 @@ export type ModId =
   | 'pistol_execution'
   | 'pistol_chain_shot'
   | 'pistol_akimbo'
+  | 'knife_pierce'
+  | 'knife_quick'
+  | 'knife_bleed'
+  | 'knife_crit'
+  | 'knife_thousand'
+  | 'katana_flame'
+  | 'katana_long'
+  | 'katana_wildfire'
+  | 'katana_wave'
+  | 'katana_inferno'
+  | 'axe_heavy'
+  | 'axe_breaker'
+  | 'axe_slam'
+  | 'axe_execution'
+  | 'axe_quake'
+  | 'cutlass_steal'
+  | 'cutlass_edge'
+  | 'cutlass_shock'
+  | 'cutlass_momentum'
+  | 'cutlass_fury'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
@@ -218,6 +238,12 @@ export type ModEffect = {
   magAdd?: number
   /** Projectile speed multiplier. */
   speedMul?: number
+  /** Melee: arc width multiplier, arc set to at least this many degrees, extra reach (m). */
+  arcMul?: number
+  arcSet?: number
+  rangeAdd?: number
+  /** Knockback multiplier (melee push). */
+  knockbackMul?: number
   /** Magazine of at least this many rounds (applied after the other magazine mods). */
   magSet?: number
   /** Extra projectiles per shot (shotgun pellets). */
@@ -370,6 +396,94 @@ const pistolMods: readonly ModDef[] = [
   },
 ]
 
+/** Knife: piercing and speed. */
+const knifeMods: readonly ModDef[] = [
+  { id: 'knife_pierce', level: 10, effect: { special: { stabChance: 0.3 } } },
+  { id: 'knife_quick', level: 20, effect: { fireRateMul: 1.35 } },
+  { id: 'knife_bleed', level: 30, effect: { special: { bleedShare: 0.03 } } },
+  { id: 'knife_crit', level: 40, effect: { special: { critChance: 0.25, critMul: 3 } } },
+  {
+    id: 'knife_thousand',
+    level: 50,
+    effect: { damageMul: 5, special: { lineStrike: true, healOnKill: 1 } },
+  },
+]
+
+/** Katana: fire. */
+const katanaMods: readonly ModDef[] = [
+  { id: 'katana_flame', level: 10, effect: { special: { burnTime: 3, burnShare: 0.04 } } },
+  { id: 'katana_long', level: 20, effect: { arcMul: 1.35, rangeAdd: 0.5 } },
+  {
+    id: 'katana_wildfire',
+    level: 30,
+    effect: { special: { burnTime: 3, burnShare: 0.04, burnSpread: true } },
+  },
+  { id: 'katana_wave', level: 40, effect: { special: { waveEvery: 4 } } },
+  {
+    id: 'katana_inferno',
+    level: 50,
+    effect: {
+      damageMul: 3,
+      arcSet: 360,
+      special: { burnTime: 3, burnShare: 0.04, burnBlastMul: 2 },
+    },
+  },
+]
+
+/** Axe: brute force. */
+const axeMods: readonly ModDef[] = [
+  { id: 'axe_heavy', level: 10, effect: { knockbackMul: 1.5 } },
+  { id: 'axe_breaker', level: 20, effect: { special: { armorDamageMul: 2 } } },
+  { id: 'axe_slam', level: 30, effect: { special: { slamEvery: 3 } } },
+  { id: 'axe_execution', level: 40, effect: { special: { executeBelow: 0.2 } } },
+  { id: 'axe_quake', level: 50, effect: { damageMul: 2, special: { slamEvery: 1 } } },
+]
+
+/** Cutlass: pirate (life steal and lightning). */
+const cutlassMods: readonly ModDef[] = [
+  { id: 'cutlass_steal', level: 10, effect: { special: { lifeStealChance: 0.15 } } },
+  { id: 'cutlass_edge', level: 20, effect: { damageMul: 2 } },
+  { id: 'cutlass_shock', level: 30, effect: { special: { shockChance: 0.2 } } },
+  {
+    id: 'cutlass_momentum',
+    level: 40,
+    effect: { special: { frenzyPerKill: 0.05, frenzyMax: 0.5 } },
+  },
+  { id: 'cutlass_fury', level: 50, effect: { damageMul: 2, special: { fury: true } } },
+]
+
+/** Melee weapons each have their own 5 mods (one every 10 levels), not one list per class. */
+export const weaponOwnMods: Partial<Record<WeaponId, readonly ModDef[]>> = {
+  knife: knifeMods,
+  katana: katanaMods,
+  axe: axeMods,
+  cutlass: cutlassMods,
+}
+
+/** Knife piercing stab: extra reach (m) of the stab line, half width (m), zombies it adds. */
+export const STAB_REACH = 2.5
+export const STAB_HALF_WIDTH = 0.5
+export const STAB_EXTRA = 2
+/** Thousand cuts: length (m) of the line every hit cuts through. */
+export const LINE_STRIKE_REACH = 6
+/** Knife bleed: seconds it lasts. */
+export const BLEED_TIME = 4
+/** Katana fire wave: length (m), half width (m), seconds its fire stays on the ground. */
+export const WAVE_REACH = 7
+export const WAVE_HALF_WIDTH = 0.8
+export const WAVE_FIRE_TIME = 1
+/** Axe ground slam / earthquake: radius (m) and stun (s). */
+export const SLAM_RADIUS = 2.6
+export const QUAKE_RADIUS = 3.5
+export const SLAM_STUN = 1
+/** Cutlass life steal: HP healed. */
+export const LIFE_STEAL_HP = 2
+/** Pirate's fury: cooldown (s), radius (m), slashes and steps between them (user: 10 s). */
+export const FURY_COOLDOWN = 10
+export const FURY_RADIUS = 3.5
+export const FURY_SLASHES = 3
+export const FURY_SLASH_STEPS = 8
+
 /** Chain shot: range (m) of each jump of a critical hit. */
 export const CHAIN_RANGE = 4
 /** Akimbo: side gap (m) between the two pistols' bullets. */
@@ -407,7 +521,10 @@ export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
 }
 
 /** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
-export const modList: readonly ModDef[] = Object.values(classMods).flat() as ModDef[]
+export const modList: readonly ModDef[] = [
+  ...Object.values(classMods).flat(),
+  ...Object.values(weaponOwnMods).flat(),
+] as ModDef[]
 
 export function getMod(id: string): ModDef | undefined {
   return modList.find((m) => m.id === id)
@@ -418,12 +535,15 @@ export function modIndex(id: ModId): number {
 }
 
 /** Mods a weapon can use (its class's), in track order. Empty when the class has none yet. */
-export function modsFor(def: Pick<WeaponDef, 'weaponClass'>): readonly ModDef[] {
-  return classMods[def.weaponClass] ?? []
+export function modsFor(def: Pick<WeaponDef, 'id' | 'weaponClass'>): readonly ModDef[] {
+  return weaponOwnMods[def.id] ?? classMods[def.weaponClass] ?? []
 }
 
 /** The weapon's mod unlocked at track `level`, if its class has one. */
-export function modAt(def: Pick<WeaponDef, 'weaponClass'>, level: number): ModDef | undefined {
+export function modAt(
+  def: Pick<WeaponDef, 'id' | 'weaponClass'>,
+  level: number,
+): ModDef | undefined {
   return modsFor(def).find((m) => m.level === level)
 }
 
@@ -432,7 +552,7 @@ export function modAt(def: Pick<WeaponDef, 'weaponClass'>, level: number): ModDe
  * `maxEquippedFor(def)` (first ones win).
  */
 export function sanitizeEquippedMods(
-  def: Pick<WeaponDef, 'weaponClass'>,
+  def: Pick<WeaponDef, 'id' | 'weaponClass'>,
   ids: readonly unknown[],
 ): ModId[] {
   const allowed = modsFor(def)
@@ -476,6 +596,15 @@ const NO_SPECIAL: WeaponSpecial = {
   executeBelow: 0,
   critChain: 0,
   akimbo: false,
+  stabChance: 0,
+  bleedShare: 0,
+  lineStrike: false,
+  healOnKill: 0,
+  waveEvery: 0,
+  armorDamageMul: 0,
+  slamEvery: 0,
+  lifeStealChance: 0,
+  fury: false,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */
@@ -502,6 +631,7 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
   const out: WeaponDef = { ...def }
   let special: WeaponSpecial | undefined
   let magSet = 0
+  let arcSet = 0
   for (const { effect: e } of mods) {
     if (e.magSet) magSet = Math.max(magSet, e.magSet)
     if (e.magMul) out.magSize = Math.round(out.magSize * e.magMul)
@@ -510,6 +640,10 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
     if (e.fanMul) out.pelletFanDeg *= e.fanMul
     if (e.lifetimeMul) out.projectileLifetime *= e.lifetimeMul
     if (e.speedMul) out.projectileSpeed *= e.speedMul
+    if (e.arcMul) out.meleeArcDeg = Math.min(360, out.meleeArcDeg * e.arcMul)
+    if (e.arcSet) arcSet = Math.max(arcSet, e.arcSet)
+    if (e.rangeAdd) out.meleeRange += e.rangeAdd
+    if (e.knockbackMul) out.knockback *= e.knockbackMul
     if (e.knockbackAdd) out.knockback += e.knockbackAdd
     if (e.blastRadiusMul) out.blastRadius *= e.blastRadiusMul
     if (e.blastDamageMul) out.blastDamage *= e.blastDamageMul
@@ -522,6 +656,7 @@ export function moddedWeapon(def: WeaponDef, ids: readonly unknown[]): WeaponDef
     if (e.special) special = mergeSpecial(special ?? NO_SPECIAL, e.special)
   }
   out.magSize = Math.max(out.magSize, magSet)
+  out.meleeArcDeg = Math.max(out.meleeArcDeg, arcSet)
   if (special) out.special = special
   return out
 }

@@ -127,6 +127,23 @@ export type WeaponSpecial = {
   critChain: number
   /** Akimbo: two pistols, their bullets side by side (not a fan). */
   akimbo: boolean
+  /** Knife piercing stab: chance per swing the hit also goes through to zombies behind. */
+  stabChance: number
+  /** Knife bleed: share of max HP lost per second for `BLEED_TIME` s after a hit. */
+  bleedShare: number
+  /** Thousand cuts: every hit also cuts the whole line in front; kills heal `healOnKill` HP. */
+  lineStrike: boolean
+  healOnKill: number
+  /** Katana fire wave: every Nth swing throws a wave of fire forward (0 = off). */
+  waveEvery: number
+  /** Axe armor breaker: damage multiplier on armored zombies (0 = off). */
+  armorDamageMul: number
+  /** Axe ground slam: every Nth hit also slams the area (1 = every swing: earthquake). */
+  slamEvery: number
+  /** Cutlass life steal: chance per zombie hit to heal `LIFE_STEAL_HP`. */
+  lifeStealChance: number
+  /** Cutlass pirate's fury: the special button (3 slashes that kill every non-boss around). */
+  fury: boolean
 }
 
 const base = {

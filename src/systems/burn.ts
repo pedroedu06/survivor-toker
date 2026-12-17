@@ -35,6 +35,16 @@ export function ignite(
   e.burnBlast = Math.max(e.burnBlast, blast)
 }
 
+/** Knife bleed: loses `bleedShare` of max HP per second (bosses: `BOSS_BURN_SHARE` at most). */
+function bleed(world: World, e: Enemy, dt: number): void {
+  const tick = Math.min(dt, e.bleedTimer)
+  e.bleedTimer -= dt
+  const boss = enemyKinds[e.kind]?.boss === true
+  const share = boss ? Math.min(e.bleedShare, BOSS_BURN_SHARE) : e.bleedShare
+  damageEnemy(world, e, share * (e.maxHp > 0 ? e.maxHp : e.hp) * tick)
+  if (e.bleedTimer <= 0) e.bleedTimer = e.bleedShare = 0
+}
+
 /** Fire damage per second of a burning zombie (bosses capped at `BOSS_BURN_SHARE`). */
 export function burnDps(e: Enemy): number {
   const boss = enemyKinds[e.kind]?.boss === true
@@ -51,6 +61,7 @@ export function updateBurn(world: World, dt: number): void {
   const spreadNow = world.tick % BURN_SPREAD_STEPS === 0
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i]
+    if (e?.active && e.bleedTimer > 0) bleed(world, e, dt)
     if (!e?.active || e.burnTimer <= 0) continue
     const tick = Math.min(dt, e.burnTimer)
     e.burnTimer -= dt
