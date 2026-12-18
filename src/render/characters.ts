@@ -387,6 +387,8 @@ export type PlayerPose = {
   muzzleFlash: boolean
   /** Pirate's fury running: each slash plays the swing much faster. */
   fury: boolean
+  /** Sliding on a frozen lake: the legs stop and the body wobbles for balance. */
+  sliding: boolean
 }
 
 export function createPlayerPose(weapon: WeaponDef): PlayerPose {
@@ -399,6 +401,7 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     died: false,
     muzzleFlash: true,
     fury: false,
+    sliding: false,
   }
 }
 
@@ -411,6 +414,7 @@ export function poseFromWorld(world: World, out: PlayerPose): PlayerPose {
   out.fireRate = effectiveFireRate(world)
   // The fury lasts well under a second after the press (cooldown just started).
   out.fury = p.furyCooldown > FURY_COOLDOWN - 1
+  out.sliding = p.sliding
   out.hurtTimer = p.hurtTimer
   out.died = world.round.phase === 'failed' && world.round.failReason === 'died'
   out.muzzleFlash = true
@@ -634,6 +638,8 @@ export function createPlayerView(
     setFace(true)
   }
 
+  let slide = 0
+  let slideTime = 0
   const updatePose = (pose: PlayerPose, x: number, z: number, yaw: number, dt: number): boolean => {
     root.position.set(x, 0, z)
     root.rotation.y = yaw
@@ -678,7 +684,10 @@ export function createPlayerView(
     // Lower body.
     const speed = Number.isNaN(lastX) || dt <= 0 ? 0 : Math.hypot(x - lastX, z - lastZ) / dt
     const k = Math.min(1, dt * BLEND_SPEED)
-    move += (Math.min(1, speed / RUN_FULL_SPEED) - move) * k
+    move += ((pose.sliding ? 0 : Math.min(1, speed / RUN_FULL_SPEED)) - move) * k
+    slide += ((pose.sliding && speed > RUN_SPEED_MIN ? 1 : 0) - slide) * k
+    slideTime = slide > 0.01 ? slideTime + dt : 0
+    root.rotation.z = Math.sin(slideTime * SLIDE_WOBBLE_SPEED) * SLIDE_WOBBLE * slide
     idleLower.setEffectiveWeight(1 - move)
     runLower.setEffectiveWeight(move)
     lastX = x
@@ -985,6 +994,9 @@ const CORPSE_POOL_PER_KIND = 40
 const ANIM_RANGE_X = 24
 const ANIM_RANGE_Z = 20
 const RUN_SPEED_MIN = 0.4
+/** Sliding on ice: how far (rad) and how fast (rad/s) the body rocks from side to side. */
+const SLIDE_WOBBLE = 0.2
+const SLIDE_WOBBLE_SPEED = 11
 const FADE = 0.2
 
 function makeZombieInstance(scene: Scene, t: CharacterTemplate): ZombieInstance {
@@ -1178,15 +1190,23 @@ export function createZombiesView(
               }
             }
             s.yaw = Math.atan2(tx - x, tz - z)
+          } else if (e.sliding && !p.hidden) {
+            // Carried by the ice, still looking at who it wants to reach.
+            s.yaw = Math.atan2(p.x - x, p.z - z)
           } else if (speed > RUN_SPEED_MIN) s.yaw = Math.atan2(vx, vz)
           s.x = x
           s.z = z
           inst.root.visible = true
           inst.root.position.set(x, 0, z)
           inst.root.rotation.y = s.yaw
+          // Sliding on ice: rocks for balance, each zombie out of step with the others.
+          inst.root.rotation.z =
+            e.sliding && speed > RUN_SPEED_MIN
+              ? Math.sin((world.tick / 60) * SLIDE_WOBBLE_SPEED + i * 1.7) * SLIDE_WOBBLE
+              : 0
 
           if (e.attacking) switchTo(inst, 'attack')
-          else if (speed > RUN_SPEED_MIN) switchTo(inst, p.hidden ? 'walk' : 'run')
+          else if (speed > RUN_SPEED_MIN && !e.sliding) switchTo(inst, p.hidden ? 'walk' : 'run')
           else if (!spawned) switchTo(inst, i % 2 === 0 ? 'idle_a' : 'idle_b')
           // Fire ticks every step: only a real hit (more than a sliver of HP) plays the flinch.
           const minHit = e.burnTimer > 0 ? Math.max(e.maxHp, 1) * 0.02 : 1e-6

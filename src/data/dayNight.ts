@@ -41,6 +41,23 @@ export const NIGHT: SkyLook = {
   playerLight: 6,
 }
 
+/**
+ * [provisional] Snow map ("Gelo"): changes on top of each look. The ground bounce is snow
+ * blue-white instead of grass green, and the sun is a little weaker by day so the snow does not
+ * glare.
+ */
+export const SNOW_LOOK: {
+  day: Partial<SkyLook>
+  night: Partial<SkyLook>
+  rainDay: Partial<SkyLook>
+  rainNight: Partial<SkyLook>
+} = {
+  day: { sky: 0xa9d8f5, sunIntensity: 1.55, hemiGround: 0x9fb0c4, hemiIntensity: 1.05 },
+  night: { hemiGround: 0x2a3550 },
+  rainDay: { sky: 0xa4adb8, hemiGround: 0x8794a4 },
+  rainNight: { hemiGround: 0x1d2538 },
+}
+
 /** [provisional] Player light: warm lantern, range (m) and height over the feet (m). */
 export const PLAYER_LIGHT = { color: 0xffe2a8, range: 8, height: 1.6 }
 

@@ -70,6 +70,11 @@ export function worldChecksum(world: World): string {
       mix(b.shots)
     }
   }
+  // Only while sliding, so runs on maps without ice keep their checksum.
+  if (p.sliding) {
+    mix(p.slideX)
+    mix(p.slideZ)
+  }
   mix(world.boxDay)
   mix(world.box.timer)
   mix(world.box.opened)
@@ -93,6 +98,10 @@ export function worldChecksum(world: World): string {
     mix(e.attackCooldown)
     mix(e.aimX)
     mix(e.aimZ)
+    if (e.sliding) {
+      mix(e.slideX)
+      mix(e.slideZ)
+    }
   }
   for (const r of world.bossRocks) {
     if (!r.active) continue

@@ -1,15 +1,10 @@
-import {
-  difficulties,
-  type MenuMapId,
-  type ModeId,
-  menuMaps,
-  modes,
-} from '../../data/modes'
+import { difficulties, type MenuMapId, type ModeId, menuMaps, modes } from '../../data/modes'
 import { type MatchSetup, selectedSetup, selectSetup } from '../../meta/matchSetup'
 import type { MetaStore } from '../../meta/save'
 import { button, el } from '../dom'
 import { haptics } from '../haptics'
 import forestUrl from '../maps/forest.jpg?url'
+import snowUrl from '../maps/snow.jpg?url'
 import { strings } from '../strings'
 import { type LobbyIcon, lobbyIcons } from './icons'
 
@@ -18,7 +13,7 @@ const t = () => strings.modeSelect
 const MODE_ICON: Record<ModeId, LobbyIcon> = { story: 'story', rush: 'rush', infinity: 'infinity' }
 
 /** Top-down picture of each map that exists. */
-const MAP_PICTURE: Partial<Record<MenuMapId, string>> = { forest: forestUrl }
+const MAP_PICTURE: Partial<Record<MenuMapId, string>> = { forest: forestUrl, snow: snowUrl }
 
 export type ModeSelect = {
   readonly isOpen: boolean

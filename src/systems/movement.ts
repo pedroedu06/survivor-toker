@@ -1,11 +1,15 @@
 import type { InputState } from '../core/input'
 import type { World } from '../core/world'
+import { ICE_WALK_SPEED } from '../data/maps'
+import { updateSlide } from './ice'
 import { obstacleHit, resolveObstacles } from './obstacles'
 
 /** Below this aim length the player keeps its previous aim. */
 const AIM_THRESHOLD = 0.1
 
-/** Moves the player and updates where it faces/shoots (manual aim, twin-stick). */
+/**
+ * Moves the player (sliding on frozen lakes) and updates where it faces/shoots (manual aim, twin-stick).
+ */
 export function updateMovement(world: World, input: InputState, dt: number): void {
   const p = world.player
   let mx = input.moveX
@@ -26,9 +30,16 @@ export function updateMovement(world: World, input: InputState, dt: number): voi
   }
 
   const speed = world.playerDef.speed * (p.speedBoostTimer > 0 ? p.speedBoostMultiplier : 1)
+  let vx = mx * speed
+  let vz = mz * speed
+  if (updateSlide(world, p, vx, vz, speed, ICE_WALK_SPEED, dt)) {
+    vx = p.slideX
+    vz = p.slideZ
+  }
+
   const limit = world.arena.halfSize - world.playerDef.radius
-  const x = clamp(p.x + mx * speed * dt, -limit, limit)
-  const z = clamp(p.z + mz * speed * dt, -limit, limit)
+  const x = clamp(p.x + vx * dt, -limit, limit)
+  const z = clamp(p.z + vz * dt, -limit, limit)
   // Walls, props and closed doors (doors open for the player when near: systems/base.ts).
   resolveObstacles(world, x, z, world.playerDef.radius, true)
   p.x = clamp(obstacleHit.x, -limit, limit)

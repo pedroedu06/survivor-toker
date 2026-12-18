@@ -12,6 +12,7 @@ import {
   type Scene,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { MapTheme } from '../data/maps'
 
 /**
  * Decorative scenery OUTSIDE the play area (render only, no collision, no gameplay):
@@ -28,9 +29,23 @@ const TREE_SPACING = 3.2
 const MOUNTAINS = 22
 const MOUNTAIN_DIST = { min: 62, max: 80 }
 
-const COLORS = {
+type Palette = {
+  trunk: number
+  pine: number
+  /** Top cone of the pines (snow on the snow map). */
+  pineTop: number
+  leaf: number
+  leafLight: number
+  hill: number
+  rock: number
+  mountain: number
+  snow: number
+}
+
+const FOREST: Palette = {
   trunk: 0x6b3d1c,
   pine: 0x2f7d3a,
+  pineTop: 0x2f7d3a,
   leaf: 0x4caf3c,
   leafLight: 0x7ccf4a,
   hill: 0x5aa33a,
@@ -38,6 +53,21 @@ const COLORS = {
   mountain: 0x6f7f8a,
   snow: 0xf4f8ff,
 }
+
+/** [provisional] Snow map: frosted trees with snowy tops, snow hills, snowier mountains. */
+const SNOW: Palette = {
+  trunk: 0x5e3a22,
+  pine: 0x2f6a45,
+  pineTop: 0xc8d4e2,
+  leaf: 0x4f8a5a,
+  leafLight: 0xc8d4e2,
+  hill: 0xc3cfde,
+  rock: 0x8a929c,
+  mountain: 0x8695a3,
+  snow: 0xdfe7f1,
+}
+
+let COLORS: Palette = FOREST
 
 /** Small deterministic RNG (mulberry32): same layout every time. */
 function rng(seed: number) {
@@ -76,15 +106,23 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
 function pineGeometry(): BufferGeometry {
   const trunk = painted(new CylinderGeometry(0.15, 0.2, 1.2, 6).translate(0, 0.6, 0), COLORS.trunk)
   const low = painted(new ConeGeometry(1.3, 2.2, 7).translate(0, 2.0, 0), COLORS.pine)
-  const high = painted(new ConeGeometry(0.9, 1.8, 7).translate(0, 3.2, 0), COLORS.pine)
-  return merged([trunk, low, high])
+  const high = painted(new ConeGeometry(0.9, 1.8, 7).translate(0, 3.2, 0), COLORS.pineTop)
+  if (COLORS !== SNOW) return merged([trunk, low, high])
+  // Snow on the upper half of the low tier too, so no tree is all green.
+  const cap = painted(new ConeGeometry(0.72, 1.18, 7).translate(0, 2.58, 0), COLORS.pineTop)
+  return merged([trunk, low, cap, high])
 }
 
 function roundTreeGeometry(): BufferGeometry {
   const trunk = painted(new CylinderGeometry(0.17, 0.24, 1.6, 6).translate(0, 0.8, 0), COLORS.trunk)
   const crown = painted(new IcosahedronGeometry(1.4, 0).translate(0, 2.6, 0), COLORS.leaf)
   const top = painted(new IcosahedronGeometry(0.9, 0).translate(0.4, 3.4, 0.2), COLORS.leafLight)
-  return merged([trunk, crown, top])
+  if (COLORS !== SNOW) return merged([trunk, crown, top])
+  const cap = painted(
+    new IcosahedronGeometry(1.4, 0).scale(0.92, 0.6, 0.92).translate(0, 3.22, 0),
+    COLORS.leafLight,
+  )
+  return merged([trunk, crown, cap, top])
 }
 
 function mountainGeometry(): BufferGeometry {
@@ -93,7 +131,8 @@ function mountainGeometry(): BufferGeometry {
   return merged([body, cap])
 }
 
-export function createScenery(scene: Scene): void {
+export function createScenery(scene: Scene, theme: MapTheme = 'forest'): void {
+  COLORS = theme === 'snow' ? SNOW : FOREST
   const random = rng(SEED)
   const material = new MeshLambertMaterial({ vertexColors: true })
   const dummy = new Object3D()

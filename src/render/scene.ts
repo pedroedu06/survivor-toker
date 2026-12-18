@@ -207,7 +207,7 @@ export function createGameRenderer(
     sun.shadow.bias = -0.0005
     sun.shadow.normalBias = 0.03
     mapView = createMapView(scene, assets)
-    createScenery(scene)
+    createScenery(scene, world.map.theme)
     structuresView = createStructuresView(scene, world, assets)
     turretsView = createTurretsView(scene, world, assets)
     propsView = createPropsView(scene, world)
@@ -567,6 +567,9 @@ export function createGameRenderer(
       shockView.dispose()
       trailView.dispose()
       renderer.dispose()
+      // The game is disposed only when another map is picked: its canvas is replaced, so free
+      // this WebGL context now (browsers allow only a few).
+      renderer.forceContextLoss()
     },
   }
 }

@@ -2,8 +2,9 @@ import { boxDistance } from '../core/navGrid'
 import type { Enemy, World } from '../core/world'
 import { BOT_AGGRO_RANGE } from '../data/bots'
 import { enemyKinds, MAX_KIND_RADIUS } from '../data/enemies'
-import type { SlotDef } from '../data/maps'
+import { ICE_SPEED, type SlotDef } from '../data/maps'
 import { damageStructure } from './base'
+import { updateSlide } from './ice'
 import { flow, flowDirection, updateNavField } from './navigation'
 import { obstacleHit, resolveObstacles } from './obstacles'
 
@@ -38,10 +39,8 @@ export function maxEnemyRadius(world: World): number {
 export function updateEnemies(world: World, dt: number): void {
   const pool = world.enemies
   const def = world.enemyDef
-  const p = world.player
   const step = def.speed * dt
-  const hidden = p.hidden
-  if (!hidden) updateNavField(world)
+  if (!world.player.hidden) updateNavField(world)
 
   for (let i = 0; i < pool.length; i++) {
     const e = pool[i]
@@ -67,45 +66,64 @@ export function updateEnemies(world: World, dt: number): void {
     }
     // Attacking bosses stand their ground (still separated below).
     if (e.attack !== 0) continue
-    const kind = enemyKinds[e.kind]
-    const kindStep = step * (kind?.speedMul ?? 1)
-    if (hidden) {
-      wander(world, e, kindStep * def.wanderSpeed, dt)
-      continue
-    }
-    e.wanderTimer = 0
-
-    // A regular zombie closer to a dev ally bot than to the player goes for the bot (no damage).
-    if (world.botCount > 0 && !kind?.boss && chaseBot(world, e, kindStep, p.x, p.z)) continue
-
-    flowDirection(world, e.x, e.z)
-    let move = kindStep
-    const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
-    const er = enemyRadius(world, e)
-    if (flow.direct) move = Math.min(kindStep, toPlayer)
-    // Ranged bosses hold their distance once they see the player (direct line).
-    if (flow.direct && kind?.keepDistance !== undefined) {
-      move = Math.max(0, Math.min(move, toPlayer - kind.keepDistance))
-    }
-    // Touching the player: attack animation (damage is in damage.ts). Bosses set `attacking` in boss.ts.
-    if (!kind?.boss && toPlayer <= er + world.playerDef.radius + ATTACK_REACH) e.attacking = true
-    e.x += flow.dx * move
-    e.z += flow.dz * move
-
-    // Pushing against an intact wall/door that blocks the way: break it.
-    const slot = flow.nextSlot
-    const slotDef: SlotDef | undefined = slot >= 0 ? world.map.slots?.[slot] : undefined
-    if (slotDef) {
-      if (boxDistance(slotDef.box, e.x, e.z) <= er + WALL_REACH) {
-        damageStructure(world, slot, def.wallDamage * dt)
-        if (!kind?.boss) e.attacking = true
-      }
+    const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1)
+    const x = e.x
+    const z = e.z
+    walk(world, e, kindStep, dt)
+    if (world.map.ice) {
+      // On a frozen lake the step it wanted to take only steers its slide.
+      const wantX = (e.x - x) / dt
+      const wantZ = (e.z - z) / dt
+      e.x = x
+      e.z = z
+      const sliding = updateSlide(world, e, wantX, wantZ, kindStep / dt, ICE_SPEED, dt)
+      e.x += (sliding ? e.slideX : wantX) * dt
+      e.z += (sliding ? e.slideZ : wantZ) * dt
     }
   }
 
   rebuildEnemyHash(world)
   separate(world)
   rebuildEnemyHash(world)
+}
+
+/** One zombie's own movement this step: wander, chase a bot, or follow the flow field. */
+function walk(world: World, e: Enemy, kindStep: number, dt: number): void {
+  const p = world.player
+  const def = world.enemyDef
+  const kind = enemyKinds[e.kind]
+  if (p.hidden) {
+    wander(world, e, kindStep * def.wanderSpeed, dt)
+    return
+  }
+  e.wanderTimer = 0
+
+  // A regular zombie closer to a dev ally bot than to the player goes for the bot (no damage).
+  if (world.botCount > 0 && !kind?.boss && chaseBot(world, e, kindStep, p.x, p.z)) return
+
+  flowDirection(world, e.x, e.z)
+  let move = kindStep
+  const toPlayer = Math.hypot(p.x - e.x, p.z - e.z)
+  const er = enemyRadius(world, e)
+  if (flow.direct) move = Math.min(kindStep, toPlayer)
+  // Ranged bosses hold their distance once they see the player (direct line).
+  if (flow.direct && kind?.keepDistance !== undefined) {
+    move = Math.max(0, Math.min(move, toPlayer - kind.keepDistance))
+  }
+  // Touching the player: attack animation (damage is in damage.ts). Bosses set `attacking` in boss.ts.
+  if (!kind?.boss && toPlayer <= er + world.playerDef.radius + ATTACK_REACH) e.attacking = true
+  e.x += flow.dx * move
+  e.z += flow.dz * move
+
+  // Pushing against an intact wall/door that blocks the way: break it.
+  const slot = flow.nextSlot
+  const slotDef: SlotDef | undefined = slot >= 0 ? world.map.slots?.[slot] : undefined
+  if (slotDef) {
+    if (boxDistance(slotDef.box, e.x, e.z) <= er + WALL_REACH) {
+      damageStructure(world, slot, def.wallDamage * dt)
+      if (!kind?.boss) e.attacking = true
+    }
+  }
 }
 
 /**

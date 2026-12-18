@@ -28,7 +28,7 @@ import {
 import { DEV_KEYS, dayIndex } from './data/box'
 import { type CardDef, type CardId, cardById } from './data/cards'
 import { type CharacterDef, type CharacterId, getCharacter } from './data/characters'
-import { type Side, startBase } from './data/maps'
+import { type MapDef, type Side, startBase } from './data/maps'
 import type { DifficultyId } from './data/modes'
 import { type ModId, XP_PER_KILL } from './data/weaponMods'
 import {
@@ -65,13 +65,16 @@ const DEBUG = isDebugEnabled()
 /** How often (in steps) the debug build checks the invariants. */
 const INVARIANT_EVERY = 30
 
-/** The map being played ("Forest" in the final game). Map selection comes later. */
-const MAP = startBase
-
 export type GameOptions = {
   canvas: HTMLCanvasElement
   /** Container for every piece of the run's UI (hidden as a whole in the lobby). */
   ui: HTMLElement
+  /**
+   * The map of this game (picked on the mode screen). A game plays one map: main.ts disposes it
+   * and creates a new one when the player picks another. Default: start_base (Forest).
+   */
+  map?: MapDef
+  /** The map's Blender assets (`assets.map` is that map's .glb). */
   assets: MapAssets | null
   characters: CharacterAssets | null
   /** "Voltar ao lobby" on the mission failed screen. */
@@ -119,6 +122,8 @@ export type Game = {
   pauseIfActive(): void
   /** Debug: the run renderer's memory numbers. */
   info(): { geometries: number; textures: number }
+  /** Ends this game for good (another map was picked): loop, renderer, listeners. */
+  dispose(): void
 }
 
 /**
@@ -130,6 +135,10 @@ export type Game = {
  */
 export function createGame(options: GameOptions): Game {
   const { canvas, ui, assets, characters } = options
+  const MAP = options.map ?? startBase
+  /** Removes every window/document listener of this game on `dispose`. */
+  const listeners = new AbortController()
+  const signal = listeners.signal
   /** True while a run is on screen (false in the lobby). */
   let active = false
 
@@ -315,29 +324,33 @@ export function createGame(options: GameOptions): Game {
       onBackToLobby: () => options.onBackToLobby(),
     },
     () => active && world.round.phase !== 'failed',
+    signal,
   )
-  const errors = createErrorLog(ui, DEBUG, () => copyRun())
+  const errors = createErrorLog(ui, DEBUG, () => copyRun(), signal)
 
-  installHotkeys({
-    enabled: () => active && !pause.paused && !modalBlocks(),
-    toggleShop: () => {
-      if (shop.isOpen) shop.close()
-      else if (world.round.phase === 'intermission') shop.open()
+  installHotkeys(
+    {
+      enabled: () => active && !pause.paused && !modalBlocks(),
+      toggleShop: () => {
+        if (shop.isOpen) shop.close()
+        else if (world.round.phase === 'intermission') shop.open()
+      },
+      skip: () => input.requestSkip(),
+      reload: () => input.requestReload(),
+      openBox: () => input.requestOpenBox(),
+      special: () => input.requestSpecial(),
+      toggleAutoFire: () => input.requestToggleAutoFire(),
+      cycleWeapon: (step) => {
+        const n = world.loadout.length
+        input.requestSwitchWeapon((((world.player.slot + step) % n) + n) % n)
+      },
+      usePotion: (i) => {
+        const id = POTIONS[i]
+        if (id) input.requestUse(id)
+      },
     },
-    skip: () => input.requestSkip(),
-    reload: () => input.requestReload(),
-    openBox: () => input.requestOpenBox(),
-    special: () => input.requestSpecial(),
-    toggleAutoFire: () => input.requestToggleAutoFire(),
-    cycleWeapon: (step) => {
-      const n = world.loadout.length
-      input.requestSwitchWeapon((((world.player.slot + step) % n) + n) % n)
-    },
-    usePotion: (i) => {
-      const id = POTIONS[i]
-      if (id) input.requestUse(id)
-    },
-  })
+    signal,
+  )
 
   // ---- "Copiar run" ----
   function runText(): string {
@@ -567,7 +580,7 @@ export function createGame(options: GameOptions): Game {
     return document.querySelector('.modal.open textarea:not([readonly])') !== null
   }
 
-  window.addEventListener('resize', renderer.resize)
+  window.addEventListener('resize', renderer.resize, { signal })
 
   // ---- Console helpers (debug only). Everything goes through the sim, so runs replay. ----
   if (DEBUG) {
@@ -633,6 +646,12 @@ export function createGame(options: GameOptions): Game {
     info() {
       const m = renderer.info()
       return { geometries: m.geometries, textures: m.textures }
+    },
+    dispose() {
+      this.suspend()
+      listeners.abort()
+      input.dispose()
+      renderer.dispose()
     },
   }
 }

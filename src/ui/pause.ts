@@ -23,6 +23,8 @@ export function createPauseMenu(
   parent: HTMLElement,
   callbacks: PauseCallbacks,
   canPause: () => boolean,
+  /** Removes the window listeners (the run is disposed when the player changes map). */
+  signal: AbortSignal = new AbortController().signal,
 ): PauseMenu {
   const pauseButton = pressButton('hud-pause-button', parent, '⏸', () => menu.toggle())
   pauseButton.setAttribute('aria-label', strings.pause)
@@ -63,15 +65,23 @@ export function createPauseMenu(
     },
   }
 
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' || e.code === 'KeyP') {
-      e.preventDefault()
-      menu.toggle()
-    }
-  })
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) menu.pause()
-  })
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        e.preventDefault()
+        menu.toggle()
+      }
+    },
+    { signal },
+  )
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) menu.pause()
+    },
+    { signal },
+  )
 
   return menu
 }

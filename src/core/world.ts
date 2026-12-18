@@ -89,6 +89,10 @@ export type Player = {
   furySteps: number
   swingX: number
   swingZ: number
+  /** On a frozen lake: the slide's velocity (m/s); off the ice it is 0. */
+  sliding: boolean
+  slideX: number
+  slideZ: number
   hp: number
   /** Absorbs damage before HP. Never regenerates. */
   shield: number
@@ -223,6 +227,10 @@ export type Enemy = {
   maxHp: number
   /** Seconds stunned by a shock arc (SMG mod): does not move or attack. */
   stunTimer: number
+  /** On a frozen lake: the slide's velocity (m/s); off the ice it is 0. */
+  sliding: boolean
+  slideX: number
+  slideZ: number
   /** Knife bleed: seconds left and share of max HP lost per second. */
   bleedTimer: number
   bleedShare: number
@@ -555,6 +563,9 @@ function initialPlayer(
     furySteps: 0,
     swingX: 0,
     swingZ: -1,
+    sliding: false,
+    slideX: 0,
+    slideZ: 0,
     hp: def.maxHp,
     shield: def.maxShield,
     hurtTimer: 0,
@@ -653,6 +664,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     clearBurn(e)
     e.maxHp = 0
     e.stunTimer = 0
+    e.sliding = false
+    e.slideX = e.slideZ = 0
     e.bleedTimer = e.bleedShare = 0
     e.idle = false
     e.kind = 0
@@ -826,6 +839,9 @@ export function createWorld(options: WorldOptions = {}): World {
       marks: 0,
       maxHp: 0,
       stunTimer: 0,
+      sliding: false,
+      slideX: 0,
+      slideZ: 0,
       bleedTimer: 0,
       bleedShare: 0,
       burnTimer: 0,

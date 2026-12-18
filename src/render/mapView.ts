@@ -20,7 +20,7 @@ const COVER = /^(trees_canopy_|bushes$)/
 /** Static meshes that cast shadows (everything tall). */
 const CASTERS = /^(trees_|bushes$|turret_block_)/
 /** Meshes that receive shadows. */
-const RECEIVERS = /^(ground|floor|ground_detail)$/
+const RECEIVERS = /^(ground|floor|ground_detail|ice_.*)$/
 /** Replaced by code: walls/doors (structuresView), collision shapes (never drawn). */
 const REMOVED = /^(col_|wall_|door_)/
 /**

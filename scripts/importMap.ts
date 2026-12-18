@@ -209,6 +209,15 @@ export function buildMapSource(glb: Uint8Array, exportName: string, sourceName: 
       yaw: r4(yawOf(n.q)),
     }))
 
+  // Frozen lakes: flat elliptical meshes, so the bounding box gives the radii.
+  const ice = nodes
+    .filter((n) => n.name.startsWith('ice_'))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((n) => {
+      const b = boxOf(n)
+      return { x: b.x, z: b.z, rx: b.hx, rz: b.hz }
+    })
+
   const hide = buildHideHex(nodes, halfSize)
 
   const json = (v: unknown) =>
@@ -234,6 +243,7 @@ export function buildMapSource(glb: Uint8Array, exportName: string, sourceName: 
     `  turretSlots: [`,
     ...turretSlots.map((t) => `    ${json(t)},`),
     `  ],`,
+    ...(ice.length > 0 ? ['  ice: [', ...ice.map((i) => `    ${json(i)},`), '  ],'] : []),
     `  hideGrid: {`,
     `    cellSize: ${HIDE_CELL},`,
     `    cells: ${hide.cells},`,

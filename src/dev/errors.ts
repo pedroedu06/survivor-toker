@@ -19,6 +19,8 @@ export function createErrorLog(
   parent: HTMLElement,
   showToasts: boolean,
   onCopyRun: () => void,
+  /** Removes the window listeners (the run is disposed when the player changes map). */
+  signal: AbortSignal = new AbortController().signal,
 ): ErrorLog {
   const recent: string[] = []
   const seen = new Set<string>()
@@ -51,11 +53,19 @@ export function createErrorLog(
     },
   }
 
-  window.addEventListener('error', (e) => {
-    log.report(`JS error: ${e.message} (${e.filename?.split('/').pop() ?? '?'}:${e.lineno})`)
-  })
-  window.addEventListener('unhandledrejection', (e) => {
-    log.report(`Unhandled promise: ${String(e.reason)}`)
-  })
+  window.addEventListener(
+    'error',
+    (e) => {
+      log.report(`JS error: ${e.message} (${e.filename?.split('/').pop() ?? '?'}:${e.lineno})`)
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'unhandledrejection',
+    (e) => {
+      log.report(`Unhandled promise: ${String(e.reason)}`)
+    },
+    { signal },
+  )
   return log
 }

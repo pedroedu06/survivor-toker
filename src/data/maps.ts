@@ -1,3 +1,4 @@
+import { snowBaseData } from './maps/snowBase.gen'
 import { startBaseData } from './maps/startBase.gen'
 
 /**
@@ -65,8 +66,41 @@ export type HideGridDef = {
   hex: string
 }
 
+/** Look of a map (render only: scenery outside the play area, light bounce, night extras). */
+export type MapTheme = 'forest' | 'snow'
+
+/** Frozen lake: an ellipse on the ground (center and radii, m). The player and the zombies slide on it. */
+export type IceDef = { x: number; z: number; rx: number; rz: number }
+
+/**
+ * [provisional] How fast the stick turns the slide into the wanted velocity (1/s). Low = the ice
+ * carries the player; without input the slide never slows down.
+ */
+export const ICE_STEER = 1.2
+/** Glide speed on ice without input, as a fraction of the walking speed (player: 2.4 m/s). */
+export const ICE_SPEED = 0.4
+/** Speed on ice while the player walks the way it slides (fraction; 4 m/s at 6 m/s). */
+export const ICE_WALK_SPEED = 4 / 6
+/** [provisional] How fast walking brings the slide up to that speed (1/s). */
+export const ICE_PUSH = 5
+/** [provisional] How fast the entry speed eases down to the glide speed (1/s). */
+export const ICE_BRAKE = 8
+
+/** True when the point is on one of the map's frozen lakes. */
+export function onIce(map: Pick<MapDef, 'ice'>, x: number, z: number): boolean {
+  if (!map.ice) return false
+  for (const i of map.ice) {
+    const dx = (x - i.x) / i.rx
+    const dz = (z - i.z) / i.rz
+    if (dx * dx + dz * dz <= 1) return true
+  }
+  return false
+}
+
 export type MapDef = {
   id: string
+  /** Default 'forest'. */
+  theme?: MapTheme
   /** Half the side of the square map, centered at the origin (screen up = -z). */
   halfSize: number
   spawnPoints: readonly SpawnPointDef[]
@@ -86,6 +120,8 @@ export type MapDef = {
   /** Turret positions, at most one per side. */
   turretSlots?: readonly TurretSlotDef[]
   hideGrid?: HideGridDef
+  /** Frozen lakes (from the `ice_*` meshes): the player and the zombies slide on them. */
+  ice?: readonly IceDef[]
   /** Mystery Box spot (ground point under the crate, yaw = Three.js rotation.y). */
   box?: { x: number; z: number; yaw: number }
   /** Decorative props (render only; their collision goes in `obstacles`). */
@@ -144,7 +180,6 @@ const startBaseLanterns: readonly PropDef[] = [
   { model: 'wall_lantern', x: -LANTERN_FACE, z: 0, yaw: Math.PI / 2, y: LANTERN_HEIGHT },
 ]
 
-
 /**
  * [provisional] Camp in the north-east forest of start_base: two tents side by side (the
  * green one on the spot the user picked, x 26.1 z -17.5) with their entrances facing a
@@ -197,7 +232,27 @@ export const startBase: MapDef = {
   activePoints: { start: 1, everyRounds: 4 },
 }
 
-export const maps: Record<string, MapDef> = { testArena, startBase }
+/**
+ * Snow map ("Gelo"): the Forest layout covered in snow (same base, spawns and collision), bushes
+ * turned into snow mounds (they hide the player), an igloo in the north-east grove (where the
+ * Forest has its camp) and a snowman with a shovel. Built by `art/maps/build_snow_base.py`.
+ */
+export const snowBase: MapDef = {
+  ...snowBaseData,
+  id: 'snowBase',
+  theme: 'snow',
+  // [provisional] Mystery Box and lanterns as in the Forest (same base).
+  box: { x: 0, z: -4.7, yaw: 0 },
+  props: startBaseLanterns,
+  obstacles: [
+    ...(snowBaseData.obstacles ?? []),
+    { x: 0, z: -4.7, hx: 0.55, hz: 0.24, ux: 1, uz: 0 },
+  ],
+  spawnSpread: 2.5,
+  activePoints: { start: 1, everyRounds: 4 },
+}
+
+export const maps: Record<string, MapDef> = { testArena, startBase, snowBase }
 
 /** Number of active spawn points in round `n` of `map`. */
 export function activePointCount(map: MapDef, n: number): number {

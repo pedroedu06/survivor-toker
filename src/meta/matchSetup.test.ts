@@ -10,19 +10,25 @@ async function store(raw?: unknown) {
 
 describe('match setup (mode screen)', () => {
   test('defaults: Infinito, Floresta, Médio', async () => {
-    expect(selectedSetup(await store())).toEqual({ mode: 'infinity', map: 'forest', difficulty: 'normal' })
+    expect(selectedSetup(await store())).toEqual({
+      mode: 'infinity',
+      map: 'forest',
+      difficulty: 'normal',
+    })
   })
 
   test('saves an available setup', async () => {
     const s = await store()
     expect(selectSetup(s, { mode: 'infinity', map: 'forest', difficulty: 'ultra' })).toBe(true)
     expect(selectedSetup(s).difficulty).toBe('ultra')
+    expect(selectSetup(s, { mode: 'infinity', map: 'snow', difficulty: 'normal' })).toBe(true)
+    expect(selectedSetup(s).map).toBe('snow')
   })
 
   test('refuses locked modes and maps without saving', async () => {
     const s = await store()
     expect(selectSetup(s, { mode: 'story', map: 'forest', difficulty: 'hard' })).toBe(false)
-    expect(selectSetup(s, { mode: 'infinity', map: 'map2', difficulty: 'hard' })).toBe(false)
+    expect(selectSetup(s, { mode: 'infinity', map: 'map3', difficulty: 'hard' })).toBe(false)
     expect(selectedSetup(s).difficulty).toBe('normal')
   })
 

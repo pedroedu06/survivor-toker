@@ -40,26 +40,34 @@ export type HotkeyActions = {
   enabled(): boolean
 }
 
-export function installHotkeys(actions: HotkeyActions): void {
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || !actions.enabled()) return
-    const target = e.target as HTMLElement | null
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+/** `signal` removes the listeners (the run is disposed when the player changes map). */
+export function installHotkeys(
+  actions: HotkeyActions,
+  signal: AbortSignal = new AbortController().signal,
+): void {
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.repeat || !actions.enabled()) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
 
-    if (e.code === HOTKEYS.shop) actions.toggleShop()
-    else if (e.code === HOTKEYS.skip) actions.skip()
-    else if (e.code === HOTKEYS.reload) actions.reload()
-    else if (e.code === HOTKEYS.autoFire) actions.toggleAutoFire()
-    else if (e.code === HOTKEYS.nextWeapon) actions.cycleWeapon(1)
-    else if (e.code === HOTKEYS.openBox) actions.openBox()
-    else if (e.code === HOTKEYS.special) actions.special()
-    else {
-      const i = (HOTKEYS.potions as readonly string[]).indexOf(e.code)
-      if (i < 0) return
-      actions.usePotion(i)
-    }
-    e.preventDefault()
-  })
+      if (e.code === HOTKEYS.shop) actions.toggleShop()
+      else if (e.code === HOTKEYS.skip) actions.skip()
+      else if (e.code === HOTKEYS.reload) actions.reload()
+      else if (e.code === HOTKEYS.autoFire) actions.toggleAutoFire()
+      else if (e.code === HOTKEYS.nextWeapon) actions.cycleWeapon(1)
+      else if (e.code === HOTKEYS.openBox) actions.openBox()
+      else if (e.code === HOTKEYS.special) actions.special()
+      else {
+        const i = (HOTKEYS.potions as readonly string[]).indexOf(e.code)
+        if (i < 0) return
+        actions.usePotion(i)
+      }
+      e.preventDefault()
+    },
+    { signal },
+  )
   // Mouse wheel over the game (not over a scrolling panel like the shop) switches weapons.
   let lastWheel = 0
   window.addEventListener(
@@ -73,6 +81,6 @@ export function installHotkeys(actions: HotkeyActions): void {
       lastWheel = now
       actions.cycleWeapon(e.deltaY > 0 ? 1 : -1)
     },
-    { passive: true },
+    { passive: true, signal },
   )
 }

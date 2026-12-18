@@ -21,6 +21,20 @@ export const RAIN = {
   opacity: 0.45,
 }
 
+/**
+ * [provisional] Snow map: the same particles fall as snow (slow short white flakes). A light
+ * snowfall is always on (`light`); the boss-round "rain" becomes a heavy snowfall.
+ */
+export const SNOWFALL = {
+  speed: 2.4,
+  drift: 0.9,
+  length: 0.08,
+  color: 0xffffff,
+  opacity: 0.9,
+  /** Flakes always shown on the snow map (fraction of the full snowfall). */
+  light: 0.35,
+}
+
 /** Rainy day: overcast gray sky, weak sun. */
 export const RAIN_DAY: SkyLook = {
   sky: 0x8d969e,

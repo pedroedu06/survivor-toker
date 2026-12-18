@@ -45,7 +45,7 @@ export function getDifficulty(id: DifficultyId): Difficulty {
 }
 
 /** Maps listed in the mode screen (5 at launch; only the Forest exists today). */
-export type MenuMapId = 'forest' | 'map2' | 'map3' | 'map4' | 'map5'
+export type MenuMapId = 'forest' | 'snow' | 'map3' | 'map4' | 'map5'
 
 export type MenuMap = {
   id: MenuMapId
@@ -57,7 +57,7 @@ export type MenuMap = {
 
 export const menuMaps: readonly MenuMap[] = [
   { id: 'forest', name: 'Floresta', available: true, mapId: 'startBase' },
-  { id: 'map2', name: '???', available: false, mapId: null },
+  { id: 'snow', name: 'Gelo', available: true, mapId: 'snowBase' },
   { id: 'map3', name: '???', available: false, mapId: null },
   { id: 'map4', name: '???', available: false, mapId: null },
   { id: 'map5', name: '???', available: false, mapId: null },

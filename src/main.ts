@@ -1,4 +1,5 @@
-import { startBase } from './data/maps'
+import { type MapDef, maps, startBase } from './data/maps'
+import { getMenuMap } from './data/modes'
 import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
 import { selectedCharacter, setUnlockAllCharacters } from './meta/character'
@@ -25,23 +26,27 @@ import { strings } from './ui/strings'
  * - "Voltar ao lobby" (mission failed): the run is suspended and the lobby is rebuilt.
  * The lobby never touches the simulation or the input state.
  */
-const canvas = document.querySelector<HTMLCanvasElement>('#game')
+const gameCanvas = document.querySelector<HTMLCanvasElement>('#game')
 const ui = document.querySelector<HTMLElement>('#ui')
 const lobbyRoot = document.querySelector<HTMLElement>('#lobby')
-if (!canvas || !ui || !lobbyRoot) throw new Error('Missing #game, #ui or #lobby')
-canvas.style.display = 'none'
+if (!gameCanvas || !ui || !lobbyRoot) throw new Error('Missing #game, #ui or #lobby')
+gameCanvas.style.display = 'none'
+/** The run's canvas. Replaced by a fresh one when the game is rebuilt for another map. */
+let canvas: HTMLCanvasElement = gameCanvas
 
-const MAP = startBase
 const store = createMetaStore(indexedDbBackend())
+/** The map picked on the mode screen (the Forest while a map is not made). */
+const pickedMap = (): MapDef => maps[getMenuMap(selectedSetup(store).map).mapId ?? ''] ?? startBase
 
 // ---- Asset cache (shared by the lobby and the run) ----
 let charactersLoading: Promise<CharacterAssets | null> | null = null
-let mapAssets: MapAssets | null | undefined
+/** Loaded maps by id (null = failed to load). */
+const mapAssets = new Map<string, MapAssets | null>()
 const progressListeners = new Set<(fraction: number) => void>()
 const progress = createProgress((f) => {
   for (const fn of progressListeners) fn(f)
 })
-progress.expect([...CHARACTER_URLS, ...mapUrls(MAP.id)])
+progress.expect(CHARACTER_URLS)
 
 const loadCharacters = () => {
   charactersLoading ??= loadCharacterAssets(progress.file)
@@ -57,18 +62,24 @@ const loadCharacters = () => {
   return charactersLoading
 }
 
-const loadMap = async () => {
-  if (mapAssets !== undefined) return mapAssets
-  mapAssets = await loadMapAssets(MAP.id, progress.file).catch((e: unknown) => {
+const loadMap = async (map: MapDef) => {
+  const cached = mapAssets.get(map.id)
+  if (cached !== undefined) return cached
+  progress.expect(mapUrls(map.id))
+  const assets = await loadMapAssets(map.id, progress.file).catch((e: unknown) => {
     console.error('Map models failed to load', e)
     return null
   })
-  for (const u of mapUrls(MAP.id)) progress.done(u)
-  return mapAssets
+  for (const u of mapUrls(map.id)) progress.done(u)
+  mapAssets.set(map.id, assets)
+  return assets
 }
 
 // ---- Lobby ----
 let game: Game | null = null
+/** The map the current `game` plays, and its UI root. */
+let gameMap = ''
+let gameUi: HTMLElement | null = null
 let starting = false
 
 /** Dev ally bots for the next runs (picked in the lobby with ?debug=1; not saved). */
@@ -93,13 +104,25 @@ async function play() {
   const listener = (f: number) => screen.set(f)
   progressListeners.add(listener)
   try {
-    const [c, assets] = await Promise.all([loadCharacters(), loadMap()])
+    const map = pickedMap()
+    const [c, assets] = await Promise.all([loadCharacters(), loadMap(map)])
     screen.set(1)
+    // Another map was picked: a game plays one map, so build a new one (fresh canvas too).
+    if (game && gameMap !== map.id) {
+      game.dispose()
+      gameUi?.remove()
+      game = null
+      const fresh = canvas.cloneNode(false) as HTMLCanvasElement
+      canvas.replaceWith(fresh)
+      canvas = fresh
+    }
     if (!game) {
-      const gameUi = el('div', 'game-ui', ui as HTMLElement)
+      gameUi = el('div', 'game-ui', ui as HTMLElement)
+      gameMap = map.id
       game = createGame({
-        canvas: canvas as HTMLCanvasElement,
+        canvas,
         ui: gameUi,
+        map,
         assets,
         characters: c,
         onBackToLobby: () => backToLobby(),

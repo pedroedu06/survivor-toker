@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three'
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import snowBaseUrl from '../../art/maps/snow_base.glb?url'
 import startBaseUrl from '../../art/maps/start_base.glb?url'
 import startBasePrefabsUrl from '../../art/maps/start_base_prefabs.glb?url'
 import { type FileProgress, onFile } from './loadProgress'
@@ -14,6 +15,8 @@ import { type FileProgress, onFile } from './loadProgress'
 /** Blender files of each map (by `MapDef.id`). */
 const MAP_FILES: Record<string, { map: string; prefabs: string }> = {
   startBase: { map: startBaseUrl, prefabs: startBasePrefabsUrl },
+  // Same base pieces as the Forest (walls, doors, turret, debris).
+  snowBase: { map: snowBaseUrl, prefabs: startBasePrefabsUrl },
 }
 
 export type MapAssets = {

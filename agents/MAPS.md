@@ -54,6 +54,20 @@ Files: `art/maps/start_base.blend`, `art/maps/start_base.glb` (map + collision +
 - **Wind:** each canopy object (and `bushes`) has 2 shape keys (`wind_a`, `wind_b`) animated as sin/cos over 96 frames (4 s loop); each tree has its own phase and strength (pines and bushes sway less). In the `.glb` they are morph-target animations named after the objects (6 clips: 5 canopies + `bushes`): play all of them in loop.
 - Budget: ~19k triangles, 15 materials in the map (+ `Map_Titanium*` only in the prefabs).
 
+## Snow map (`snow_base`, "Gelo") [provisional until the user approves]
+
+Files: `art/maps/snow_base.blend`, `art/maps/snow_base.glb`. Built by **`art/maps/build_snow_base.py`** from a copy of `start_base.blend` (`blender -b art/maps/start_base.blend --python art/maps/build_snow_base.py` saves the `.blend` and exports the `.glb`; then `bun run import-map snow_base`). Edit the script and rebuild instead of hand edits, so the Forest layout stays the source.
+
+- **Same layout as the Forest:** spawns, base (walls, doors, turret blocks), collision and trees. It reuses `start_base_prefabs.glb` for the wall/door tiers, turret and debris (no snow on walls/doors: code swaps their meshes).
+- **Snow:** `Map_Snow` (ground; soft blue-white sRGB ~(200, 212, 226), not pure white, so it does not glare), `Map_SnowShade` (the ground patches), `Map_SnowCover` (tree tops and mounds), `Map_Ice` (frozen pond). The leaves are frosted a little.
+- **Trees:** the Forest trees, **every one with snow** (user 2026-12-18): each crown part is cut by a slightly tilted plane and everything above it is snow. Pines get snow on each tier, with the green skirt showing below.
+- **Snow mounds = bushes:** every bush (the `bushes` object and the low bushes inside the grove canopies) becomes a smooth snow mound (~0.8–0.95 m) in the same spot, all in `bushes` (no wind). The player hides inside them like in the bushes.
+- **Base:** snow patches on the floor, drifts against the walls outside, snow on the turret block ends (`base_snow`).
+- **Decoration:** `igloo` (thick bevelled snow blocks in staggered rows, arched block tunnel facing south with a dark doorway, loose snow on top and around it) in the north-east grove where the Forest has its camp, with `col_box_igloo`; `snowman` with a scarf, stick arms and a shovel stuck in a snow heap, in a south-east grove clearing, with `col_box_snowman`.
+- **Frozen lake** `ice_lake` (user 2026-12-18) at (-12.6, 21.5), 6.8 x 5 m, with a snow bank `lake_rim` (no collision): the player and the zombies slide on it. The 4 mounds that were around it were spread over the map (`MOVED_MOUNDS` in the script).
+- Budget: ~28k triangles, 18 materials (over the ~20k / ~15 guideline: snow cuts on the crowns and the detailed igloo). **Props must not use `Map_SnowCover` or `Map_Leaf*`**: the game cuts a hole around the player in those materials; props use `Map_SnowBlock` / `Map_Scarf`.
+- In game (`MapDef.theme: 'snow'`): snowy scenery outside the play area, light bounce off the snow, a weaker sun by day, no fireflies, light snow always falling, and the boss-round rain falls as heavy snow.
+
 ## Importing into the game
 
 After exporting the `.glb`, run `bun run import-map <id>` (e.g. `start_base`). It writes `src/data/maps/<camelId>.gen.ts` with what the simulation needs: play area (from `col_wall_*`), `spawn_*`, `player_start`, static obstacles (`col_box_*` that are not a slot), base slots (`wall_*` / `door_*` + their `col_box_*`), `turret_slot_*`, and the **hiding grid** (0.5 m cells covered by the ground footprint of `bushes` and of the low loose parts (≤ 1.3 m) inside `trees_canopy_*`, i.e. the grove bushes; tree crowns do not hide). `bun test` fails if the `.glb` changed and the import was not re-run. The renderer loads the `.glb` itself (`src/render/mapAssets.ts`).
@@ -64,6 +78,7 @@ After exporting the `.glb`, run `bun run import-map <id>` (e.g. `start_base`). I
 |---|---|
 | `spawn_<id>` | Zombie spawn point (`spawn_north`, `spawn_gate`, ...). Any number per map. |
 | `player_start` | Where the player starts. |
+| `ice_<id>` | Frozen lake: a flat elliptical **mesh** (drawn). Its bounding box becomes `MapDef.ice`, the zone where the player and the zombies slide. |
 | `box_<n>` | Possible Mystery Box spots (future). |
 
 Empties are never rendered. Names are lowercase `snake_case`.

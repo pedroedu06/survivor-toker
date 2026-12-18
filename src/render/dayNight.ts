@@ -19,10 +19,23 @@ import {
   type Scene,
 } from 'three'
 import type { World } from '../core/world'
-import { DAY, FIREFLIES, NIGHT, PLAYER_LIGHT, TRANSITION_SECONDS } from '../data/dayNight'
+import {
+  FIREFLIES,
+  DAY as FOREST_DAY,
+  NIGHT as FOREST_NIGHT,
+  PLAYER_LIGHT,
+  type SkyLook,
+  SNOW_LOOK,
+  TRANSITION_SECONDS,
+} from '../data/dayNight'
 import { KIND_MAGE } from '../data/enemies'
 import { decodeHideGrid } from '../data/maps'
-import { RAIN, RAIN_DAY, RAIN_NIGHT } from '../data/weather'
+import {
+  RAIN_DAY as FOREST_RAIN_DAY,
+  RAIN_NIGHT as FOREST_RAIN_NIGHT,
+  RAIN,
+  SNOWFALL,
+} from '../data/weather'
 import { isNight } from '../systems/dayNight'
 import { isRaining } from '../systems/weather'
 
@@ -57,12 +70,21 @@ const BOB = 0.35
  * both hidden by day.
  */
 export function createDayNight(scene: Scene, world: World, lights: Lights): DayNight {
+  // The snow map has its own light bounce and snow instead of rain and fireflies.
+  const snow = world.map.theme === 'snow'
+  const look = (base: SkyLook, over: Partial<SkyLook>): SkyLook =>
+    snow ? { ...base, ...over } : base
+  const DAY = look(FOREST_DAY, SNOW_LOOK.day)
+  const NIGHT = look(FOREST_NIGHT, SNOW_LOOK.night)
+  const RAIN_DAY = look(FOREST_RAIN_DAY, SNOW_LOOK.rainDay)
+  const RAIN_NIGHT = look(FOREST_RAIN_NIGHT, SNOW_LOOK.rainNight)
+  const fall = snow ? SNOWFALL : RAIN
   const playerLight = new PointLight(PLAYER_LIGHT.color, 0, PLAYER_LIGHT.range, 2)
   scene.add(playerLight)
 
   // Fireflies: small swarms on fixed spots (edges of bushes/trees), one Points draw call,
   // plus a soft additive glow on the ground under each swarm (one instanced draw call).
-  const spots = fireflySpots(world)
+  const spots = snow ? [] : fireflySpots(world)
   const per = FIREFLIES.perCluster
   const n = spots.length * per
   const offset = new Float32Array(n * 3)
@@ -143,7 +165,7 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
   const rainGeo = new BufferGeometry()
   rainGeo.setAttribute('position', new BufferAttribute(rainPos, 3))
   const rainMat = new LineBasicMaterial({
-    color: RAIN.color,
+    color: fall.color,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -186,13 +208,16 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
   let shownRain = -1
 
   function updateRain(dt: number, px: number, pz: number) {
-    rain.visible = rainAmount > 0.01
+    const shownAmount = snow ? Math.max(SNOWFALL.light, rainAmount) : rainAmount
+    rain.visible = shownAmount > 0.01
     if (!rain.visible) return
-    rainMat.opacity = RAIN.opacity * rainAmount
-    rainFall = (rainFall + dt * RAIN.speed) % RAIN.height
-    const drift = (rainFall / RAIN.speed) * RAIN.drift
+    rainMat.opacity = fall.opacity * shownAmount
+    rainFall = (rainFall + dt * fall.speed) % RAIN.height
+    const drift = (rainFall / fall.speed) * fall.drift
     const size = RAIN.halfSize * 2
-    const dx = (RAIN.drift / RAIN.speed) * RAIN.length
+    const dx = (fall.drift / fall.speed) * fall.length
+    // Light snowfall: only part of the flakes (the first ones) are drawn. Rain draws all.
+    if (snow) rainGeo.setDrawRange(0, Math.ceil(rainCount * Math.min(1, shownAmount)) * 2)
     for (let i = 0; i < rainCount; i++) {
       const b = i * 3
       // Each drop falls from its own start height and wraps at the ground; x/z wrap in the box
@@ -203,7 +228,7 @@ export function createDayNight(scene: Scene, world: World, lights: Lights): DayN
       const z = pz + wrap((rainBase[b + 2] ?? 0) - pz, size)
       const k = i * 6
       rainPos[k] = x
-      rainPos[k + 1] = y + RAIN.length
+      rainPos[k + 1] = y + fall.length
       rainPos[k + 2] = z
       rainPos[k + 3] = x + dx
       rainPos[k + 4] = y
@@ -293,7 +318,7 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
 
-function colors3(look: typeof DAY) {
+function colors3(look: SkyLook) {
   return {
     sky: new Color(look.sky),
     sun: new Color(look.sun),
