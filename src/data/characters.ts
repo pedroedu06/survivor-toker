@@ -1,5 +1,5 @@
 import { type PlayerDef, player } from './player'
-import { bulletsUlt, cardsUlt, dashUlt, spinUlt, type UltDef } from './ults'
+import { bombUlt, bulletsUlt, cardsUlt, dashUlt, spinUlt, type UltDef } from './ults'
 import type { WeaponClass, WeaponId } from './weapons'
 
 export type CharacterId = 'soldier' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner' | 'locked6'
@@ -138,7 +138,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com machado',
       damageBonus: { classes: [], weapons: ['axe'], increased: 0.3 },
     },
-    ult: null,
+    ult: bombUlt,
     model: 'miner',
   },
   {

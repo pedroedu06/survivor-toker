@@ -27,6 +27,7 @@ import pirateUrl from '../../art/characters/pirate_game.glb?url'
 import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
 import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
+import bundleUrl from '../../art/props/dynamite_bundle.glb?url'
 import { FIXED_DT } from '../core/loop'
 import type { World } from '../core/world'
 import { CHARACTERS, type CharacterId, type CharacterModel, getCharacter } from '../data/characters'
@@ -38,6 +39,7 @@ import { effectiveFireRate } from '../systems/weaponStats'
 import { BOSS_URLS } from './bossUrls'
 import { type BossAssets, loadBossAssets } from './bossView'
 import { type FileProgress, onFile } from './loadProgress'
+import { type BundleTemplate, prepareBundle } from './ultBombView'
 import { createWeaponView, loadWeaponAssets, WEAPON_URLS, type WeaponTemplate } from './weapons'
 
 /** A character ready to clone: one skinned mesh, one material, animation clips by short name. */
@@ -57,6 +59,8 @@ export type CharacterAssets = {
   weapons: Map<WeaponId, WeaponTemplate>
   /** Boss models (null if they failed to load). */
   boss: BossAssets | null
+  /** Bombernite's giant dynamite bundle (null if it failed to load). */
+  bundle: BundleTemplate | null
 }
 
 /** [provisional] Same "vibrant" color push as the map. */
@@ -72,6 +76,7 @@ export const CHARACTER_URLS: readonly string[] = [
   minerUrl,
   walkerUrl,
   knightUrl,
+  bundleUrl,
   ...WEAPON_URLS,
   ...BOSS_URLS,
 ]
@@ -85,7 +90,7 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       console.error(`Character model failed to load: ${url}`, e)
       return null
     })
-  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate, mystic, miner] =
+  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate, mystic, miner, bundle] =
     await Promise.all([
       loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
       loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
@@ -103,6 +108,7 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       optional(pirateUrl),
       optional(mysticUrl),
       optional(minerUrl),
+      optional(bundleUrl),
     ])
   const player = prepareCharacter(trooper)
   const players = new Map<CharacterModel, CharacterTemplate>([['trooper', player]])
@@ -127,6 +133,7 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
     }),
     weapons,
     boss,
+    bundle: bundle && prepareBundle(bundle),
   }
 }
 
@@ -159,7 +166,28 @@ export function prepareCharacter(gltf: GLTF): CharacterTemplate {
   })
   const first = parts[0]
   if (!first) throw new Error('character has no skinned mesh')
+  const mesh = mergeSkinned(parts, new MeshLambertMaterial({ vertexColors: true }))
+  mesh.name = 'character'
+  for (const p of parts) p.removeFromParent()
 
+  // Built-in hand props (the Mystic's card, the Miner's dynamite) rest hidden; only their own clips
+  // (lobby and ults) show them.
+  gltf.scene.traverse((o) => {
+    if (HAND_PROP.test(o.name)) o.scale.setScalar(0)
+  })
+
+  const clips = new Map<string, AnimationClip>()
+  for (const clip of gltf.animations) {
+    // "Trooper_run" / "Zombie_idle_a" -> "run" / "idle_a"
+    clips.set(clip.name.replace(/^[^_]+_/, ''), clip)
+  }
+  return { root: gltf.scene, clips }
+}
+
+/** Skinned parts of one skeleton merged into a mesh with vertex colors, added next to them. */
+export function mergeSkinned(parts: SkinnedMesh[], material: Material): SkinnedMesh {
+  const first = parts[0]
+  if (!first) throw new Error('no skinned parts to merge')
   const geos: BufferGeometry[] = parts.map((part) => {
     const g = part.geometry.clone()
     const mat = (Array.isArray(part.material) ? part.material[0] : part.material) as Material
@@ -184,26 +212,13 @@ export function prepareCharacter(gltf: GLTF): CharacterTemplate {
   const merged = mergeGeometries(geos)
   if (!merged) throw new Error('character parts could not be merged')
 
-  const mesh = new SkinnedMesh(merged, new MeshLambertMaterial({ vertexColors: true }))
-  mesh.name = 'character'
+  const mesh = new SkinnedMesh(merged, material)
   mesh.position.copy(first.position)
   mesh.quaternion.copy(first.quaternion)
   mesh.scale.copy(first.scale)
   first.parent?.add(mesh)
   mesh.bind(first.skeleton, first.bindMatrix)
-  for (const p of parts) p.removeFromParent()
-
-  // Built-in hand props (the Mystic's card, the Miner's dynamite) rest hidden; only lobby clips show them.
-  gltf.scene.traverse((o) => {
-    if (HAND_PROP.test(o.name)) o.scale.setScalar(0)
-  })
-
-  const clips = new Map<string, AnimationClip>()
-  for (const clip of gltf.animations) {
-    // "Trooper_run" / "Zombie_idle_a" -> "run" / "idle_a"
-    clips.set(clip.name.replace(/^[^_]+_/, ''), clip)
-  }
-  return { root: gltf.scene, clips }
+  return mesh
 }
 
 export function cloneCharacter(t: CharacterTemplate): { root: Object3D; mesh: SkinnedMesh } {
@@ -408,6 +423,8 @@ export type PlayerPose = {
   sliding: boolean
   /** Ult running (null = none): its def, time on its clip (s) and shots already out. */
   ult: UltDef | null
+  /** Clip of it on screen: Bombernite's ult has one to aim and one to throw. */
+  ultClip: string
   ultClipTime: number
   ultShots: number
 }
@@ -423,6 +440,7 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     muzzleFlash: true,
     sliding: false,
     ult: null,
+    ultClip: '',
     ultClipTime: 0,
     ultShots: 0,
   }
@@ -442,7 +460,16 @@ export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerP
   out.ult = activeUlt(world)
   // The clip follows the sim's clock, so the shots always leave on their frames.
   out.ultClipTime = out.ult ? Math.max(0, p.ultTime - (1 - alpha) * FIXED_DT) * out.ult.speed : 0
+  out.ultClip = out.ult?.clip ?? ''
   out.ultShots = p.ultShotsFired
+  const def = world.character?.ult
+  if (p.ultAiming && def?.kind === 'bomb') {
+    // Aiming: his looping clip, on the run's clock.
+    out.ult = def
+    out.ultClip = def.aimClip
+    out.ultClipTime = ((world.tick + alpha) * FIXED_DT) % (def.aimFrames / 24)
+    out.ultShots = 0
+  }
   return out
 }
 
@@ -604,12 +631,20 @@ export function createPlayerView(
   // Ults: whole-body clips, driven by hand from the pose's clip time (always paused).
   const ultActions = new Map<string, { upper: AnimationAction; lower: AnimationAction }>()
   for (const { ult } of CHARACTERS) {
-    const c = ult && t.clips.get(ult.clip)
-    if (!c || ultActions.has(ult.clip)) continue
-    const upper = once(weaponClip(c, clip('idle')))
-    ultActions.set(ult.clip, { upper, lower: once(split(c, false)) })
-    upperAll.push(upper)
+    if (!ult) continue
+    for (const name of ult.kind === 'bomb' ? [ult.aimClip, ult.clip] : [ult.clip]) {
+      const c = t.clips.get(name)
+      if (!c || ultActions.has(name)) continue
+      const upper = once(weaponClip(c, clip('idle')))
+      ultActions.set(name, { upper, lower: once(split(c, false)) })
+      upperAll.push(upper)
+    }
   }
+  /** Bombernite's bundle in the hands: hidden once the thrown one takes over. */
+  const handBombs: Object3D[] = []
+  root.traverse((o) => {
+    if (o.name.startsWith('hand_bomb_bundle')) handBombs.push(o)
+  })
   const upperWeight = new Map<AnimationAction, number>(upperAll.map((a) => [a, 0]))
 
   const hitClip = split(clip('hit'), true)
@@ -733,9 +768,13 @@ export function createPlayerView(
     slide += ((pose.sliding && speed > RUN_SPEED_MIN ? 1 : 0) - slide) * k
     slideTime = slide > 0.01 ? slideTime + dt : 0
     root.rotation.z = Math.sin(slideTime * SLIDE_WOBBLE_SPEED) * SLIDE_WOBBLE * slide
-    const ultNow = pose.ult ? (ultActions.get(pose.ult.clip) ?? null) : null
-    // John walks during his ult: his legs run then. The others are driven by the clip.
-    const legsGoal = ultNow ? (pose.ult?.kind === 'bullets' ? 1 - move : 1) : 0
+    const ultNow = pose.ult ? (ultActions.get(pose.ultClip) ?? null) : null
+    // John and Bombernite walk during their ults: the legs run then. The others are driven by the clip.
+    const legsGoal = ultNow
+      ? pose.ult?.kind === 'bullets' || pose.ult?.kind === 'bomb'
+        ? 1 - move
+        : 1
+      : 0
     ultLegs += (legsGoal - ultLegs) * Math.min(1, dt * UPPER_FADE_SPEED)
     idleLower.setEffectiveWeight((1 - move) * (1 - ultLegs))
     runLower.setEffectiveWeight(move * (1 - ultLegs))
@@ -865,6 +904,9 @@ export function createPlayerView(
     const flash = pose.hurtTimer > 0 && Math.floor(pose.hurtTimer * 16) % 2 === 0
     material.emissive.setScalar(flash ? 0.6 : 0)
     mixer.update(dt)
+    if (pose.ult?.kind === 'bomb' && pose.ultShots > 0) {
+      for (const b of handBombs) b.scale.setScalar(0)
+    }
     weaponView?.update(dt)
     // Laser sight mod: a beam as long as the shot's range, off while reloading or swapping.
     const laserOn = !ultNow && w.special?.laser === true && pose.reloadTimer === 0

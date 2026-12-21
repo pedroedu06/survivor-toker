@@ -7660,6 +7660,7 @@ button {
   --x: -140;
   --y: -178;
   pointer-events: auto;
+  touch-action: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7689,6 +7690,54 @@ button {
 .ult-icon {
   font-size: calc(24 * var(--u));
   line-height: 1;
+}
+
+/* Bombernite: the button is the knob of its own stick while it is held. */
+.ult-stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(150 * var(--u));
+  height: calc(150 * var(--u));
+  margin: calc(-75 * var(--u)) 0 0 calc(-75 * var(--u));
+  border: calc(3 * var(--u)) solid rgb(255 210 79 / 70%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 210 79 / 16%), rgb(0 0 0 / 34%) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ult-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+  margin: calc(-29 * var(--u)) 0 0 calc(-29 * var(--u));
+  border: calc(2.5 * var(--u)) solid #fff3c4;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ffd84a, #e07a10 78%);
+  font-size: calc(26 * var(--u));
+  line-height: 1;
+}
+
+.ult-button.held {
+  z-index: 4;
+  border-color: transparent;
+  background: none;
+  animation: none;
+}
+
+.ult-button.held .ult-stick {
+  opacity: 1;
+}
+
+.ult-button.held::before,
+.ult-button.held > .ult-icon,
+.ult-button.held > .ult-label {
+  visibility: hidden;
 }
 
 @keyframes ult-ready {

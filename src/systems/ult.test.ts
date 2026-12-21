@@ -11,6 +11,9 @@ import { type CharacterId, getCharacter } from '../data/characters'
 import { KIND_BRUTE, KIND_KNIGHT } from '../data/enemies'
 import { testArena } from '../data/maps'
 import {
+  bombBoomTime,
+  bombReleaseTime,
+  bombUlt,
   bulletsUlt,
   cardsUlt,
   dashUlt,
@@ -68,6 +71,8 @@ function run(world: World, seconds: number, input: InputState = createInputState
   for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) {
     stepWorld(world, input, FIXED_DT)
     input.ult = false
+    input.ultThrow = -1
+    input.ultCancel = false
   }
 }
 
@@ -339,9 +344,117 @@ describe('Jack: cutlass spin', () => {
   })
 })
 
+describe('Bombernite: dynamite bundle', () => {
+  const throwAt = (dist: number, over: Partial<InputState> = {}) =>
+    press({ ultThrow: dist, aimX: 1, ...over })
+
+  test('aiming costs nothing: he walks, can be hurt and does not shoot; canceling keeps the charge', () => {
+    const world = ultWorld('miner')
+    run(world, 0.5, press({ moveX: 1, aimZ: 1, fire: true, reload: true, switchWeapon: 0 }))
+    expect(world.player.ultAiming).toBe(true)
+    expect(world.player.ultCharge).toBe(ULT_KILLS)
+    expect(world.player.shots).toBe(0)
+    expect(world.player.slot).toBe(1)
+    expect(world.player.x).toBeGreaterThan(1)
+    expect(world.player.facingZ).toBe(1)
+    expect(applyDamage(world, 10)).toBe(10)
+    run(world, 0.1, { ...createInputState(), ultCancel: true })
+    expect(world.player.ultAiming).toBe(false)
+    expect(world.player.ultUses).toBe(0)
+    expect(canUlt(world)).toBe(true)
+    run(world, 0.5, { ...createInputState(), fire: true })
+    expect(world.player.shots).toBeGreaterThan(0)
+  })
+
+  test('lands as far as it was aimed, 6 m at most', () => {
+    for (const [asked, got] of [
+      [2.5, 2.5],
+      [6, 6],
+      [50, 6],
+    ] as const) {
+      const world = ultWorld('miner')
+      run(world, FIXED_DT, throwAt(asked))
+      expect(world.ultBomb.active).toBe(true)
+      expect(world.ultBomb.x).toBeCloseTo(got)
+      expect(world.ultBomb.z).toBeCloseTo(0)
+      expect(world.player.ultCharge).toBe(0)
+    }
+  })
+
+  test('kills everything within 3.5 m, knights too, only when it blows up', () => {
+    const world = ultWorld('miner')
+    const inside = [
+      zombieAt(world, 6, 0),
+      zombieAt(world, 9, 0, 1e6, KIND_KNIGHT),
+      zombieAt(world, 6, -3.4),
+    ]
+    const outside = [zombieAt(world, 6, 4.5), zombieAt(world, 0, 3)]
+    run(world, bombBoomTime(bombUlt) - 0.05, throwAt(6))
+    expect(world.kills).toBe(0)
+    run(world, 0.1)
+    expect(inside.every((e) => !e.active)).toBe(true)
+    expect(outside.every((e) => e.active)).toBe(true)
+    expect(world.ultBomb.active).toBe(false)
+    run(world, 1)
+    expect(world.kills).toBe(3)
+    expect(world.player.ultActive).toBe(false)
+    expect(world.player.ultCharge).toBe(0)
+  })
+
+  test('it leaves his hands where he is then, but lands where it was aimed', () => {
+    const world = ultWorld('miner')
+    run(world, bombReleaseTime(bombUlt) + 0.1, throwAt(4, { moveZ: 1 }))
+    expect(world.ultBomb.fromZ).toBeGreaterThan(1)
+    expect(world.player.z).toBeGreaterThan(world.ultBomb.fromZ)
+    expect(world.ultBomb.x).toBeCloseTo(4)
+    expect(world.ultBomb.z).toBeCloseTo(0)
+  })
+
+  test('a boss loses 25%', () => {
+    const world = ultWorld('miner')
+    const boss = zombieAt(world, 5, 0, 1000, KIND_BRUTE)
+    run(world, 2, throwAt(5))
+    expect(boss.hp).toBeCloseTo(750)
+  })
+
+  test('the end of the round or a hiding spot puts it away; a throw still blows up', () => {
+    const world = ultWorld('miner')
+    run(world, 0.1, press())
+    world.round.phase = 'intermission'
+    run(world, FIXED_DT)
+    expect(world.player.ultAiming).toBe(false)
+    expect(world.player.ultCharge).toBe(ULT_KILLS)
+
+    const hiding = ultWorld('miner')
+    run(hiding, 0.1, press())
+    hiding.player.hidden = true
+    run(hiding, FIXED_DT)
+    expect(hiding.player.ultAiming).toBe(false)
+
+    const late = ultWorld('miner')
+    run(late, 0.2, throwAt(4))
+    late.round.phase = 'intermission'
+    late.round.timer = 30
+    const z = zombieAt(late, 4, 0)
+    run(late, 1.5)
+    expect(z.active).toBe(false)
+  })
+
+  test('a new run clears the aim and the bundle', () => {
+    const world = ultWorld('miner')
+    run(world, 0.3, throwAt(4))
+    resetWorld(world, 2)
+    expect(world.ultBomb).toEqual({ active: false, time: 0, fromX: 0, fromZ: 0, x: 0, z: 0 })
+    const aiming = ultWorld('miner')
+    run(aiming, 0.1, press())
+    resetWorld(aiming, 2)
+    expect(aiming.player.ultAiming).toBe(false)
+  })
+})
+
 describe('ult replay', () => {
   test('a run with ults replays to the same state', () => {
-    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate'] as const) {
+    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate', 'miner'] as const) {
       const world = createWorld({ seed: 7, character: character(id) })
       const rec = createInputRecorder(7)
       rec.character = id
@@ -351,7 +464,12 @@ describe('ult replay', () => {
         input.moveX = Math.sin(t / 50)
         input.moveZ = Math.cos(t / 70)
         input.dev = t % 400 === 300 ? 'ult;spawn:20' : t === 0 ? 'god:1' : ''
-        input.ult = t % 400 === 310
+        input.ult = t % 400 === 310 || t % 400 === 350
+        input.aimX = Math.cos(t / 30)
+        input.aimZ = Math.sin(t / 30)
+        // Bombernite: aims, puts it away, aims again and throws.
+        input.ultCancel = t % 400 === 330
+        input.ultThrow = t % 400 === 370 ? 1 + ((t * 0.377) % 5) : -1
         quantizeInput(input)
         rec.record(t, input)
         stepWorld(world, input, FIXED_DT)

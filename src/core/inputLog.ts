@@ -13,8 +13,9 @@ import type { InputState } from './input'
  *  - `n`: flat numbers, 6 per change: [tick, moveX*1000, moveZ*1000, aimX*1000, aimZ*1000,
  *    fire(0/1)] (v1-v3: 5 per change, no fire)
  *  - `c`: one-step commands: [tick, skip(0/1), buy, use, upgrade, dev, base, reload(0/1),
- *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1), special(0/1), ult(0/1)]
- *    (`special` and `ult` are optional: only commands that use them carry the columns)
+ *    toggleAutoFire(0/1), switchWeapon(slot + 1, 0 = none), openBox(0/1), special(0/1), ult(bits),
+ *    ultThrow(cm)] (from `special` on they are optional: only commands that use them carry the
+ *    columns). `ult` bits: 1 = use it (or start aiming), 2 = throw at `ultThrow`, 4 = stop aiming
  * v1 runs (before maps had a base) have no `map` (= testArena) and no `base` command;
  * v1/v2 runs (before ammo) have no `reload` command; older v4 runs have no `switchWeapon` / `openBox` / `day`.
  * v1-v4 runs (before the Arsenal) have no `loadout` = `defaultLoadout` (see `runLoadout`).
@@ -32,6 +33,7 @@ export type RunCommand = [
   string,
   string,
   string?,
+  number?,
   number?,
   number?,
   number?,
@@ -84,6 +86,8 @@ export type RunLog = {
 
 const MOVE_STEP = 0.05
 const AIM_SCALE = 1000
+/** Throw distances are logged in cm. */
+const THROW_SCALE = 100
 
 /**
  * Rounds movement to 0.05 steps and the aim to a 3-decimal unit vector, in place. The result is
@@ -100,6 +104,7 @@ export function quantizeInput(input: InputState): void {
     input.aimX = Math.round((input.aimX / len) * AIM_SCALE) / AIM_SCALE
     input.aimZ = Math.round((input.aimZ / len) * AIM_SCALE) / AIM_SCALE
   }
+  if (input.ultThrow >= 0) input.ultThrow = Math.round(input.ultThrow * THROW_SCALE) / THROW_SCALE
 }
 
 const toInt = (v: number) => Math.round(v * AIM_SCALE)
@@ -206,8 +211,12 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
         input.switchWeapon >= 0 ||
         input.openBox ||
         input.special ||
-        input.ult
+        input.ult ||
+        input.ultThrow >= 0 ||
+        input.ultCancel
       ) {
+        const ultBits =
+          (input.ult ? 1 : 0) + (input.ultThrow >= 0 ? 2 : 0) + (input.ultCancel ? 4 : 0)
         const cmd: RunCommand = [
           tick,
           input.skipIntermission ? 1 : 0,
@@ -222,8 +231,9 @@ export function createInputRecorder(seed: number, map = 'testArena'): InputRecor
           input.openBox ? 1 : 0,
         ]
         // Only logs with the special button carry the 12th column (older logs stay the same).
-        if (input.special || input.ult) cmd.push(input.special ? 1 : 0)
-        if (input.ult) cmd.push(1)
+        if (input.special || ultBits) cmd.push(input.special ? 1 : 0)
+        if (ultBits) cmd.push(ultBits)
+        if (input.ultThrow >= 0) cmd.push(Math.round(input.ultThrow * THROW_SCALE))
         c.push(cmd)
       }
     },
@@ -289,6 +299,8 @@ export function createInputPlayback(log: RunLog): InputPlayback {
       out.openBox = false
       out.special = false
       out.ult = false
+      out.ultThrow = -1
+      out.ultCancel = false
       while (ci < log.c.length && (log.c[ci]?.[0] ?? 0) < tick) ci++
       const cmd = log.c[ci]
       if (cmd && cmd[0] === tick) {
@@ -303,7 +315,10 @@ export function createInputPlayback(log: RunLog): InputPlayback {
         out.switchWeapon = (cmd[9] ?? 0) - 1
         out.openBox = cmd[10] === 1
         out.special = cmd[11] === 1
-        out.ult = cmd[12] === 1
+        const ultBits = cmd[12] ?? 0
+        out.ult = (ultBits & 1) !== 0
+        out.ultThrow = (ultBits & 2) !== 0 ? (cmd[13] ?? 0) / THROW_SCALE : -1
+        out.ultCancel = (ultBits & 4) !== 0
       }
     },
   }

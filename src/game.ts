@@ -47,7 +47,7 @@ import type { CharacterAssets } from './render/characters'
 import type { MapAssets } from './render/mapAssets'
 import { createGameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
-import { activeUlt } from './systems/ult'
+import { activeUlt, ultReady } from './systems/ult'
 import { effectiveFireRate } from './systems/weaponStats'
 import { createHideOverlay } from './ui/hideOverlay'
 import { installHotkeys } from './ui/hotkeys'
@@ -200,7 +200,18 @@ export function createGame(options: GameOptions): Game {
     },
     shots: () => world.player.shots,
     fireRate: () => effectiveFireRate(world),
+    ultAiming: () => world.player.ultAiming,
+    ultRange: () => {
+      const ult = world.character?.ult
+      return ult?.kind === 'bomb' ? ult.range : 0
+    },
   })
+  renderer.setUltAim(input.ultAim)
+  /** Ult button with the mouse, or X: Bombernite aims first, the others go off right away. */
+  const pressUlt = () => {
+    if (world.character?.ult?.kind !== 'bomb') input.requestUlt()
+    else if (ultReady(world)) input.toggleUltAim()
+  }
   const recorder = createInputRecorder(world.seed, MAP.id)
   recorder.day = world.boxDay
   recorder.character = world.character?.id ?? null
@@ -302,7 +313,8 @@ export function createGame(options: GameOptions): Game {
     onToggleAutoFire: () => input.requestToggleAutoFire(),
     onSwitchWeapon: (slot) => input.requestSwitchWeapon(slot),
     onOpenBox: () => input.requestOpenBox(),
-    onUlt: () => input.requestUlt(),
+    onUlt: pressUlt,
+    ultStick: { start: input.startUltAim, move: input.moveUltAim, end: input.endUltAim },
   })
   const shop = createShopPanel(ui, {
     onBuy: (id) => input.requestBuy(id),
@@ -349,7 +361,7 @@ export function createGame(options: GameOptions): Game {
       skip: () => input.requestSkip(),
       reload: () => input.requestReload(),
       openBox: () => input.requestOpenBox(),
-      ult: () => input.requestUlt(),
+      ult: pressUlt,
       toggleAutoFire: () => input.requestToggleAutoFire(),
       cycleWeapon: (step) => {
         const n = world.loadout.length
@@ -468,7 +480,14 @@ export function createGame(options: GameOptions): Game {
       const skip = state.skipIntermission
       const openBox = state.openBox
       const ult = state.ult
+      const { ultThrow, ultCancel, aimX, aimZ } = state
       botInput(world, state)
+      state.ultThrow = ultThrow
+      state.ultCancel = ultCancel
+      if (ultThrow >= 0) {
+        state.aimX = aimX
+        state.aimZ = aimZ
+      }
       if (openBox) state.openBox = true
       if (ult) state.ult = true
       if (ui.dev) state.dev = ui.dev
@@ -524,7 +543,7 @@ export function createGame(options: GameOptions): Game {
       slow += (wanted - slow) * Math.min(1, frameDt * SLOW_EASE)
       input.poll(world.player.x, world.player.z)
       advanceClock(clock, frameDt * speed * slow, step)
-    }
+    } else input.endUltAim('cancel')
     const simEnd = performance.now()
 
     turretPreview.active = turretBar.isOpen

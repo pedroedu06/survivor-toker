@@ -2,7 +2,10 @@ import type { InputState } from '../core/input'
 import type { Enemy, UltShot, World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
 import {
+  type BombUlt,
   type BulletsUlt,
+  bombBoomTime,
+  bombReleaseTime,
   type CardsUlt,
   type DashUlt,
   ULT_KILLS,
@@ -30,11 +33,17 @@ export function activeUlt(world: World): UltDef | null {
 
 /** The ult button works: charged, none running, not hidden and a round going. */
 export function canUlt(world: World): boolean {
+  return ultReady(world) && !world.player.ultAiming
+}
+
+/** Charged and usable now, also while it is being aimed. */
+export function ultReady(world: World): boolean {
   const p = world.player
   return (
     !!world.character?.ult &&
     p.ultCharge >= ULT_KILLS &&
     !p.ultActive &&
+    !world.ultBomb.active &&
     !p.hidden &&
     world.round.phase === 'active' &&
     world.round.number > 0
@@ -60,12 +69,9 @@ export function beginUlt(world: World, input: InputState, dt: number): void {
   p.ultSeenKills = world.kills
   if (!p.ultActive && !shotsFlying(world)) p.ultCharge = Math.min(ULT_KILLS, p.ultCharge + gained)
 
-  if (input.ult && canUlt(world)) {
-    p.ultActive = true
-    p.ultCharge = 0
-    p.ultTime = 0
-    p.ultShotsFired = 0
-    p.ultUses++
+  if (def.kind === 'bomb') aimBomb(world, def, input)
+  else if (input.ult && canUlt(world)) {
+    startUlt(world)
     // The dash goes for the nearest zombie. With none in range: where the player is walking, or
     // where they face when standing still.
     const len = Math.hypot(input.moveX, input.moveZ)
@@ -79,17 +85,79 @@ export function beginUlt(world: World, input: InputState, dt: number): void {
     }
     p.ultX = p.x
     p.ultZ = p.z
-    // Drop what the hands were doing.
-    p.swingTimer = 0
-    for (const e of world.enemies) e.ultMask = 0
   }
   if (p.ultActive) p.ultTime += dt
+}
+
+/** Spends the charge and starts the ult's clock. */
+function startUlt(world: World): void {
+  const p = world.player
+  p.ultActive = true
+  p.ultCharge = 0
+  p.ultTime = 0
+  p.ultShotsFired = 0
+  p.ultUses++
+  // Drop what the hands were doing.
+  p.swingTimer = 0
+  for (const e of world.enemies) e.ultMask = 0
+}
+
+/**
+ * Bombernite: `ult` takes the bundle out and starts aiming (free: he walks, but does not shoot),
+ * `ultThrow` throws it that far along the aim, `ultCancel` puts it away with the charge kept.
+ */
+function aimBomb(world: World, def: BombUlt, input: InputState): void {
+  const p = world.player
+  if (input.ult && canUlt(world)) {
+    p.ultAiming = true
+    p.swingTimer = 0
+  }
+  if (!p.ultAiming) return
+  if (input.ultCancel || !ultReady(world)) {
+    p.ultAiming = false
+    return
+  }
+  if (input.ultThrow < 0) return
+  p.ultAiming = false
+  startUlt(world)
+  const len = Math.hypot(input.aimX, input.aimZ)
+  if (len > 0.1) {
+    p.facingX = input.aimX / len
+    p.facingZ = input.aimZ / len
+  }
+  const limit = world.arena.halfSize
+  const dist = Math.min(input.ultThrow, def.range)
+  const b = world.ultBomb
+  b.active = true
+  b.time = 0
+  b.fromX = p.x
+  b.fromZ = p.z
+  b.x = clamp(p.x + p.facingX * dist, -limit, limit)
+  b.z = clamp(p.z + p.facingZ * dist, -limit, limit)
+}
+
+/** The bundle in the air, on the ground and its explosion. It goes on after the throw ended. */
+function updateBomb(world: World, def: BombUlt, dt: number): void {
+  const b = world.ultBomb
+  if (!b.active) return
+  const p = world.player
+  b.time += dt
+  if (b.time < bombReleaseTime(def)) {
+    b.fromX = p.x
+    b.fromZ = p.z
+  } else p.ultShotsFired = 1
+  if (b.time < bombBoomTime(def)) return
+  killAround(world, def, b.x, b.z, def.radius, 1)
+  b.active = false
+  p.ultSeenKills = world.kills // its own kills do not charge the next one
 }
 
 /** Moves the player during an ult that controls it. False = the player walks as usual. */
 export function ultMovement(world: World, dt: number): boolean {
   const def = activeUlt(world)
-  if (!def || def.kind === 'bullets' || def.kind === 'spin') return false
+  if (!def || def.kind === 'bullets' || def.kind === 'spin' || def.kind === 'bomb') {
+    return false
+  }
   const p = world.player
   p.sliding = false
   p.slideX = p.slideZ = 0
@@ -118,6 +186,7 @@ export function updateUlt(world: World, dt: number): void {
   const def = world.character?.ult
   if (!def) return
   if (def.kind === 'bullets' || def.kind === 'cards') updateShots(world, def, dt)
+  if (def.kind === 'bomb') updateBomb(world, def, dt)
 
   const p = world.player
   if (!p.ultActive) return
@@ -126,7 +195,7 @@ export function updateUlt(world: World, dt: number): void {
     if (t >= ultFrameTime(def, def.startFrame) && t - dt <= ultFrameTime(def, def.endFrame)) {
       killAround(world, def, p.x, p.z, def.radius, 1)
     }
-  } else {
+  } else if (def.kind !== 'bomb') {
     while (
       p.ultShotsFired < def.frames.length &&
       p.ultTime >= ultFrameTime(def, def.frames[p.ultShotsFired] ?? 0)
@@ -338,7 +407,7 @@ function findEnemy(world: World, id: number): Enemy | null {
 
 function shotsFlying(world: World): boolean {
   for (const s of world.ultShots) if (s.active) return true
-  return false
+  return world.ultBomb.active
 }
 
 function clamp(v: number, min: number, max: number): number {

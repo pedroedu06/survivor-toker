@@ -56,6 +56,8 @@ import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
 import { createTrailView } from './trailView'
 import { createTurretsView, type TurretPlacement, type TurretsView } from './turretsView'
+import { createUltAimView } from './ultAimView'
+import { createUltBombView } from './ultBombView'
 import { createUltView } from './ultView'
 
 /** Camera tilt from the ground plane, in degrees. [provisional] ~55-60 in DESIGN.md. */
@@ -121,6 +123,8 @@ export type GameRenderer = {
   info(): { geometries: number; textures: number }
   /** Turret placement preview (ghosts on the free turret blocks). */
   setTurretPlacement(placement: TurretPlacement): void
+  /** Where a thrown ult is being aimed, from the player (m). Kept by reference, read every frame. */
+  setUltAim(aim: { readonly x: number; readonly z: number }): void
   /** Debug: force night (true) / day (false), or follow the rounds (null). Visual only. */
   setNightOverride(night: boolean | null): void
   setRainOverride(rain: boolean | null): void
@@ -312,6 +316,10 @@ export function createGameRenderer(
   const trailView = createTrailView(scene, world.trails.length)
   // Ult bullets, cards and dash streak.
   const ultView = createUltView(scene)
+  // Bombernite's ult: where it will land, and the bundle.
+  const ultAimView = createUltAimView(scene)
+  const ultBombView = characters?.bundle ? createUltBombView(scene, characters.bundle) : null
+  let ultAim: { x: number; z: number } = { x: 0, z: 0 }
 
   // Zombies: one instanced draw call for bodies, one for shadows.
   const eDef = world.enemyDef
@@ -424,6 +432,8 @@ export function createGameRenderer(
       shockView.update(world)
       trailView.update(world, nowMs / 1000)
       ultView.update(world, alpha, px, pz, dt)
+      ultAimView.update(world, alpha, px, pz, ultAim)
+      ultBombView?.update(world, alpha, dt)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
@@ -555,6 +565,9 @@ export function createGameRenderer(
     setRainOverride(rain) {
       dayNight?.setRainOverride(rain)
     },
+    setUltAim(aim) {
+      ultAim = aim
+    },
     setTurretPlacement(next) {
       placement = next
     },
@@ -576,6 +589,8 @@ export function createGameRenderer(
       shockView.dispose()
       trailView.dispose()
       ultView.dispose()
+      ultAimView.dispose()
+      ultBombView?.dispose()
       renderer.dispose()
       // The game is disposed only when another map is picked: its canvas is replaced, so free
       // this WebGL context now (browsers allow only a few).

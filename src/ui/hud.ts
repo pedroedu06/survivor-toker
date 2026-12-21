@@ -8,7 +8,7 @@ import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
 import { strings } from './strings'
-import { createUltHud } from './ultHud'
+import { createUltHud, type UltStick } from './ultHud'
 import { createWeaponBar } from './weaponBar'
 
 /** Inventory items with a quick-use button during a round (keys 1, 2, 3 on PC). */
@@ -36,6 +36,8 @@ export type HudCallbacks = {
   onOpenBox(): void
   /** The character's ult button. */
   onUlt(): void
+  /** The same button held and dragged, for a thrown ult (Bombernite, touch). */
+  ultStick: UltStick
 }
 
 export type Hud = {
@@ -138,7 +140,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   // ---- Mystery Box: open button + roulette strip ----
   const boxHud = createBoxHud(root, combat, () => callbacks.onOpenBox())
   // ---- Character ult (unlocked by kills) ----
-  const ultHud = createUltHud(combat, () => callbacks.onUlt())
+  const ultHud = createUltHud(combat, () => callbacks.onUlt(), callbacks.ultStick)
 
   // ---- End of run ----
   const failed = el('div', 'hud-failed', root)

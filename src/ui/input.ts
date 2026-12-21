@@ -18,7 +18,13 @@ export type AimAssist = {
   shots(): number
   /** Current shots per second of the equipped weapon. */
   fireRate(): number
+  /** The player is aiming a thrown ult now, and how far it goes (m). */
+  ultAiming(): boolean
+  ultRange(): number
 }
+
+/** Where a thrown ult is being aimed, from the player (m). Presentation only. */
+export type UltAim = { x: number; z: number }
 
 /** Tap burst: at most this long, at least one shot. */
 const BURST_MAX = 0.3
@@ -44,6 +50,15 @@ export type InputSource = {
   requestOpenBox(): void
   /** Queues a one-step "ult" command (ult button / X). */
   requestUlt(): void
+  /** Thrown ult (Bombernite) with the mouse: starts aiming, or puts it away if already aiming. */
+  toggleUltAim(): void
+  /** Thrown ult by touch: finger down on the ult stick, its drag (-1..1) and how it ended. */
+  startUltAim(): void
+  moveUltAim(x: number, z: number): void
+  /** `tap`: throws at the nearest zombie in range. A finger back at the center cancels. */
+  endUltAim(how: 'throw' | 'tap' | 'cancel'): void
+  /** Aim shown on the ground while `ultAiming`. */
+  readonly ultAim: UltAim
   /** Queues a one-step "buy this shop item" command. */
   requestBuy(id: string): void
   /** Queues a one-step "use this inventory item" command. */
@@ -86,6 +101,13 @@ export function createInputSource(
   let switchRequested = -1
   let openBoxRequested = false
   let ultRequested = false
+  /** Who is aiming the thrown ult. Its aim is an offset from the player, in meters. */
+  let ultMode: 'none' | 'touch' | 'mouse' = 'none'
+  const ultAim: UltAim = { x: 0, z: 0 }
+  let throwRequested = -1
+  let cancelRequested = false
+  /** Direction of the throw: kept until a step consumes the command. */
+  const throwDir = { x: 0, z: 0 }
   let mouseFiring = false
   let spaceFiring = false
   /** Tap burst in progress: seconds left (real time) and the shot count when it started. */
@@ -93,6 +115,8 @@ export function createInputSource(
   let burstLimit = 0
   let burstShots = 0
   let lastPollMs = performance.now()
+  let playerAtX = 0
+  let playerAtZ = 0
   const target = { x: 0, z: 0 }
   let buyRequested = ''
   let useRequested = ''
@@ -117,7 +141,9 @@ export function createInputSource(
     if (e.pointerType !== 'mouse' || e.button !== 0) return
     const el = e.target as Element | null
     if (el?.closest(UI_TARGET)) return
-    mouseFiring = true
+    // Aiming the ult: this click throws it instead of shooting.
+    if (ultMode === 'mouse' && (ultRequested || assist?.ultAiming())) throwUlt()
+    else mouseFiring = true
   }
   const onMouseUp = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button === 0) mouseFiring = false
@@ -133,17 +159,40 @@ export function createInputSource(
     mouseFiring = false
     spaceFiring = false
   }
+  const throwUlt = () => {
+    throwRequested = Math.hypot(ultAim.x, ultAim.z)
+    throwDir.x = ultAim.x
+    throwDir.z = ultAim.z
+    ultMode = 'none'
+  }
+  const cancelUlt = () => {
+    if (ultMode === 'none') return
+    ultMode = 'none'
+    cancelRequested = true
+  }
+  const onContextMenu = (e: MouseEvent) => {
+    if (ultMode !== 'mouse') return
+    e.preventDefault()
+    cancelUlt()
+  }
+  const onBlur = () => {
+    releaseTrigger()
+    cancelUlt()
+  }
+  window.addEventListener('contextmenu', onContextMenu)
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('pointerdown', onMouseDown)
   window.addEventListener('pointerup', onMouseUp)
   window.addEventListener('keydown', onKey)
   window.addEventListener('keyup', onKey)
-  window.addEventListener('blur', releaseTrigger)
+  window.addEventListener('blur', onBlur)
 
   return {
     state,
     poll(playerX, playerZ) {
+      playerAtX = playerX
+      playerAtZ = playerZ
       if (moveStick.active) moveStick.read(dir)
       else keyboard.read(dir)
       state.moveX = dir.x
@@ -189,6 +238,32 @@ export function createInputSource(
         }
       }
       state.fire = fire
+
+      // Thrown ult: its aim wins over the others until the throw reaches a step.
+      if (ultMode !== 'none' && !ultRequested && !state.ult && !assist?.ultAiming()) {
+        ultMode = 'none' // the sim put it away (round over, hidden...)
+      }
+      if (ultMode === 'mouse' && mouseActive && screenToGround(mouseX, mouseY, ground)) {
+        ultAim.x = ground.x - playerX
+        ultAim.z = ground.z - playerZ
+        const len = Math.hypot(ultAim.x, ultAim.z)
+        const range = assist?.ultRange() ?? 0
+        if (len > range) {
+          ultAim.x *= range / len
+          ultAim.z *= range / len
+        }
+      }
+      if (throwRequested >= 0) state.ultThrow = throwRequested
+      throwRequested = -1
+      if (cancelRequested) state.ultCancel = true
+      cancelRequested = false
+      if (state.ultThrow >= 0) {
+        state.aimX = throwDir.x
+        state.aimZ = throwDir.z
+      } else if (ultMode !== 'none') {
+        state.aimX = ultAim.x
+        state.aimZ = ultAim.z
+      }
 
       // Kept until a step consumes it, even if this frame runs no step.
       if (skipRequested) state.skipIntermission = true
@@ -250,6 +325,41 @@ export function createInputSource(
     requestUlt() {
       ultRequested = true
     },
+    ultAim,
+    toggleUltAim() {
+      if (ultMode !== 'none') return cancelUlt()
+      ultRequested = true
+      ultMode = 'mouse'
+      ultAim.x = ultAim.z = 0
+    },
+    startUltAim() {
+      ultRequested = true
+      ultMode = 'touch'
+      ultAim.x = ultAim.z = 0
+    },
+    moveUltAim(x, z) {
+      if (ultMode !== 'touch') return
+      const range = assist?.ultRange() ?? 0
+      ultAim.x = x * range
+      ultAim.z = z * range
+    },
+    endUltAim(how) {
+      if (ultMode === 'none') return
+      if (how === 'tap') {
+        const range = assist?.ultRange() ?? 0
+        ultAim.x = ultAim.z = 0
+        if (assist?.nearestZombie(target)) {
+          const dx = target.x - playerAtX
+          const dz = target.z - playerAtZ
+          if (Math.hypot(dx, dz) <= range) {
+            ultAim.x = dx
+            ultAim.z = dz
+          }
+        }
+      }
+      if (how !== 'cancel' && (ultAim.x !== 0 || ultAim.z !== 0)) throwUlt()
+      else cancelUlt()
+    },
     consumeCommands() {
       state.skipIntermission = false
       state.reload = false
@@ -258,6 +368,8 @@ export function createInputSource(
       state.openBox = false
       state.special = false
       state.ult = false
+      state.ultThrow = -1
+      state.ultCancel = false
       state.buyItem = ''
       state.useItem = ''
       state.upgradeWeapon = ''
@@ -274,7 +386,8 @@ export function createInputSource(
       window.removeEventListener('pointerup', onMouseUp)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
-      window.removeEventListener('blur', releaseTrigger)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('contextmenu', onContextMenu)
     },
   }
 }

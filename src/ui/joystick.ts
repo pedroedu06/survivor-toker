@@ -17,8 +17,19 @@ export type Joystick = {
 /** Fraction of the radius ignored near the center. */
 const DEAD_ZONE = 0.15
 /** A touch shorter than this (ms) that moved less than TAP_SLOP (px) is a tap. */
-const TAP_MS = 250
-const TAP_SLOP = 12
+export const TAP_MS = 250
+export const TAP_SLOP = 12
+
+/**
+ * Stick output for a drag of `x`, `y` radii: 0 inside the dead zone, then smoothly up to 1 at the
+ * rim (`z` = down on the screen).
+ */
+export function stickAxis(x: number, y: number, out: { x: number; z: number }): void {
+  const len = Math.hypot(x, y)
+  const scale = len <= DEAD_ZONE ? 0 : (len - DEAD_ZONE) / (1 - DEAD_ZONE) / len
+  out.x = x * scale
+  out.z = y * scale
+}
 
 export type JoystickSide = 'left' | 'right'
 
@@ -145,16 +156,7 @@ export function createJoystick(
     },
     read(out) {
       const r = radius()
-      const len = Math.hypot(dx, dy) / r
-      if (len <= DEAD_ZONE) {
-        out.x = 0
-        out.z = 0
-        return
-      }
-      // Rescale so output goes smoothly from 0 at the dead zone edge to 1 at the rim.
-      const scale = (len - DEAD_ZONE) / (1 - DEAD_ZONE) / len
-      out.x = (dx / r) * scale
-      out.z = (dy / r) * scale
+      stickAxis(dx / r, dy / r, out)
     },
     consumeTap() {
       const t = tapped

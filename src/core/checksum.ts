@@ -81,6 +81,12 @@ export function worldChecksum(world: World): string {
       mix(s.z)
     }
   }
+  if (p.ultAiming) mix(-2)
+  if (world.ultBomb.active) {
+    mix(world.ultBomb.time)
+    mix(world.ultBomb.x)
+    mix(world.ultBomb.z)
+  }
   for (const g of world.ghosts) {
     if (!g.active) continue
     mix(g.x)

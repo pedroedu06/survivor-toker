@@ -91,6 +91,8 @@ export type Player = {
   ultSeenKills: number
   /** Ult running, seconds since it started, shots already out, ults used this run. */
   ultActive: boolean
+  /** Aiming a thrown ult (Bombernite): nothing used yet, the hands are busy. */
+  ultAiming: boolean
   ultTime: number
   ultShotsFired: number
   ultUses: number
@@ -190,6 +192,19 @@ export type UltShot = {
   targetZ: number
   /** Its bit in `Enemy.ultMask`. */
   bit: number
+}
+
+/** Bombernite's dynamite bundle, from the throw to the explosion (one at a time). */
+export type UltBomb = {
+  active: boolean
+  /** Seconds since the throw command (see `bombReleaseTime` / `bombBoomTime`). It keeps its last
+   * value after the explosion, so the render can tell a blast from a reset (0). */
+  time: number
+  /** Where it left the hands and where it lands. */
+  fromX: number
+  fromZ: number
+  x: number
+  z: number
 }
 
 /** A melee swing that hit its moment (render only: the slash effect). Not gameplay state. */
@@ -410,6 +425,7 @@ export type World = {
   enemies: Enemy[]
   bossRocks: BossRock[]
   ultShots: UltShot[]
+  ultBomb: UltBomb
   ghosts: Ghost[]
   activeProjectiles: number
   activeEnemies: number
@@ -620,6 +636,7 @@ function initialPlayer(
     ultCharge: 0,
     ultSeenKills: 0,
     ultActive: false,
+    ultAiming: false,
     ultTime: 0,
     ultShotsFired: 0,
     ultUses: 0,
@@ -685,6 +702,8 @@ function clearUltShot(s: UltShot): void {
   s.targetId = s.targetX = s.targetZ = s.bit = 0
 }
 
+const makeUltBomb = (): UltBomb => ({ active: false, time: 0, fromX: 0, fromZ: 0, x: 0, z: 0 })
+
 /** Puts every base piece back at tier 1, full life; removes turrets. */
 function resetBase(world: World): void {
   const hp = tierDef(1).hp
@@ -722,6 +741,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   for (const a of world.arcs) a.tick = -1000
   for (const r of world.bossRocks) clearBossRock(r)
   for (const s of world.ultShots) clearUltShot(s)
+  Object.assign(world.ultBomb, makeUltBomb())
   for (const g of world.ghosts) Object.assign(g, makeGhost())
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
@@ -986,6 +1006,7 @@ export function createWorld(options: WorldOptions = {}): World {
     enemies,
     bossRocks,
     ultShots,
+    ultBomb: makeUltBomb(),
     ghosts: Array.from({ length: CREW_MAX }, () => makeGhost()),
     activeProjectiles: 0,
     activeEnemies: 0,

@@ -44,6 +44,13 @@ export type InputState = {
   special: boolean
   /** One-step command: the character's ult (button shown once it is charged). */
   ult: boolean
+  /**
+   * One-step command: throw the aimed ult this far (m) along the aim (Bombernite; `ult` starts
+   * aiming). -1 = nothing.
+   */
+  ultThrow: number
+  /** One-step command: stop aiming the ult without using it. */
+  ultCancel: boolean
   /** One-step dev command(s), ';'-separated (see systems/dev.ts). '' = nothing. */
   dev: string
 }
@@ -66,6 +73,8 @@ export function createInputState(): InputState {
     openBox: false,
     special: false,
     ult: false,
+    ultThrow: -1,
+    ultCancel: false,
     dev: '',
   }
 }

@@ -27,7 +27,7 @@ const DEG = Math.PI / 180
  * Quiet while the player is hidden (shooting would give them away) and between rounds.
  * Melee weapons (knife, katana, axe) swing instead: no ammo, no reload; with AUTO they only
  * swing when a zombie is in reach (the hit itself is in systems/melee.ts).
- * Nothing fires or switches while an ult runs (systems/ult.ts).
+ * Nothing fires or switches while an ult runs or is being aimed (systems/ult.ts).
  * `switchTo` (loadout slot, -1 = none) switches weapons: see `switchSlot`.
  */
 export function updateWeapons(
@@ -39,7 +39,7 @@ export function updateWeapons(
   switchTo = -1,
 ): void {
   const p = world.player
-  if (switchTo >= 0 && !p.ultActive) switchSlot(world, switchTo)
+  if (switchTo >= 0 && !p.ultActive && !p.ultAiming) switchSlot(world, switchTo)
   const w = world.weapon
 
   if (toggleAuto) p.autoFire = !p.autoFire
@@ -48,7 +48,7 @@ export function updateWeapons(
     p.swapTimer -= dt
     if (p.swapTimer < 0) p.swapTimer = 0
   }
-  if (reload) startReload(world)
+  if (reload && !p.ultAiming) startReload(world)
   if (p.reloadTimer > 0) {
     p.reloadTimer -= dt
     if (p.reloadTimer <= 0) {
@@ -64,6 +64,7 @@ export function updateWeapons(
     world.round.number > 0 &&
     !p.hidden &&
     !p.ultActive &&
+    !p.ultAiming &&
     p.reloadTimer === 0 &&
     p.swapTimer === 0 &&
     (isMelee || p.ammo > 0) &&

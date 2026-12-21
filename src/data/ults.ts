@@ -68,7 +68,24 @@ export type SpinUlt = UltBase & {
   radius: number
 }
 
-export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt
+/** Bombernite: aims, then throws the giant dynamite bundle where the circle is. */
+export type BombUlt = UltBase & {
+  kind: 'bomb'
+  /** Looping clip while he aims (`clip` is the throw). */
+  aimClip: string
+  aimFrames: number
+  /** The bundle leaves the hands on this frame of the throw. */
+  releaseFrame: number
+  /** Farthest throw (m). */
+  range: number
+  /** Seconds in the air and on the ground before it blows up. */
+  flyTime: number
+  fuseTime: number
+  /** Kills this far around it. */
+  radius: number
+}
+
+export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt | BombUlt
 
 export const dashUlt: DashUlt = {
   kind: 'dash',
@@ -130,8 +147,31 @@ export const spinUlt: SpinUlt = {
   radius: 3.5,
 }
 
+export const bombUlt: BombUlt = {
+  kind: 'bomb',
+  clip: 'throw_bundle',
+  clipFrames: 40,
+  speed: 1.5,
+  weapon: null,
+  immortal: false,
+  bossShare: 0.25,
+  timeScale: 1,
+  aimClip: 'aim_bundle',
+  aimFrames: 48,
+  releaseFrame: 17,
+  range: 6,
+  flyTime: 0.5,
+  fuseTime: 0.25,
+  radius: 3.5,
+}
+
 /** Seconds from the start of the ult to a frame of its clip. */
 export const ultFrameTime = (def: UltDef, frame: number): number => frame / CLIP_FPS / def.speed
+
+/** Seconds from the throw command to the bundle leaving the hands, and to the explosion. */
+export const bombReleaseTime = (def: BombUlt): number => ultFrameTime(def, def.releaseFrame)
+export const bombBoomTime = (def: BombUlt): number =>
+  bombReleaseTime(def) + def.flyTime + def.fuseTime
 
 /** How long the ult lasts (s). */
 export const ultDuration = (def: UltDef): number => ultFrameTime(def, def.clipFrames)
