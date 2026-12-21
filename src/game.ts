@@ -47,6 +47,7 @@ import type { CharacterAssets } from './render/characters'
 import type { MapAssets } from './render/mapAssets'
 import { createGameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
+import { activeUlt } from './systems/ult'
 import { effectiveFireRate } from './systems/weaponStats'
 import { createHideOverlay } from './ui/hideOverlay'
 import { installHotkeys } from './ui/hotkeys'
@@ -58,12 +59,15 @@ import { createPlayerTag } from './ui/playerTag'
 import { createShopPanel } from './ui/shop'
 import { strings } from './ui/strings'
 import { createTurretPlacement } from './ui/turretPlacement'
+import { createUltOverlay } from './ui/ultOverlay'
 
 /** Outside core/, so Math.random is fine here. The seed is what a replay records. */
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0
 const DEBUG = isDebugEnabled()
 /** How often (in steps) the debug build checks the invariants. */
 const INVARIANT_EVERY = 30
+/** How fast the slow motion of an ult eases in and out (per real second). */
+const SLOW_EASE = 8
 
 export type GameOptions = {
   canvas: HTMLCanvasElement
@@ -208,6 +212,11 @@ export function createGame(options: GameOptions): Game {
   /** Steps simulated in this run (what the input log counts). */
   let steps = 0
   let speed = 1
+  /**
+   * Time scale of the ult running (John's slow motion), eased. Only how fast real time feeds the
+   * fixed steps: the simulation itself never sees it, so replays are not affected.
+   */
+  let slow = 1
   let botOn = false
   let replay: { playback: InputPlayback; expected: string } | null = null
   /** True once the current run's kills became weapon XP, so no exit banks them twice. */
@@ -276,6 +285,7 @@ export function createGame(options: GameOptions): Game {
     if (manual) input.requestToggleAutoFire()
     recorder.reset(seed)
     steps = 0
+    slow = 1
     replay = null
     banked = false
     errors.clear()
@@ -293,6 +303,7 @@ export function createGame(options: GameOptions): Game {
     onSwitchWeapon: (slot) => input.requestSwitchWeapon(slot),
     onOpenBox: () => input.requestOpenBox(),
     onSpecial: () => input.requestSpecial(),
+    onUlt: () => input.requestUlt(),
   })
   const shop = createShopPanel(ui, {
     onBuy: (id) => input.requestBuy(id),
@@ -313,6 +324,7 @@ export function createGame(options: GameOptions): Game {
     onCancel: () => shop.open(),
   })
   const hideOverlay = createHideOverlay(ui)
+  const ultOverlay = createUltOverlay(ui)
   // Health/shield over the head and ammo under the feet (follows the player on screen).
   const playerTag = createPlayerTag(ui, renderer.worldToScreen)
   const modal = createTextModal(ui, strings.close)
@@ -339,6 +351,7 @@ export function createGame(options: GameOptions): Game {
       reload: () => input.requestReload(),
       openBox: () => input.requestOpenBox(),
       special: () => input.requestSpecial(),
+      ult: () => input.requestUlt(),
       toggleAutoFire: () => input.requestToggleAutoFire(),
       cycleWeapon: (step) => {
         const n = world.loadout.length
@@ -457,9 +470,11 @@ export function createGame(options: GameOptions): Game {
       const skip = state.skipIntermission
       const openBox = state.openBox
       const special = state.special
+      const ult = state.ult
       botInput(world, state)
       if (openBox) state.openBox = true
       if (special) state.special = true
+      if (ult) state.ult = true
       if (ui.dev) state.dev = ui.dev
       if (ui.buy) state.buyItem = ui.buy
       if (ui.use) state.useItem = ui.use
@@ -509,15 +524,17 @@ export function createGame(options: GameOptions): Game {
 
     const simStart = performance.now()
     if (!pause.paused && !modalBlocks()) {
+      const wanted = world.round.phase === 'failed' ? 1 : (activeUlt(world)?.timeScale ?? 1)
+      slow += (wanted - slow) * Math.min(1, frameDt * SLOW_EASE)
       input.poll(world.player.x, world.player.z)
-      advanceClock(clock, frameDt * speed, step)
+      advanceClock(clock, frameDt * speed * slow, step)
     }
     const simEnd = performance.now()
 
     turretPreview.active = turretBar.isOpen
     renderer.setTurretPlacement(turretPreview)
     const alpha = pause.paused ? 1 : clock.alpha
-    renderer.render(world, alpha)
+    renderer.render(world, alpha, slow)
     const renderEnd = performance.now()
     const pl = world.player
     playerTag.update(
@@ -530,6 +547,7 @@ export function createGame(options: GameOptions): Game {
     shop.update(world)
     turretBar.update(world)
     hideOverlay.update(world)
+    ultOverlay.update(world)
 
     sample.frameMs = frameDt * 1000
     sample.simMs = simEnd - simStart

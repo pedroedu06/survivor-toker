@@ -27,11 +27,14 @@ import pirateUrl from '../../art/characters/pirate_game.glb?url'
 import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
 import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
+import { FIXED_DT } from '../core/loop'
 import type { World } from '../core/world'
-import { type CharacterId, type CharacterModel, getCharacter } from '../data/characters'
+import { CHARACTERS, type CharacterId, type CharacterModel, getCharacter } from '../data/characters'
 import { enemyKinds } from '../data/enemies'
+import type { UltDef } from '../data/ults'
 import { FURY_COOLDOWN, FURY_SLASH_STEPS } from '../data/weaponMods'
 import { type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
+import { activeUlt } from '../systems/ult'
 import { effectiveFireRate } from '../systems/weaponStats'
 import { BOSS_URLS } from './bossUrls'
 import { type BossAssets, loadBossAssets } from './bossView'
@@ -406,6 +409,10 @@ export type PlayerPose = {
   fury: boolean
   /** Sliding on a frozen lake: the legs stop and the body wobbles for balance. */
   sliding: boolean
+  /** Ult running (null = none): its def, time on its clip (s) and shots already out. */
+  ult: UltDef | null
+  ultClipTime: number
+  ultShots: number
 }
 
 export function createPlayerPose(weapon: WeaponDef): PlayerPose {
@@ -419,11 +426,14 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     muzzleFlash: true,
     fury: false,
     sliding: false,
+    ult: null,
+    ultClipTime: 0,
+    ultShots: 0,
   }
 }
 
-/** Fills `out` from the run (no allocation). */
-export function poseFromWorld(world: World, out: PlayerPose): PlayerPose {
+/** Fills `out` from the run (no allocation). `alpha`: render interpolation. */
+export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerPose {
   const p = world.player
   out.weapon = world.weapon
   out.shots = p.shots
@@ -435,12 +445,16 @@ export function poseFromWorld(world: World, out: PlayerPose): PlayerPose {
   out.hurtTimer = p.hurtTimer
   out.died = world.round.phase === 'failed' && world.round.failReason === 'died'
   out.muzzleFlash = true
+  out.ult = activeUlt(world)
+  // The clip follows the sim's clock, so the shots always leave on their frames.
+  out.ultClipTime = out.ult ? Math.max(0, p.ultTime - (1 - alpha) * FIXED_DT) * out.ult.speed : 0
+  out.ultShots = p.ultShotsFired
   return out
 }
 
 export type PlayerView = {
   /** Updates the player model and animations. Returns false once the body has poofed into smoke. */
-  update(world: World, x: number, z: number, yaw: number, dt: number): boolean
+  update(world: World, x: number, z: number, yaw: number, dt: number, alpha?: number): boolean
   /** Same, driven by a pose (lobby). */
   updatePose(pose: PlayerPose, x: number, z: number, yaw: number, dt: number): boolean
   /** Removes the model and frees what this view created (not the shared template). */
@@ -450,6 +464,8 @@ export type PlayerView = {
 /** Move speed (m/s) at which the run animation is fully on. */
 const RUN_FULL_SPEED = 3
 const BLEND_SPEED = 8
+/** How fast John turns to each target during his ult (1/s). */
+const ULT_TURN_SPEED = 22
 /** Upper-body cross-fade speed (1/s): ~0.1 s between hold, fire, pump/bolt and reload. */
 const UPPER_FADE_SPEED = 14
 /** Face "bones" (scaled to 0/1 to swap eyes and mouth). Driven by code, not by the clips. */
@@ -591,6 +607,15 @@ export function createPlayerView(
     }
     if (usedFallback) upperAll.push(swing)
   }
+  // Ults: whole-body clips, driven by hand from the pose's clip time (always paused).
+  const ultActions = new Map<string, { upper: AnimationAction; lower: AnimationAction }>()
+  for (const { ult } of CHARACTERS) {
+    const c = ult && t.clips.get(ult.clip)
+    if (!c || ultActions.has(ult.clip)) continue
+    const upper = once(weaponClip(c, clip('idle')))
+    ultActions.set(ult.clip, { upper, lower: once(split(c, false)) })
+    upperAll.push(upper)
+  }
   const upperWeight = new Map<AnimationAction, number>(upperAll.map((a) => [a, 0]))
 
   const hitClip = split(clip('hit'), true)
@@ -630,7 +655,16 @@ export function createPlayerView(
   }
   const finished = (a: AnimationAction) => a.paused || a.time >= a.getClip().duration - 1e-4
 
+  /** Ult clip on screen, and how much of the legs it drives (0-1). */
+  let ult: { upper: AnimationAction; lower: AnimationAction } | null = null
+  let ultLegs = 0
+  let lastUltShots = 0
+  let ultYaw = 0
+
   const resetAlive = (pose: PlayerPose) => {
+    ult?.lower.stop()
+    ult = null
+    ultLegs = 0
     death.stop()
     idleLower.play()
     runLower.play()
@@ -705,14 +739,56 @@ export function createPlayerView(
     slide += ((pose.sliding && speed > RUN_SPEED_MIN ? 1 : 0) - slide) * k
     slideTime = slide > 0.01 ? slideTime + dt : 0
     root.rotation.z = Math.sin(slideTime * SLIDE_WOBBLE_SPEED) * SLIDE_WOBBLE * slide
-    idleLower.setEffectiveWeight(1 - move)
-    runLower.setEffectiveWeight(move)
+    const ultNow = pose.ult ? (ultActions.get(pose.ult.clip) ?? null) : null
+    // John walks during his ult: his legs run then. The others are driven by the clip.
+    const legsGoal = ultNow ? (pose.ult?.kind === 'bullets' ? 1 - move : 1) : 0
+    ultLegs += (legsGoal - ultLegs) * Math.min(1, dt * UPPER_FADE_SPEED)
+    idleLower.setEffectiveWeight((1 - move) * (1 - ultLegs))
+    runLower.setEffectiveWeight(move * (1 - ultLegs))
     lastX = x
     lastZ = z
 
-    // Weapon swap: new model in the hand, back to its hold pose.
     const w = pose.weapon
-    if (w.id !== weaponId) {
+    if (ultNow && pose.ult) {
+      if (ult !== ultNow) {
+        ult?.lower.stop()
+        ult = ultNow
+        lastUltShots = 0
+        ultYaw = yaw
+        startUpper(ult.upper)
+        ult.lower.reset().play()
+        if (pose.ult.weapon) weaponView?.equip(pose.ult.weapon)
+        // Back from the ult: equips the real weapon again and holds it.
+        weaponId = null
+        set = null
+        reloading = false
+        pendingCycle = false
+      }
+      const time = Math.min(pose.ultClipTime, ult.upper.getClip().duration)
+      for (const a of [ult.upper, ult.lower]) {
+        a.paused = true
+        a.time = time
+      }
+      if (pose.ultShots !== lastUltShots) {
+        lastUltShots = pose.ultShots
+        if (pose.ult.weapon === 'revolver') {
+          weaponView?.play('fire', 2)
+          weaponView?.flash()
+        }
+      }
+      lastShots = pose.shots
+      // John snaps to each target in the sim: turn him fast but smoothly.
+      const turn = Math.atan2(Math.sin(yaw - ultYaw), Math.cos(yaw - ultYaw))
+      ultYaw += turn * Math.min(1, dt * ULT_TURN_SPEED)
+      root.rotation.y = ultYaw
+    } else if (ult && ultLegs < 0.01) {
+      ult.lower.stop()
+      ult = null
+    }
+    ult?.lower.setEffectiveWeight(ultLegs)
+
+    // Weapon swap: new model in the hand, back to its hold pose.
+    if (!ultNow && w.id !== weaponId) {
       weaponId = w.id
       set = byWeapon.get(w.id) ?? null
       weaponView?.equip(w.id)
@@ -799,7 +875,7 @@ export function createPlayerView(
     mixer.update(dt)
     weaponView?.update(dt)
     // Laser sight mod: a beam as long as the shot's range, off while reloading or swapping.
-    const laserOn = w.special?.laser === true && pose.reloadTimer === 0
+    const laserOn = !ultNow && w.special?.laser === true && pose.reloadTimer === 0
     weaponView?.laser(yaw, laserOn ? w.projectileSpeed * w.projectileLifetime : 0)
 
     // Blink now and then (after the mixer, which no longer touches the face bones).
@@ -809,8 +885,8 @@ export function createPlayerView(
 
   const worldPose = createPlayerPose(weaponList[0] as WeaponDef)
   return {
-    update(world, x, z, yaw, dt) {
-      return updatePose(poseFromWorld(world, worldPose), x, z, yaw, dt)
+    update(world, x, z, yaw, dt, alpha = 1) {
+      return updatePose(poseFromWorld(world, worldPose, alpha), x, z, yaw, dt)
     },
     updatePose,
     dispose() {

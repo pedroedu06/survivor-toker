@@ -1,7 +1,7 @@
 """Builds the weapon-mod icon models and renders them (agents/MODELS.md "Mod icons").
 
 Run headless:
-  blender -b --factory-startup --python art/weapons/mods/build_mod_icons.py -- <out_dir> <blend_out>
+  blender -b --factory-startup --python art/weapons/mods/build_mod_icons.py -- <out_dir> <blend_out> [only_id]
 Each model lives in its own collection `mod_<id>`; one PNG per mod (256 px, transparent).
 """
 import math
@@ -13,6 +13,8 @@ from mathutils import Vector
 argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 OUT = argv[0] if argv else "//icons"
 BLEND_OUT = argv[1] if len(argv) > 1 else ""
+# Optional: render just this mod (the models are all built anyway).
+ONLY = argv[2] if len(argv) > 2 else ""
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -1017,6 +1019,21 @@ def m_cu_fury():
     torus("cf_ring2", 1.25, 0.03, (0, 0, -0.05), ORANGE_GLOW, rot=(0, math.pi / 2, 0))
 
 
+def m_cu_crew():
+    """Ghost pirate: green ghost with a bandana, holding a cutlass."""
+    coll("mod_cutlass_crew")
+    ico("cc_head", 0.55, (0, -0.25, 0.45), GREEN_GLOW, sub=3)
+    cyl("cc_body", 0.55, 0.9, (0, -0.25, 0.0), GREEN_GLOW)
+    for i in range(6):
+        a = i * math.pi / 3
+        cyl(f"cc_tail{i}", 0.0, 0.4, (math.cos(a) * 0.38, -0.25 + math.sin(a) * 0.38, -0.62), GREEN_GLOW,
+            verts=12, r2=0.18)
+    cyl("cc_band", 0.58, 0.2, (0, -0.25, 0.68), RED_GLOW)
+    for s in (-1, 1):
+        ico(f"cc_eye{s}", 0.11, (0.42, -0.42 + s * 0.2, 0.42), POLY, sub=2)
+    cutlass_shape("cc", (0.35, 0.6, -0.5), 0.95, rot=(-0.35, 0, 0))
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -1088,6 +1105,7 @@ MODELS = [
     ("cutlass_shock", m_cu_shock),
     ("cutlass_momentum", m_cu_momentum),
     ("cutlass_fury", m_cu_fury),
+    ("cutlass_crew", m_cu_crew),
 ]
 for _, build in MODELS:
     build()
@@ -1157,7 +1175,7 @@ import os
 
 os.makedirs(bpy.path.abspath(OUT), exist_ok=True)
 names = [n for n, _ in MODELS]
-for n in names:
+for n in [ONLY] if ONLY else names:
     for m in names:
         bpy.data.collections["mod_" + m].hide_render = m != n
     frame(bpy.data.collections["mod_" + n])

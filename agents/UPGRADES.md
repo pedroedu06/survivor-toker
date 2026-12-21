@@ -139,7 +139,9 @@ Only **5** abilities each, one every 10 levels. Each weapon has its own track.
 | 20 | 400 | Sharpened edge | 2x damage (raised from +30%) |
 | 30 | 600 | **Shock** | 20% chance to arc lightning to 3 zombies |
 | 40 | 800 | Momentum | each kill adds +5% attack speed, up to +50% |
-| 50 | 1000 | **Pirate's fury** | 3 rapid slashes that instantly kill every zombie in the area, armored or not; bosses are not affected. **10 s cooldown** (user), its own HUD button; also 2x damage |
+| 50 | 1000 | **Ghost crew** (user 2026-12-21, replaces Pirate's fury) | each zombie killed by a swing has a 15% chance to call a ghost pirate that chases zombies and slashes them for 5 s with the swing's damage (3 at most); also 2x damage |
+
+Pirate's fury (3 spinning slashes that kill everything within 3.5 m) leaves the cutlass to become **Jack's ult**, once the user makes its animation (him spinning with the sword). The code stays in `systems/melee.ts`, with no mod giving it.
 
 ## Open points
 

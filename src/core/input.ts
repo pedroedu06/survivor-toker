@@ -41,6 +41,8 @@ export type InputState = {
   openBox: boolean
   /** One-step command: the weapon's special button (pirate's fury on the cutlass). */
   special: boolean
+  /** One-step command: the character's ult (button shown once it is charged). */
+  ult: boolean
   /** One-step dev command(s), ';'-separated (see systems/dev.ts). '' = nothing. */
   dev: string
 }
@@ -62,6 +64,7 @@ export function createInputState(): InputState {
     base: '',
     openBox: false,
     special: false,
+    ult: false,
     dev: '',
   }
 }

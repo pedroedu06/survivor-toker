@@ -44,6 +44,7 @@ import {
   type ZombiesView,
 } from './characters'
 import { createDayNight, type DayNight } from './dayNight'
+import { createGhostsView, type GhostsView } from './ghostsView'
 import type { MapAssets } from './mapAssets'
 import { createMapView, type MapView } from './mapView'
 import { createMeleeTrail } from './meleeTrail'
@@ -55,6 +56,7 @@ import { createSpawnIndicators } from './spawnIndicators'
 import { createStructuresView, type StructuresView } from './structuresView'
 import { createTrailView } from './trailView'
 import { createTurretsView, type TurretPlacement, type TurretsView } from './turretsView'
+import { createUltView } from './ultView'
 
 /** Camera tilt from the ground plane, in degrees. [provisional] ~55-60 in DESIGN.md. */
 const CAMERA_TILT_DEG = 55
@@ -106,8 +108,8 @@ const shotColor = new Color()
 const BLAST_FX_TIME = 0.28
 
 export type GameRenderer = {
-  /** Draws the world, interpolating between the last two sim steps with `alpha`. */
-  render(world: World, alpha: number): void
+  /** Draws the world, interpolating between the last two sim steps with `alpha`. `timeScale`: slow motion. */
+  render(world: World, alpha: number, timeScale?: number): void
   /** Projects a screen point (CSS px) onto the plane where projectiles fly. */
   screenToGround(clientX: number, clientY: number, out: { x: number; z: number }): boolean
   /** Projects a world point to the screen (CSS px, relative to the canvas). */
@@ -266,6 +268,7 @@ export function createGameRenderer(
   let zombiesView: ZombiesView | null = null
   let bossView: BossView | null = null
   let botsView: BotsView | null = null
+  let ghostsView: GhostsView | null = null
   const shake = { x: 0, z: 0 }
   if (characters) {
     // Real models: keep only the blob shadows of the placeholders.
@@ -279,6 +282,7 @@ export function createGameRenderer(
       characters.weapons,
     )
     zombiesView = createZombiesView(scene, world, characters.zombies, deathSmoke)
+    ghostsView = createGhostsView(scene, characters, deathSmoke)
     botsView = createBotsView(
       scene,
       characters,
@@ -306,6 +310,8 @@ export function createGameRenderer(
   const shockView = createShockView(scene, world.arcs.length)
   // Railgun burning trails (sniper mods).
   const trailView = createTrailView(scene, world.trails.length)
+  // Ult bullets, cards and dash streak.
+  const ultView = createUltView(scene)
 
   // Zombies: one instanced draw call for bodies, one for shadows.
   const eDef = world.enemyDef
@@ -370,9 +376,9 @@ export function createGameRenderer(
   resize()
 
   return {
-    render(world, alpha) {
+    render(world, alpha, timeScale = 1) {
       const nowMs = performance.now()
-      const dt = Math.min(0.1, (nowMs - lastRenderMs) / 1000)
+      const dt = Math.min(0.1, (nowMs - lastRenderMs) / 1000) * timeScale
       lastRenderMs = nowMs
       const p = world.player
       const px = p.prevX + (p.x - p.prevX) * alpha
@@ -417,6 +423,7 @@ export function createGameRenderer(
       burnView.update(world, alpha, nowMs / 1000)
       shockView.update(world)
       trailView.update(world, nowMs / 1000)
+      ultView.update(world, alpha, px, pz, dt)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
@@ -440,10 +447,11 @@ export function createGameRenderer(
         )
       }
       playerShadow.visible = playerView
-        ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt)
+        ? playerView.update(world, px, pz, Math.atan2(p.facingX, p.facingZ), dt, alpha)
         : true
       zombiesView?.update(world, alpha, dt, focus.x, focus.z)
       botsView?.update(world, alpha, dt)
+      ghostsView?.update(world, alpha, dt)
       bossView?.update(world, alpha, dt)
       meleeTrail.update(world, dt)
       deathSmoke?.update(dt)
@@ -562,10 +570,12 @@ export function createGameRenderer(
     },
     dispose() {
       botsView?.dispose()
+      ghostsView?.dispose()
       bossView?.dispose()
       burnView.dispose()
       shockView.dispose()
       trailView.dispose()
+      ultView.dispose()
       renderer.dispose()
       // The game is disposed only when another map is picked: its canvas is replaced, so free
       // this WebGL context now (browsers allow only a few).

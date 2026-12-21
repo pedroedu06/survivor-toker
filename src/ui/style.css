@@ -1859,6 +1859,7 @@ button {
 
   .hud-auto[data-key]::before,
   .fury-button[data-key]::before,
+  .ult-button[data-key]::before,
   .box-prompt[data-key]::before,
   .hud-reload[data-key]::before,
   .hud-potion[data-key]::before {
@@ -7703,4 +7704,68 @@ button {
   min-width: calc(18 * var(--u));
   text-align: center;
   font-size: calc(18 * var(--u));
+}
+
+/* ---------- Ult button (unlocked by kills), next to the fury button in the action arc ---------- */
+.ult-button {
+  --x: -140;
+  --y: -178;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  width: calc(66 * var(--u));
+  height: calc(66 * var(--u));
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: calc(2.5 * var(--u)) solid #fff3c4;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ffd84a, #e07a10 78%);
+  color: #fff;
+  font:
+    900 calc(11 * var(--u)) / 1 system-ui,
+    sans-serif;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  animation: ult-ready 1.1s ease-in-out infinite;
+}
+
+.ult-button[hidden],
+.placing-turret .ult-button {
+  display: none;
+}
+
+.ult-icon {
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+}
+
+@keyframes ult-ready {
+  0%,
+  100% {
+    box-shadow: 0 0 calc(6 * var(--u)) rgb(255 200 60 / 55%);
+  }
+
+  50% {
+    box-shadow: 0 0 calc(20 * var(--u)) rgb(255 200 60 / 95%);
+  }
+}
+
+/* ---------- John's ult: brown "dead eye" screen ---------- */
+.ult-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 35%, rgb(38 18 4 / 78%) 100%),
+    rgb(134 78 26 / 42%);
+  transition: opacity 0.25s;
+}
+
+.ult-overlay.on {
+  opacity: 1;
 }

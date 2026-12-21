@@ -27,6 +27,7 @@ import type { WeaponDef } from '../data/weapons'
 import { ignite } from './burn'
 import { chainArc, damageEnemy, stunEnemy } from './collision'
 import { enemyRadius, maxEnemyRadius } from './enemies'
+import { summonGhost } from './ghosts'
 import { effectiveDamage } from './weaponStats'
 
 const DEG = Math.PI / 180
@@ -129,6 +130,10 @@ function meleeHit(
     // Execution (axe): a non-boss zombie left below the threshold dies.
     if (e.active && sp.executeBelow > 0 && !kind?.boss) {
       if (e.hp < sp.executeBelow * (e.maxHp > 0 ? e.maxHp : e.hp)) damageEnemy(world, e, e.hp)
+    }
+    // Ghost crew: one roll per kill (seeded RNG); the ghost shows up where the zombie fell.
+    if (!e.active && sp.crewChance > 0 && world.rng.next() < sp.crewChance) {
+      summonGhost(world, e.x, e.z, base)
     }
     if (!e.active && sp.healOnKill > 0) heal(world, sp.healOnKill)
     if (sp.lifeStealChance > 0 && world.rng.next() < sp.lifeStealChance) heal(world, LIFE_STEAL_HP)
@@ -301,6 +306,7 @@ export function canFury(world: World): boolean {
     p.furyCooldown <= 0 &&
     p.furyLeft <= 0 &&
     p.swapTimer <= 0 &&
+    !p.ultActive &&
     !p.hidden &&
     world.round.phase === 'active'
   )

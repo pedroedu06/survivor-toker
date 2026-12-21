@@ -205,7 +205,11 @@ function migrateEquippedMods(raw: unknown): Partial<Record<WeaponId, ModId[]>> {
   for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
     const def = getWeapon(key)
     if (!def || !Array.isArray(v)) continue
-    const ids = sanitizeEquippedMods(def, v)
+    // The cutlass's level 50 mod changed (2026-12-21): whoever had the fury gets the ghost crew.
+    const ids = sanitizeEquippedMods(
+      def,
+      v.map((id) => (id === 'cutlass_fury' ? 'cutlass_crew' : id)),
+    )
     if (ids.length) out[def.id] = ids
   }
   return out

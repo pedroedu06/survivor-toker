@@ -44,6 +44,8 @@ export type InputSource = {
   requestOpenBox(): void
   /** Queues a one-step "weapon special" command (fury button / G). */
   requestSpecial(): void
+  /** Queues a one-step "ult" command (ult button / X). */
+  requestUlt(): void
   /** Queues a one-step "buy this shop item" command. */
   requestBuy(id: string): void
   /** Queues a one-step "use this inventory item" command. */
@@ -86,6 +88,7 @@ export function createInputSource(
   let switchRequested = -1
   let openBoxRequested = false
   let specialRequested = false
+  let ultRequested = false
   let mouseFiring = false
   let spaceFiring = false
   /** Tap burst in progress: seconds left (real time) and the shot count when it started. */
@@ -203,6 +206,8 @@ export function createInputSource(
       openBoxRequested = false
       if (specialRequested) state.special = true
       specialRequested = false
+      if (ultRequested) state.ult = true
+      ultRequested = false
       if (buyRequested) state.buyItem = buyRequested
       if (useRequested) state.useItem = useRequested
       buyRequested = ''
@@ -247,6 +252,9 @@ export function createInputSource(
     requestOpenBox() {
       openBoxRequested = true
     },
+    requestUlt() {
+      ultRequested = true
+    },
     requestSpecial() {
       specialRequested = true
     },
@@ -257,6 +265,7 @@ export function createInputSource(
       state.switchWeapon = -1
       state.openBox = false
       state.special = false
+      state.ult = false
       state.buyItem = ''
       state.useItem = ''
       state.upgradeWeapon = ''

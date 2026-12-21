@@ -234,9 +234,9 @@ const axe: ClassBuilds = {
 const cutlass: ClassBuilds = {
   common: [['cutlass_steal'], ['cutlass_edge'], ['cutlass_shock']],
   rare: [
-    ['cutlass_edge', 'cutlass_fury'],
+    ['cutlass_edge', 'cutlass_crew'],
     ['cutlass_steal', 'cutlass_momentum'],
-    ['cutlass_shock', 'cutlass_fury'],
+    ['cutlass_shock', 'cutlass_crew'],
   ],
   epic: [
     ['cutlass_steal', 'cutlass_edge', 'cutlass_shock'],
@@ -244,10 +244,10 @@ const cutlass: ClassBuilds = {
     ['cutlass_steal', 'cutlass_edge', 'cutlass_momentum'],
   ],
   legendary: [
-    ['cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_fury'],
-    ['cutlass_steal', 'cutlass_edge', 'cutlass_momentum', 'cutlass_fury'],
+    ['cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_crew'],
+    ['cutlass_steal', 'cutlass_edge', 'cutlass_momentum', 'cutlass_crew'],
   ],
-  mythic: [['cutlass_steal', 'cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_fury']],
+  mythic: [['cutlass_steal', 'cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_crew']],
 }
 
 /** Builds of weapons with their own mods (melee), checked before the class builds. */

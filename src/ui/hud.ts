@@ -9,6 +9,7 @@ import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
 import { strings } from './strings'
+import { createUltHud } from './ultHud'
 import { createWeaponBar } from './weaponBar'
 
 /** Inventory items with a quick-use button during a round (keys 1, 2, 3 on PC). */
@@ -34,6 +35,8 @@ export type HudCallbacks = {
   onSwitchWeapon(slot: number): void
   /** Open the Mystery Box (button shown next to it in the intermission). */
   onOpenBox(): void
+  /** The character's ult button. */
+  onUlt(): void
   /** The weapon special button (pirate's fury). */
   onSpecial(): void
 }
@@ -139,6 +142,8 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   const boxHud = createBoxHud(root, combat, () => callbacks.onOpenBox())
   // ---- Pirate's fury (cutlass mod) ----
   const furyHud = createFuryHud(combat, () => callbacks.onSpecial())
+  // ---- Character ult (unlocked by kills) ----
+  const ultHud = createUltHud(combat, () => callbacks.onUlt())
 
   // ---- End of run ----
   const failed = el('div', 'hud-failed', root)
@@ -316,6 +321,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       weaponBar.update(world)
       boxHud.update(world, now)
       furyHud.update(world)
+      ultHud.update(world)
 
       // Action arc.
       const w = world.weapon

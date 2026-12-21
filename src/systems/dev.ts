@@ -4,6 +4,7 @@ import { boxWeapon } from '../data/boxBuilds'
 import { KIND_BRUTE, KIND_MAGE, KIND_WEREWOLF } from '../data/enemies'
 import { SIDES, type Side } from '../data/maps'
 import { shopItems } from '../data/shop'
+import { ULT_KILLS } from '../data/ults'
 import { getWeapon } from '../data/weapons'
 import { damageStructure, placeTurret, restoreSide } from './base'
 import { setBotCount } from './bots'
@@ -33,6 +34,7 @@ import { equipWeapon } from './weapons'
  *   boxFree              no one-opening-per-intermission limit (DEV)
  *   bots:N               N dev ally bots (0-3; roam near the player and shoot, immortal)
  *   box:<id>:<rarity>[:<build>]  give a weapon as if won from the box (default common, build 0)
+ *   ult                  charge the character's ult
  * Unknown commands are ignored.
  */
 export function applyDevCommands(world: World, commands: string): void {
@@ -130,6 +132,9 @@ export function applyDevCommands(world: World, commands: string): void {
         if (def) equipWeapon(world, def)
         break
       }
+      case 'ult':
+        world.player.ultCharge = ULT_KILLS
+        break
       case 'boxFree':
         world.box.free = true
         break

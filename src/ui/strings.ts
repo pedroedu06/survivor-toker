@@ -381,9 +381,9 @@ export const strings = {
         name: 'Embalo',
         desc: 'Cada abate dá +5% de velocidade de ataque (até +50%)',
       },
-      cutlass_fury: {
-        name: 'Fúria pirata',
-        desc: 'Dano ×2 e um botão: 3 golpes rápidos que matam todo zumbi em volta (menos chefes), recarga 10 s',
+      cutlass_crew: {
+        name: 'Tripulação fantasma',
+        desc: 'Dano ×2 e 15% de chance, a cada abate, de chamar um pirata fantasma que luta com você por 5 s (até 3)',
       },
       smg_storm: {
         name: 'Tempestade de balas',
@@ -452,6 +452,8 @@ export const strings = {
   boxUsed: 'Aberta',
   fury: 'Fúria pirata',
   furyShort: 'FÚRIA',
+  ult: 'Usar a ult',
+  ultShort: 'ULT',
   boxUsedThisBreak: 'Já abriu a caixa neste intervalo: teste a arma na próxima rodada',
   boxNoKey: 'Sem chave: cada chefe derrotado dá uma',
   keys: 'Keys da caixa',

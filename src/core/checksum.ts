@@ -70,6 +70,23 @@ export function worldChecksum(world: World): string {
       mix(b.shots)
     }
   }
+  // Only once an ult was used, so runs logged before the ults keep their checksum.
+  if (p.ultUses > 0) {
+    mix(p.ultUses)
+    mix(p.ultCharge)
+    mix(p.ultActive ? p.ultTime : -1)
+    for (const s of world.ultShots) {
+      if (!s.active) continue
+      mix(s.x)
+      mix(s.z)
+    }
+  }
+  for (const g of world.ghosts) {
+    if (!g.active) continue
+    mix(g.x)
+    mix(g.z)
+    mix(g.life)
+  }
   // Only while sliding, so runs on maps without ice keep their checksum.
   if (p.sliding) {
     mix(p.slideX)

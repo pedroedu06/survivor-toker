@@ -18,6 +18,15 @@ import { stepWorld } from './step'
 import { createWorld, resetWorld, setInitialLoadout } from './world'
 
 describe('quantizeInput', () => {
+  test('every movement step is exactly what the log plays back', () => {
+    const input = createInputState()
+    for (let i = -20; i <= 20; i++) {
+      input.moveX = i / 20 + 0.001
+      quantizeInput(input)
+      expect(input.moveX).toBe(Math.round(input.moveX * 1000) / 1000)
+    }
+  })
+
   test('movement in 0.05 steps, aim as a 3-decimal unit vector', () => {
     const input = { ...createInputState(), moveX: 0.333, moveZ: -0.71, aimX: 3, aimZ: 4 }
     quantizeInput(input)

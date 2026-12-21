@@ -1,0 +1,312 @@
+import { describe, expect, test } from 'bun:test'
+import { worldChecksum } from '../core/checksum'
+import { createInputState, type InputState } from '../core/input'
+import { createInputRecorder, quantizeInput } from '../core/inputLog'
+import { checkInvariants } from '../core/invariants'
+import { FIXED_DT } from '../core/loop'
+import { replayRun } from '../core/replay'
+import { stepWorld } from '../core/step'
+import { createWorld, type Enemy, resetWorld, type World } from '../core/world'
+import { type CharacterId, getCharacter } from '../data/characters'
+import { KIND_BRUTE, KIND_KNIGHT } from '../data/enemies'
+import { testArena } from '../data/maps'
+import { bulletsUlt, cardsUlt, dashUlt, ULT_KILLS, ultDuration, ultFrameTime } from '../data/ults'
+import { damageEnemy } from './collision'
+import { applyDamage } from './damage'
+import { rebuildEnemyHash } from './enemies'
+import { startRound } from './rounds'
+import { canUlt } from './ult'
+
+const character = (id: CharacterId) => {
+  const def = getCharacter(id)
+  if (!def) throw new Error(`missing ${id}`)
+  return def
+}
+
+/** An open arena with no spawns, the ult charged and the gun quiet. */
+function ultWorld(id: CharacterId, charged = true): World {
+  const world = createWorld({
+    seed: 1,
+    character: character(id),
+    map: { ...testArena, obstacles: [], slots: [] },
+  })
+  startRound(world, 1)
+  world.debugFreezeTime = true
+  world.round.spawned = world.round.total = 1e6
+  world.player.x = world.player.prevX = 0
+  world.player.z = world.player.prevZ = 0
+  world.player.autoFire = false
+  if (charged) world.player.ultCharge = ULT_KILLS
+  return world
+}
+
+function zombieAt(world: World, x: number, z: number, hp = 100, kind = 0): Enemy {
+  const e = world.enemies.find((e) => !e.active)
+  if (!e) throw new Error('no slot')
+  e.active = true
+  e.spawnId = ++world.nextEnemyId
+  e.x = e.prevX = x
+  e.z = e.prevZ = z
+  e.hp = e.maxHp = hp
+  e.kind = kind
+  // Stands still, so the test controls where it is.
+  e.stunTimer = 1e6
+  world.activeEnemies++
+  rebuildEnemyHash(world)
+  return e
+}
+
+function run(world: World, seconds: number, input: InputState = createInputState()): void {
+  for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) {
+    stepWorld(world, input, FIXED_DT)
+    input.ult = false
+  }
+}
+
+function press(over: Partial<InputState> = {}): InputState {
+  return { ...createInputState(), ult: true, ...over }
+}
+
+describe('ult charge', () => {
+  test('40 kills unlock it, using it starts over', () => {
+    const world = ultWorld('ninja', false)
+    for (let i = 0; i < ULT_KILLS - 1; i++) damageEnemy(world, zombieAt(world, 20, 20), 1e6)
+    run(world, FIXED_DT)
+    expect(canUlt(world)).toBe(false)
+    run(world, FIXED_DT, press())
+    expect(world.player.ultActive).toBe(false)
+    damageEnemy(world, zombieAt(world, 20, 20), 1e6)
+    run(world, FIXED_DT)
+    expect(canUlt(world)).toBe(true)
+    run(world, FIXED_DT, press())
+    expect(world.player.ultActive).toBe(true)
+    expect(world.player.ultCharge).toBe(0)
+  })
+
+  test("the ult's own kills do not charge the next one", () => {
+    for (const id of ['ninja', 'cowboy', 'mystic'] as const) {
+      const world = ultWorld(id)
+      for (let i = 0; i < 6; i++) zombieAt(world, -2 + i, -2)
+      run(world, 5, press())
+      expect(world.kills).toBeGreaterThan(0)
+      expect(world.player.ultActive).toBe(false)
+      expect(world.player.ultCharge).toBe(0)
+    }
+  })
+
+  test('a new run starts empty; characters without an ult never get one', () => {
+    const world = ultWorld('mystic')
+    run(world, 1, press())
+    resetWorld(world, 2)
+    expect(world.player.ultCharge).toBe(0)
+    expect(world.player.ultActive).toBe(false)
+    expect(world.ultShots.some((s) => s.active)).toBe(false)
+    const soldier = ultWorld('soldier')
+    run(soldier, 0.1, press())
+    expect(canUlt(soldier)).toBe(false)
+    expect(soldier.player.ultUses).toBe(0)
+  })
+
+  test('hidden players and intermissions cannot use it', () => {
+    const world = ultWorld('ninja')
+    world.player.hidden = true
+    expect(canUlt(world)).toBe(false)
+    world.player.hidden = false
+    world.round.phase = 'intermission'
+    expect(canUlt(world)).toBe(false)
+  })
+})
+
+describe('Ryu: dash', () => {
+  test('goes for the nearest zombie, even walking and facing away from it', () => {
+    const world = ultWorld('ninja')
+    const near = zombieAt(world, 0, 4)
+    zombieAt(world, 7, 0)
+    world.player.facingX = 1
+    world.player.facingZ = 0
+    run(world, ultDuration(dashUlt), press({ moveZ: -1 }))
+    expect(world.player.z).toBeCloseTo(8, 1)
+    expect(near.active).toBe(false)
+  })
+
+  test('nobody in range: goes where he walks', () => {
+    const world = ultWorld('ninja')
+    zombieAt(world, 0, 20)
+    run(world, ultDuration(dashUlt), press({ moveZ: -1 }))
+    expect(world.player.z).toBeCloseTo(-8, 1)
+  })
+
+  test('8 m, killing the path (knights too)', () => {
+    const world = ultWorld('ninja')
+    const path = [
+      zombieAt(world, 2, 0),
+      zombieAt(world, 4, 1),
+      zombieAt(world, 8, 0, 500, KIND_KNIGHT),
+    ]
+    const far = zombieAt(world, 2, 5)
+    run(world, ultDuration(dashUlt), press({ moveX: 1 }))
+    expect(world.player.x).toBeCloseTo(8, 1)
+    expect(world.player.z).toBeCloseTo(0, 5)
+    expect(path.map((e) => e.active)).toEqual([false, false, false])
+    expect(far.active).toBe(true)
+  })
+
+  test('standing still, nobody around: goes where he faces', () => {
+    const world = ultWorld('ninja')
+    world.player.facingX = 0
+    world.player.facingZ = 1
+    run(world, ultDuration(dashUlt), press())
+    expect(world.player.z).toBeCloseTo(8, 1)
+  })
+
+  test('a thin wall stops him', () => {
+    const world = ultWorld('ninja')
+    world.map = {
+      ...world.map,
+      obstacles: [{ x: 2.5, z: 0, hx: 0.1, hz: 4, ux: 1, uz: 0 }],
+    }
+    run(world, ultDuration(dashUlt), press({ moveX: 1 }))
+    expect(world.player.x).toBeLessThan(2.5)
+  })
+
+  test('immortal until it ends', () => {
+    const world = ultWorld('ninja')
+    run(world, 0.1, press())
+    expect(applyDamage(world, 50)).toBe(0)
+    run(world, 2)
+    expect(applyDamage(world, 50)).toBe(50)
+  })
+
+  test('a boss loses 25%, once', () => {
+    const world = ultWorld('ninja')
+    const boss = zombieAt(world, 3, 0, 1000, KIND_BRUTE)
+    run(world, ultDuration(dashUlt), press({ moveX: 1 }))
+    expect(boss.hp).toBeCloseTo(750)
+  })
+})
+
+describe('John: homing bullets', () => {
+  test('one shot on each fire frame', () => {
+    const world = ultWorld('cowboy')
+    const input = press()
+    let t = 0
+    const at: number[] = []
+    let last = 0
+    while (world.player.ultUses === 0 || world.player.ultActive) {
+      stepWorld(world, input, FIXED_DT)
+      input.ult = false
+      t += FIXED_DT
+      if (world.player.ultShotsFired !== last) at.push(t)
+      last = world.player.ultShotsFired
+    }
+    expect(at.length).toBe(6)
+    at.forEach((time, i) => {
+      const want = ultFrameTime(bulletsUlt, bulletsUlt.frames[i] ?? 0)
+      expect(Math.abs(time - want)).toBeLessThan(FIXED_DT * 1.5)
+    })
+  })
+
+  test('6 zombies all around die, whatever their HP', () => {
+    const world = ultWorld('cowboy')
+    const all = Array.from({ length: 6 }, (_, i) =>
+      zombieAt(world, Math.cos(i) * 8, Math.sin(i) * 8, 1e6),
+    )
+    run(world, 2.5, press())
+    expect(all.some((e) => e.active)).toBe(false)
+  })
+
+  test('the bullet goes through and kills whoever is behind the target', () => {
+    const world = ultWorld('cowboy')
+    const front = zombieAt(world, 4, 0)
+    const behind = zombieAt(world, 7, 0, 100, KIND_KNIGHT)
+    const input = press()
+    while (world.player.ultShotsFired < 1) {
+      stepWorld(world, input, FIXED_DT)
+      input.ult = false
+    }
+    // Only the first bullet from here on.
+    world.player.ultShotsFired = 6
+    run(world, 0.6)
+    expect(front.active).toBe(false)
+    expect(behind.active).toBe(false)
+  })
+
+  test('a lone boss takes the 6 bullets: 30%', () => {
+    const world = ultWorld('cowboy')
+    const boss = zombieAt(world, 6, 0, 1000, KIND_BRUTE)
+    run(world, 3, press())
+    expect(boss.hp).toBeCloseTo(700)
+  })
+
+  test('he can walk and be hurt; the equipped gun stays quiet', () => {
+    const world = ultWorld('cowboy')
+    world.player.autoFire = true
+    run(world, 0.5, press({ moveX: 1 }))
+    expect(world.player.x).toBeGreaterThan(2)
+    expect(world.player.shots).toBe(0)
+    expect(applyDamage(world, 10)).toBe(10)
+  })
+})
+
+describe('Misty: exploding cards', () => {
+  test('8 explosions in a ring when nobody is close', () => {
+    const world = ultWorld('mystic')
+    run(world, ultDuration(cardsUlt) - 0.05, press({ moveX: 1 }))
+    expect(world.player.x).toBe(0)
+    expect(world.player.ultShotsFired).toBe(8)
+    const blasts = world.blasts.filter((b) => b.tick >= 0)
+    expect(blasts.length).toBe(8)
+    for (const b of blasts) expect(Math.hypot(b.x, b.z)).toBeCloseTo(4, 1)
+  })
+
+  test('clears the crowd around her and she takes no damage', () => {
+    const world = ultWorld('mystic')
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      zombieAt(world, Math.cos(a) * 3, Math.sin(a) * 3, 1e6)
+    }
+    run(world, ultDuration(cardsUlt), press())
+    expect(world.activeEnemies).toBe(0)
+    expect(world.player.hp).toBe(world.playerDef.maxHp)
+  })
+
+  test('immortal only while it lasts', () => {
+    const world = ultWorld('mystic')
+    run(world, 1, press())
+    expect(applyDamage(world, 50)).toBe(0)
+    run(world, 3)
+    expect(applyDamage(world, 50)).toBe(50)
+  })
+
+  test('a lone boss loses 28%', () => {
+    const world = ultWorld('mystic')
+    const boss = zombieAt(world, 5, 0, 1000, KIND_BRUTE)
+    run(world, 4, press())
+    expect(boss.hp).toBeCloseTo(720)
+  })
+})
+
+describe('ult replay', () => {
+  test('a run with ults replays to the same state', () => {
+    for (const id of ['ninja', 'cowboy', 'mystic'] as const) {
+      const world = createWorld({ seed: 7, character: character(id) })
+      const rec = createInputRecorder(7)
+      rec.character = id
+      const input = createInputState()
+      const ticks = 60 * 30
+      for (let t = 0; t < ticks; t++) {
+        input.moveX = Math.sin(t / 50)
+        input.moveZ = Math.cos(t / 70)
+        input.dev = t % 400 === 300 ? 'ult;spawn:20' : t === 0 ? 'god:1' : ''
+        input.ult = t % 400 === 310
+        quantizeInput(input)
+        rec.record(t, input)
+        stepWorld(world, input, FIXED_DT)
+        if (t % 20 === 0) expect(checkInvariants(world)).toEqual([])
+      }
+      expect(world.player.ultUses).toBeGreaterThan(2)
+      const log = JSON.parse(JSON.stringify(rec.export(ticks, worldChecksum(world), 'test')))
+      expect(replayRun(log).matches).toBe(true)
+    }
+  })
+})

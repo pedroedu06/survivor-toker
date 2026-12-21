@@ -229,7 +229,7 @@ export type ModId =
   | 'cutlass_edge'
   | 'cutlass_shock'
   | 'cutlass_momentum'
-  | 'cutlass_fury'
+  | 'cutlass_crew'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
@@ -449,7 +449,7 @@ const cutlassMods: readonly ModDef[] = [
     level: 40,
     effect: { special: { frenzyPerKill: 0.05, frenzyMax: 0.5 } },
   },
-  { id: 'cutlass_fury', level: 50, effect: { damageMul: 2, special: { fury: true } } },
+  { id: 'cutlass_crew', level: 50, effect: { damageMul: 2, special: { crewChance: 0.15 } } },
 ]
 
 /** Melee weapons each have their own 5 mods (one every 10 levels), not one list per class. */
@@ -478,7 +478,13 @@ export const QUAKE_RADIUS = 3.5
 export const SLAM_STUN = 1
 /** Cutlass life steal: HP healed. */
 export const LIFE_STEAL_HP = 2
-/** Pirate's fury: cooldown (s), radius (m), slashes and steps between them (user: 10 s). */
+/** Ghost crew: ghosts at once, seconds each stays, speed (m/s), slashes per second, sight (m). */
+export const CREW_MAX = 3
+export const CREW_TIME = 5
+export const CREW_SPEED = 6
+export const CREW_RATE = 2
+export const CREW_SIGHT = 14
+/** Pirate's fury (no mod gives it since 2026-12-21; waits to become Jack's ult): cooldown (s), radius (m), slashes and steps between them (user: 10 s). */
 export const FURY_COOLDOWN = 10
 export const FURY_RADIUS = 3.5
 export const FURY_SLASHES = 3
@@ -604,6 +610,7 @@ const NO_SPECIAL: WeaponSpecial = {
   armorDamageMul: 0,
   slamEvery: 0,
   lifeStealChance: 0,
+  crewChance: 0,
   fury: false,
 }
 

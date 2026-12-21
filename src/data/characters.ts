@@ -1,4 +1,5 @@
 import { type PlayerDef, player } from './player'
+import { bulletsUlt, cardsUlt, dashUlt, type UltDef } from './ults'
 import type { WeaponClass, WeaponId } from './weapons'
 
 export type CharacterId = 'soldier' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner' | 'locked6'
@@ -30,6 +31,8 @@ export type CharacterDef = {
   description: string
   playerDef: PlayerDef
   special: CharacterSpecial | null
+  /** Ultimate, unlocked by kills in the run (`data/ults.ts`). Null = not made yet. */
+  ult: UltDef | null
   /** 3D model used in the run, lobby, showcase and portrait. */
   model: CharacterModel
 }
@@ -55,6 +58,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+10% de dano com fuzis',
       damageBonus: { classes: ['rifle'], increased: 0.1 },
     },
+    ult: null,
     model: 'trooper',
   },
   {
@@ -70,6 +74,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com katana',
       damageBonus: { classes: [], weapons: ['katana'], increased: 0.3 },
     },
+    ult: dashUlt,
     model: 'ninja',
   },
   {
@@ -85,6 +90,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com revólver',
       damageBonus: { classes: [], weapons: ['revolver'], increased: 0.3 },
     },
+    ult: bulletsUlt,
     model: 'cowboy',
   },
   {
@@ -100,6 +106,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com espingardas e sabre',
       damageBonus: { classes: ['shotgun'], weapons: ['cutlass'], increased: 0.3 },
     },
+    ult: null,
     model: 'pirate',
   },
   {
@@ -115,6 +122,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com snipers',
       damageBonus: { classes: ['sniper'], increased: 0.3 },
     },
+    ult: cardsUlt,
     model: 'mystic',
   },
   {
@@ -130,6 +138,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com machado',
       damageBonus: { classes: [], weapons: ['axe'], increased: 0.3 },
     },
+    ult: null,
     model: 'miner',
   },
   {
@@ -141,6 +150,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
     description: '',
     playerDef: player,
     special: null,
+    ult: null,
     model: 'trooper',
   },
 ]

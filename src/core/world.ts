@@ -23,7 +23,8 @@ import { player as defaultPlayer, type PlayerDef } from '../data/player'
 import type { RoundsDef } from '../data/rounds'
 import { spawn as defaultSpawn, type SpawnDef } from '../data/spawn'
 import { turret as defaultTurret, type TurretDef } from '../data/turrets'
-import { type ModId, moddedWeapon } from '../data/weaponMods'
+import { MAX_ULT_SHOTS } from '../data/ults'
+import { CREW_MAX, type ModId, moddedWeapon } from '../data/weaponMods'
 import {
   defaultLoadout,
   SLOT_COUNT,
@@ -89,6 +90,19 @@ export type Player = {
   furySteps: number
   swingX: number
   swingZ: number
+  /** Ult (systems/ult.ts): kills toward it (max `ULT_KILLS`) and `World.kills` already counted. */
+  ultCharge: number
+  ultSeenKills: number
+  /** Ult running, seconds since it started, shots already out, ults used this run. */
+  ultActive: boolean
+  ultTime: number
+  ultShotsFired: number
+  ultUses: number
+  /** Dash direction (unit vector) and where the ult started. */
+  ultDirX: number
+  ultDirZ: number
+  ultX: number
+  ultZ: number
   /** On a frozen lake: the slide's velocity (m/s); off the ice it is 0. */
   sliding: boolean
   slideX: number
@@ -160,6 +174,26 @@ export type Projectile = {
   hit1: number
   hit2: number
   hit3: number
+}
+
+/** A bullet or card of an ult (fixed pool on `World.ultShots`, apart from `projectiles`). */
+export type UltShot = {
+  active: boolean
+  /** Exploding card (Misty) or piercing bullet (John). */
+  card: boolean
+  x: number
+  z: number
+  prevX: number
+  prevZ: number
+  vx: number
+  vz: number
+  life: number
+  /** spawnId of the zombie it goes for (0 = flies straight) and where that is. */
+  targetId: number
+  targetX: number
+  targetZ: number
+  /** Its bit in `Enemy.ultMask`. */
+  bit: number
 }
 
 /** A melee swing that hit its moment (render only: the slash effect). Not gameplay state. */
@@ -255,6 +289,8 @@ export type Enemy = {
   /** Locked aim/facing unit vector for the current boss attack. */
   aimX: number
   aimZ: number
+  /** Bosses: which hits of the current ult already reached it (one bit each). */
+  ultMask: number
 }
 
 /** One breakable piece of the base (same index as `map.slots`). */
@@ -263,6 +299,26 @@ export type Structure = {
   maxHp: number
   /** Door only: open for the player (zombies always collide with an intact door). */
   open: boolean
+}
+
+/** A ghost pirate called by the cutlass (fixed pool on `World.ghosts`). Immortal; expires. */
+export type Ghost = {
+  active: boolean
+  x: number
+  z: number
+  prevX: number
+  prevZ: number
+  facingX: number
+  facingZ: number
+  /** Seconds before it vanishes. */
+  life: number
+  /** Damage of each slash (the swing that called it). */
+  damage: number
+  cooldown: number
+  /** Seconds until the slash in progress hits (0 = none). */
+  swingTimer: number
+  /** Slashes so far (render: swing animation). */
+  shots: number
 }
 
 /** One turret position (same index as `map.turretSlots`). */
@@ -354,6 +410,8 @@ export type World = {
   projectiles: Projectile[]
   enemies: Enemy[]
   bossRocks: BossRock[]
+  ultShots: UltShot[]
+  ghosts: Ghost[]
   activeProjectiles: number
   activeEnemies: number
   /** Monotonic counter for `Enemy.spawnId`. */
@@ -563,6 +621,16 @@ function initialPlayer(
     furySteps: 0,
     swingX: 0,
     swingZ: -1,
+    ultCharge: 0,
+    ultSeenKills: 0,
+    ultActive: false,
+    ultTime: 0,
+    ultShotsFired: 0,
+    ultUses: 0,
+    ultDirX: 0,
+    ultDirZ: -1,
+    ultX: x,
+    ultZ: z,
     sliding: false,
     slideX: 0,
     slideZ: 0,
@@ -615,6 +683,12 @@ export function clearBossRock(r: BossRock): void {
   r.damage = 0
 }
 
+function clearUltShot(s: UltShot): void {
+  s.active = s.card = false
+  s.x = s.z = s.prevX = s.prevZ = s.vx = s.vz = s.life = 0
+  s.targetId = s.targetX = s.targetZ = s.bit = 0
+}
+
 /** Puts every base piece back at tier 1, full life; removes turrets. */
 function resetBase(world: World): void {
   const hp = tierDef(1).hp
@@ -651,6 +725,8 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   for (const t of world.trails) t.timer = 0
   for (const a of world.arcs) a.tick = -1000
   for (const r of world.bossRocks) clearBossRock(r)
+  for (const s of world.ultShots) clearUltShot(s)
+  for (const g of world.ghosts) Object.assign(g, makeGhost())
   for (const b of world.blasts) b.tick = -1
   world.blastCursor = 0
   for (const s of world.slashes) s.tick = -1
@@ -677,6 +753,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     e.attackCooldown = 0
     e.rangedCooldown = 0
     e.aimX = e.aimZ = 0
+    e.ultMask = 0
   }
   world.activeProjectiles = 0
   world.activeEnemies = 0
@@ -698,6 +775,23 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.box = initialBox()
   world.slotRarity = world.loadout.map((): Rarity => 'common')
   resetBase(world)
+}
+
+function makeGhost(): Ghost {
+  return {
+    active: false,
+    x: 0,
+    z: 0,
+    prevX: 0,
+    prevZ: 0,
+    facingX: 0,
+    facingZ: 1,
+    life: 0,
+    damage: 0,
+    cooldown: 0,
+    swingTimer: 0,
+    shots: 0,
+  }
 }
 
 function makeBot(): Bot {
@@ -856,6 +950,7 @@ export function createWorld(options: WorldOptions = {}): World {
       rangedCooldown: 0,
       aimX: 0,
       aimZ: 0,
+      ultMask: 0,
     })
   }
   const bossRocks: BossRock[] = []
@@ -864,6 +959,11 @@ export function createWorld(options: WorldOptions = {}): World {
     clearBossRock(r)
     bossRocks.push(r)
   }
+  const ultShots = Array.from({ length: MAX_ULT_SHOTS }, () => {
+    const s = {} as UltShot
+    clearUltShot(s)
+    return s
+  })
   const enemyDef = options.enemyDef ?? walker
 
   const world: World = {
@@ -888,6 +988,8 @@ export function createWorld(options: WorldOptions = {}): World {
     projectiles,
     enemies,
     bossRocks,
+    ultShots,
+    ghosts: Array.from({ length: CREW_MAX }, () => makeGhost()),
     activeProjectiles: 0,
     activeEnemies: 0,
     nextEnemyId: 0,

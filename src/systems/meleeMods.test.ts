@@ -5,10 +5,12 @@ import { createInputRecorder, formatRunText, parseRunText, quantizeInput } from 
 import { FIXED_DT } from '../core/loop'
 import { replayRun } from '../core/replay'
 import { stepWorld } from '../core/step'
-import { createWorld, type Enemy, type World } from '../core/world'
+import { createWorld, type Enemy, resetWorld, type World } from '../core/world'
 import { KIND_BRUTE, KIND_KNIGHT } from '../data/enemies'
 import {
   BLEED_TIME,
+  CREW_MAX,
+  CREW_TIME,
   FURY_COOLDOWN,
   FURY_SLASH_STEPS,
   type ModId,
@@ -24,10 +26,12 @@ import {
   SLOT_MELEE,
   smg,
   type WeaponDef,
+  type WeaponSpecial,
   weaponById,
 } from '../data/weapons'
 import { updateBurn } from './burn'
 import { rebuildEnemyHash } from './enemies'
+import { updateGhosts } from './ghosts'
 import { updateMelee } from './melee'
 import { startRound } from './rounds'
 import { switchSlot } from './weapons'
@@ -45,6 +49,26 @@ function meleeWorld(def: WeaponDef, mods: ModId[], seed = 1): World {
   world.player.facingZ = 1
   startRound(world, 1)
   return world
+}
+
+/** The fury has no mod now (it waits to become Jack's ult): a cutlass with the special by hand. */
+function furyWorld(): World {
+  const world = meleeWorld(cutlass, ['cutlass_edge'])
+  const special = { ...(moddedWeapon(cutlass, ['cutlass_crew']).special as WeaponSpecial) }
+  world.weapon = { ...cutlass, special: { ...special, crewChance: 0, fury: true } }
+  world.loadout[SLOT_MELEE] = world.weapon
+  return world
+}
+
+/** Swings at fresh weak zombies until a ghost shows up. */
+function callGhost(world: World) {
+  for (let i = 0; i < 200; i++) {
+    zombieAt(world, 0, 1.2, 1)
+    swing(world)
+    const g = world.ghosts.find((g) => g.active)
+    if (g) return g
+  }
+  throw new Error('no ghost')
 }
 
 function zombieAt(world: World, x: number, z: number, hp = 100, kind = 0): Enemy {
@@ -86,7 +110,7 @@ describe('melee mods: data', () => {
     expect(moddedWeapon(knife, ['knife_thousand']).damage).toBeCloseTo(10)
     expect(moddedWeapon(katana, ['katana_inferno']).damage).toBeCloseTo(10.5)
     expect(moddedWeapon(axe, ['axe_quake']).damage).toBeCloseTo(12)
-    expect(moddedWeapon(cutlass, ['cutlass_edge', 'cutlass_fury']).damage).toBeCloseTo(12)
+    expect(moddedWeapon(cutlass, ['cutlass_edge', 'cutlass_crew']).damage).toBeCloseTo(12)
   })
 
   test('long blade widens and lengthens; inferno is 360 degrees; heavy blow pushes more', () => {
@@ -215,7 +239,7 @@ describe('cutlass', () => {
   })
 
   test("pirate's fury: 3 slashes kill every non-boss around, then 10 s cooldown", () => {
-    const world = meleeWorld(cutlass, ['cutlass_fury'])
+    const world = furyWorld()
     const ring = [
       [0, 2],
       [2, 0],
@@ -239,6 +263,48 @@ describe('cutlass', () => {
     expect(again.active).toBe(true)
   })
 
+  test('ghost crew: about 15% of the kills call a ghost, 3 at most', () => {
+    const world = meleeWorld(cutlass, ['cutlass_crew'])
+    let calls = 0
+    for (let i = 0; i < 1000; i++) {
+      zombieAt(world, 0, 1.2, 1)
+      swing(world)
+      if (world.ghosts.some((g) => g.active)) calls++
+      for (const g of world.ghosts) g.active = false
+    }
+    expect(calls).toBeGreaterThan(110)
+    expect(calls).toBeLessThan(190)
+    for (let i = 0; i < 200; i++) {
+      zombieAt(world, 0, 1.2, 1)
+      swing(world)
+    }
+    expect(world.ghosts.filter((g) => g.active).length).toBe(CREW_MAX)
+    // Hits that do not kill, and other cutlasses, never call one.
+    const plain = meleeWorld(cutlass, ['cutlass_edge'])
+    for (let i = 0; i < 200; i++) {
+      zombieAt(plain, 0, 1.2, 1)
+      swing(plain)
+    }
+    expect(plain.ghosts.some((g) => g.active)).toBe(false)
+  })
+
+  test('ghost crew: it goes after zombies, slashes them and vanishes', () => {
+    const world = meleeWorld(cutlass, ['cutlass_crew'])
+    const g = callGhost(world)
+    expect(g.damage).toBeCloseTo(6)
+    const weak = zombieAt(world, 6, 0, 6)
+    const tough = zombieAt(world, 6.5, 0.5, 1e6)
+    for (let i = 0; i < 60 * 3; i++) updateGhosts(world, FIXED_DT)
+    expect(weak.active).toBe(false)
+    expect(tough.hp).toBeLessThan(1e6 - 6)
+    expect(world.ghosts.filter((g) => g.active).length).toBe(1)
+    for (let i = 0; i < 60 * CREW_TIME; i++) updateGhosts(world, FIXED_DT)
+    expect(g.active).toBe(false)
+    callGhost(world)
+    resetWorld(world, 2)
+    expect(world.ghosts.some((g) => g.active)).toBe(false)
+  })
+
   test('without the fury mod the button does nothing', () => {
     const world = meleeWorld(cutlass, ['cutlass_edge'])
     const e = zombieAt(world, 0, 2, 1e6)
@@ -248,8 +314,9 @@ describe('cutlass', () => {
 })
 
 describe('melee mods: replay', () => {
-  test('a run with fury presses replays to the same checksum (12th log column)', () => {
-    const mods = { cutlass: ['cutlass_fury', 'cutlass_shock', 'cutlass_steal'] as ModId[] }
+  test('a run with ghosts and special presses replays to the same checksum', () => {
+    const mods = { cutlass: ['cutlass_crew', 'cutlass_shock', 'cutlass_edge'] as ModId[] }
+    let ghosts = 0
     const loadout = [smg, weaponById('pistol'), cutlass]
     const world = createWorld({ seed: 8, loadout, mods })
     const rec = createInputRecorder(8)
@@ -265,10 +332,13 @@ describe('melee mods: replay', () => {
       input.aimZ = Math.sin(t / 30)
       input.fire = true
       input.special = t % 300 === 150
+      if (t === 100) input.dev = 'god:1;spawn:30'
       quantizeInput(input)
       rec.record(world.tick, input)
       stepWorld(world, input, FIXED_DT)
+      if (world.ghosts.some((g) => g.active)) ghosts++
     }
+    expect(ghosts).toBeGreaterThan(0)
     const log = rec.export(world.tick, worldChecksum(world), 't')
     expect(log.c.some((c) => c[11] === 1)).toBe(true)
     const back = parseRunText(formatRunText(log, []))

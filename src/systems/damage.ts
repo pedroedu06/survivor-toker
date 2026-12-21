@@ -1,6 +1,7 @@
 import type { World } from '../core/world'
 import { enemyKinds } from '../data/enemies'
 import { enemyRadius, maxEnemyRadius } from './enemies'
+import { ultImmortal } from './ult'
 
 /** How close (beyond touching radii) a zombie must be to hit the player. */
 const CONTACT_MARGIN = 0.1
@@ -11,6 +12,7 @@ const CONTACT_MARGIN = 0.1
  */
 export function applyDamage(world: World, amount: number): number {
   const p = world.player
+  if (ultImmortal(world)) return 0
   if (world.debugGod || amount <= 0 || world.round.phase === 'failed') return 0
 
   const toShield = Math.min(p.shield, amount)
