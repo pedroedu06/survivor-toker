@@ -5,8 +5,9 @@
 # - Three red sticks of dynamite on the LEFT side of the belt, each in a small leather strap. The front one is the
 #   bone `belt_bomb` (hidden while it is in his hand); the hand copy is `hand_bomb` under hand.L
 #   (scale 0 in every other clip), its spark `hand_bomb_spark`.
-# - The pickaxe (art/weapons/pickaxe.glb, smaller, handle shortened) hung upright on the left side of the
-#   backpack in a leather strap, head on top lying front-to-back, weighted to `spine` (every clip).
+# - The pickaxe (art/weapons/pickaxe.glb, smaller, handle shortened) glued upright to the LEFT (+X) side of
+#   the backpack in two leather straps (rivet + sewn tab), head lying front-to-back above the flap, weighted
+#   to `spine` (every clip).
 # - Miner_lobby_idle (0-64, loop): relaxed breathing, empty hands (the `weapon.R` socket is hidden).
 # - Miner_lobby_dynamite (0-104, one-shot): takes the dynamite from the belt, tosses it up and catches
 #   it twice, winks and puts it back. Replaces Miner_lobby_heft.
@@ -139,16 +140,19 @@ for i, (c, d) in enumerate(sticks):
 belt = mesh_from(b, [belt_group, "belt_bomb"])  # (the pickaxe strap is added below)
 belt_rot = {i: Matrix.Rotation(-0.10, 3, d.cross(UP)) for i, (c, d) in enumerate(sticks)}
 
-# ---------------------------------------------------------------- pickaxe on the back
-# Hung upright on the left side of the backpack (user sketch): the pack's side is at x ~0.13 for
-# y 0.14-0.22, z 0.26-0.44. Head on top, lying flat front-to-back; the handle down the side, held by
-# a leather strap like the belt sticks. Scaled down and the handle shortened (only this copy; the
-# item model art/weapons/pickaxe.glb is untouched).
+# ---------------------------------------------------------------- pickaxe on the left side of the backpack
+# Glued upright to the LEFT (+X) side wall of the backpack in true REST pose (so spine lean in lobby_idle
+# does not double-offset it!). Handle runs up the middle of the pack's +X side wall, half sunk into it,
+# held by two leather straps (rivet + sewn tab); head lies front-to-back above the top leather flap.
+# Scaled down and the handle shortened (only this copy; art/weapons/pickaxe.glb is untouched).
 PICK_SCALE = 0.75
-PICK_HEAD = Vector((0.0, 0.195, 0.455))                   # head center: the middle of the pack's left side
-                                                          # (x is set from the handle)
-PICK_LEN = 0.19                                           # head center to butt: ends at the pack's bottom
-PICK_STRAPS_Z = (0.395, 0.305)                            # two straps sewn to the pack
+PICK_Y = 0.198                                            # flat middle-back of the pack's left (+X) side wall
+PICK_HEAD_Z = 0.440                                       # head center, right above the pack's leather flap
+PICK_LEN = 0.190                                          # head center to butt: ends at the pack's bottom
+PICK_STRAPS_Z = (0.376, 0.296)
+prev_pose_pos = rig.data.pose_position
+rig.data.pose_position = "REST"
+bpy.context.view_layer.update()
 before = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "weapons", "pickaxe.glb"))
 pick = bpy.data.objects["pickaxe"]
@@ -168,30 +172,43 @@ k = (PICK_LEN - 0.05) / abs(butt - neck)
 for v in pv:
     if (v.co.y - neck) * -sgn > 0:
         v.co.y = neck + (v.co.y - neck) * k
-# local Y (head) -> up, local X (the bar) -> front/back, local Z -> out of his left side
-ax_y = Vector((0, 0, 1)) * sgn
-ax_x = Vector((0, 1, 0))
+# the pack's left (+X) side face in true REST pose along the handle line
+face_bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+hi = face_bvh.ray_cast(Vector((0.6, PICK_Y, 0.390)), Vector((-1, 0, 0)))[0]
+lo = face_bvh.ray_cast(Vector((0.6, PICK_Y, 0.285)), Vector((-1, 0, 0)))[0]
+up = (hi - lo).normalized()                               # follows the side wall's slope
+across = Vector((0, 1, 0))                                # front-to-back along the side wall
+out = across.cross(up).normalized()
+if out.x < 0:
+    out.negate()
+line0 = lo + out * (handle_r * 0.5)                       # handle axis, half sunk into the +X face
+
+
+def on_line(z):
+    return line0 + up * ((z - line0.z) / up.z)
+
+
+# local Y (head) -> up, local X (the bar) -> across (+Y front-to-back), local Z -> out (+X)
+ax_y = up * sgn
+ax_x = (across - ax_y * across.dot(ax_y)).normalized()
 rot = Matrix((ax_x, ax_y, ax_x.cross(ax_y))).transposed()
-side_bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-side = [side_bvh.ray_cast(Vector((1, PICK_HEAD.y, z)), Vector((-1, 0, 0)))[0] for z in (0.28, 0.32, 0.36, 0.40)]
-pack_x = max(h.x for h in side if h)
-handle_x = pack_x + handle_r * 0.5                        # half sunk into the pack's side
-head = Vector((handle_x, PICK_HEAD.y, PICK_HEAD.z))
+head = on_line(PICK_HEAD_Z)
 M = T(head - rot @ Vector((0, head_y, 0))) @ rot.to_4x4()
 pick.data.transform(M)
 pick.data.update()
 pick.vertex_groups.new(name="spine").add(range(len(pv)), 1.0, "REPLACE")
-ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-nb = BVHTree.FromPolygons([v.co for v in ev.vertices], [q.vertices[:] for q in ev.polygons])
-y, at = min((nb.find_nearest(v.co)[3], tuple(round(c, 3) for c in v.co)) for v in pick.data.vertices)
 ps = Builder()
 for z in PICK_STRAPS_Z:
-    ps.strap(Vector((handle_x, PICK_HEAD.y, z)), Vector((1, 0, 0)), 0, radius=handle_r - 0.001)
+    c = on_line(z)
+    ps.strap(c, out, 0, radius=handle_r - 0.001)
     # a leather tab from the strap into the pack, so it is plainly sewn on
-    tab_in, tab_out = pack_x - 0.006, handle_x
-    tab = bmesh.ops.create_cube(ps.bm, size=1.0, matrix=T(Vector(((tab_in + tab_out) / 2, PICK_HEAD.y, z))) @ Matrix.Diagonal((tab_out - tab_in, 0.022, 0.017, 1)))["verts"]
+    depth = handle_r * 0.55 + 0.012
+    tab_m = Matrix((across, out, up)).transposed().to_4x4()
+    tab = bmesh.ops.create_cube(ps.bm, size=1.0, matrix=T(c - out * (depth / 2)) @ tab_m @ Matrix.Diagonal((0.022, depth, 0.017, 1)))["verts"]
     ps.add(tab, 6, 0, False)
 pick_strap = mesh_from(ps, ["spine"])
+rig.data.pose_position = prev_pose_pos
+bpy.context.view_layer.update()
 
 # ---------------------------------------------------------------- hand dynamite
 b = Builder()
