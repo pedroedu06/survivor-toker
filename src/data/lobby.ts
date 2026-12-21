@@ -70,6 +70,21 @@ export const LOBBY_ANIMATIONS: Record<CharacterModel, LobbyAnimation> = {
     fallbackLoop: 'idle',
     oneShots: ['lobby_threaten', 'lobby_arrr'],
   },
+  mystic: {
+    // Unarmed in the lobby: her clips hide the socket.
+    weapon: 'pistol',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_tarot'],
+  },
+  miner: {
+    // Empty-handed in the lobby (his clips hide the socket; the pickaxe is on his back); the
+    // one-shot takes a stick of dynamite from his belt.
+    weapon: 'pistol',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_dynamite'],
+  },
 }
 
 /** Seconds between the one-shots, random in this range. */

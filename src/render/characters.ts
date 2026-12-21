@@ -20,6 +20,8 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import cowboyUrl from '../../art/characters/cowboy_game.glb?url'
+import minerUrl from '../../art/characters/miner_game.glb?url'
+import mysticUrl from '../../art/characters/mystic_game.glb?url'
 import ninjaUrl from '../../art/characters/ninja_game.glb?url'
 import pirateUrl from '../../art/characters/pirate_game.glb?url'
 import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
@@ -64,6 +66,8 @@ export const CHARACTER_URLS: readonly string[] = [
   ninjaUrl,
   cowboyUrl,
   pirateUrl,
+  mysticUrl,
+  minerUrl,
   walkerUrl,
   knightUrl,
   ...WEAPON_URLS,
@@ -79,28 +83,33 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       console.error(`Character model failed to load: ${url}`, e)
       return null
     })
-  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate] = await Promise.all([
-    loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
-    loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
-    loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
-    loadWeaponAssets(progress).catch((e: unknown) => {
-      console.error('Weapon models failed to load', e)
-      return new Map<WeaponId, WeaponTemplate>()
-    }),
-    loadBossAssets(progress).catch((e: unknown) => {
-      console.error('Boss models failed to load', e)
-      return null
-    }),
-    optional(ninjaUrl),
-    optional(cowboyUrl),
-    optional(pirateUrl),
-  ])
+  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate, mystic, miner] =
+    await Promise.all([
+      loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
+      loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
+      loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
+      loadWeaponAssets(progress).catch((e: unknown) => {
+        console.error('Weapon models failed to load', e)
+        return new Map<WeaponId, WeaponTemplate>()
+      }),
+      loadBossAssets(progress).catch((e: unknown) => {
+        console.error('Boss models failed to load', e)
+        return null
+      }),
+      optional(ninjaUrl),
+      optional(cowboyUrl),
+      optional(pirateUrl),
+      optional(mysticUrl),
+      optional(minerUrl),
+    ])
   const player = prepareCharacter(trooper)
   const players = new Map<CharacterModel, CharacterTemplate>([['trooper', player]])
   for (const [model, gltf] of [
     ['ninja', ninja],
     ['cowboy', cowboy],
     ['pirate', pirate],
+    ['mystic', mystic],
+    ['miner', miner],
   ] as const) {
     if (gltf) players.set(model, prepareCharacter(gltf))
   }
@@ -133,6 +142,9 @@ export function characterTemplate(
 }
 
 const hsl = { h: 0, s: 0, l: 0 }
+
+/** Bones of props built into a character's hand (scale 0 = hidden). */
+const HAND_PROP = /^hand_(card|puff|bomb)/
 
 /**
  * Flattens every skinned part (one per material in glTF) into ONE skinned mesh with vertex
@@ -178,6 +190,11 @@ export function prepareCharacter(gltf: GLTF): CharacterTemplate {
   first.parent?.add(mesh)
   mesh.bind(first.skeleton, first.bindMatrix)
   for (const p of parts) p.removeFromParent()
+
+  // Built-in hand props (the Mystic's card, the Miner's dynamite) rest hidden; only lobby clips show them.
+  gltf.scene.traverse((o) => {
+    if (HAND_PROP.test(o.name)) o.scale.setScalar(0)
+  })
 
   const clips = new Map<string, AnimationClip>()
   for (const clip of gltf.animations) {

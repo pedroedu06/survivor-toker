@@ -6,6 +6,7 @@ import { createWorld, resetWorld, setCharacter } from '../core/world'
 import { getCharacter } from '../data/characters'
 import {
   assaultRifle,
+  axe,
   cutlass,
   katana,
   knife,
@@ -14,6 +15,8 @@ import {
   shotgun,
   shotgunShort,
   shotgunTactical,
+  sniper,
+  springfield,
 } from '../data/weapons'
 import {
   characterMultiplier,
@@ -26,14 +29,14 @@ const soldierDef = getCharacter('soldier')
 if (!soldierDef) throw new Error('missing soldier definition')
 const soldier = soldierDef
 
-function def(id: 'ninja' | 'cowboy' | 'pirate') {
+function def(id: 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner') {
   const d = getCharacter(id)
   if (!d) throw new Error(`missing ${id}`)
   return d
 }
 
 describe('new characters specials (+30%)', () => {
-  const mult = (id: 'ninja' | 'cowboy' | 'pirate', weapon: typeof pistol) =>
+  const mult = (id: Parameters<typeof def>[0], weapon: typeof pistol) =>
     characterMultiplier(createWorld({ weapon, character: def(id) }))
 
   test('ninja: katana only', () => {
@@ -45,6 +48,16 @@ describe('new characters specials (+30%)', () => {
   test('cowboy: revolver only', () => {
     expect(mult('cowboy', revolver)).toBeCloseTo(1.3)
     expect(mult('cowboy', pistol)).toBe(1)
+  })
+
+  test('mystic: every sniper', () => {
+    for (const w of [sniper, springfield]) expect(mult('mystic', w)).toBeCloseTo(1.3)
+    expect(mult('mystic', pistol)).toBe(1)
+  })
+
+  test('miner: axe only', () => {
+    expect(mult('miner', axe)).toBeCloseTo(1.3)
+    expect(mult('miner', katana)).toBe(1)
   })
 
   test('pirate: every shotgun and his cutlass', () => {
@@ -113,7 +126,7 @@ describe('character special', () => {
     expect(replay.world.character?.id).toBe('soldier')
     expect(replay.matches).toBe(true)
 
-    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked4' }))).toThrow()
+    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked6' }))).toThrow()
     expect(() => parseRunText(JSON.stringify({ ...log, character: 'ghost' }))).toThrow()
   })
 })

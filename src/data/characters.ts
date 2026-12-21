@@ -1,16 +1,10 @@
 import { type PlayerDef, player } from './player'
 import type { WeaponClass, WeaponId } from './weapons'
 
-export type CharacterId =
-  | 'soldier'
-  | 'ninja'
-  | 'cowboy'
-  | 'pirate'
-  | 'locked4'
-  | 'locked5'
+export type CharacterId = 'soldier' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner' | 'locked6'
 
 /** 3D model of a character (`render/characters.ts` loads one `_game.glb` per model). */
-export type CharacterModel = 'trooper' | 'ninja' | 'cowboy' | 'pirate'
+export type CharacterModel = 'trooper' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner'
 
 /** [provisional] Passive special bonus for a character (damage bonus on weapon classes). */
 export type CharacterSpecial = {
@@ -26,6 +20,7 @@ export type CharacterSpecial = {
 
 export type CharacterDef = {
   id: CharacterId
+  /** The character's own name shown to the player (the id stays the archetype). */
   name: string
   /** Playable content exists. Placeholders ("???") stay false until the character is made. */
   available: boolean
@@ -44,12 +39,12 @@ export const LOCKED_CHARACTER_PRICE = 1000
 
 /**
  * [provisional] Playable roster shown in the lobby Personagens tab. Append only: the index goes
- * into the checksum (`characterIndex`), so ninja/cowboy/pirate took the slots of locked1-3.
+ * into the checksum (`characterIndex`), so ninja/cowboy/pirate/mystic/miner took the slots of locked1-5.
  */
 export const CHARACTERS: readonly CharacterDef[] = [
   {
     id: 'soldier',
-    name: 'Soldado',
+    name: 'Ryan',
     available: true,
     unlockPrice: 0,
     role: 'Atirador',
@@ -64,7 +59,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
   },
   {
     id: 'ninja',
-    name: 'Ninja',
+    name: 'Ryu',
     available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
     role: 'Espadachim',
@@ -79,7 +74,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
   },
   {
     id: 'cowboy',
-    name: 'Cowboy',
+    name: 'John',
     available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
     role: 'Pistoleiro',
@@ -94,7 +89,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
   },
   {
     id: 'pirate',
-    name: 'Pirata',
+    name: 'Jack',
     available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
     role: 'Saqueador',
@@ -108,18 +103,37 @@ export const CHARACTERS: readonly CharacterDef[] = [
     model: 'pirate',
   },
   {
-    id: 'locked4',
-    name: '???',
-    available: false,
+    id: 'mystic',
+    name: 'Misty',
+    available: true,
     unlockPrice: LOCKED_CHARACTER_PRICE,
-    role: '',
-    description: '',
+    role: 'Vidente',
+    description: 'Lê o futuro nas cartas. Já sabe onde o próximo zumbi vai cair.',
     playerDef: player,
-    special: null,
-    model: 'trooper',
+    special: {
+      name: 'Terceiro olho',
+      description: '+30% de dano com snipers',
+      damageBonus: { classes: ['sniper'], increased: 0.3 },
+    },
+    model: 'mystic',
   },
   {
-    id: 'locked5',
+    id: 'miner',
+    name: 'Bombernite',
+    available: true,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
+    role: 'Mineiro',
+    description: 'Passou a vida no escuro da mina. Horda nenhuma assusta esse velho.',
+    playerDef: player,
+    special: {
+      name: 'Braço de mina',
+      description: '+30% de dano com machado',
+      damageBonus: { classes: [], weapons: ['axe'], increased: 0.3 },
+    },
+    model: 'miner',
+  },
+  {
+    id: 'locked6',
     name: '???',
     available: false,
     unlockPrice: LOCKED_CHARACTER_PRICE,

@@ -416,10 +416,13 @@ Overall status: [idea] in development. More characters to come.
 - **Soldier:** better with rifles and machine guns. +5% fire rate with those weapons. [provisional, 5% is small; tune by playing]
 - **Huntress:** better with shotguns. Deals extra damage to some enemy type that appears. [open: which enemy type]
 - **Ninja:** better with melee weapons. [superseded by the playable Ninja below]
-- [decided] **Playable roster (user 2026-12-16):** Soldado (starter), **Ninja**, **Cowboy** and **Pirata**, 1000 wallet coins each, same HP and speed as the Soldado. They took the `locked1-3` slots in `CHARACTERS` (checksum order); 2 "???" placeholders remain. Specials (`damageBonus` matches a weapon class OR a weapon id):
+- [decided] **Character names (user 2026-12-19):** the player sees a name, not the archetype: Soldado = **Ryan**, Ninja = **Ryu**, Cowboy = **John**, Pirata = **Jack**, Mystic = **Misty**, Miner = **Bombernite** (one word; "nite" as in night, not "knight"). Only `CharacterDef.name` changed; ids, models and files keep the archetype names (saves and replays depend on the ids), and so do these docs.
+- [decided] **Playable roster (user 2026-12-16):** Soldado (starter), **Ninja**, **Cowboy** and **Pirata**, 1000 wallet coins each, same HP and speed as the Soldado. They took the `locked1-3` slots in `CHARACTERS` (checksum order); 2 "???" placeholders remained. **Misty** and **Bombernite** joined on 2026-12-19 (user), same price, HP and speed, in the slots of `locked4-5`; one "???" (`locked6`) remains. Specials (`damageBonus` matches a weapon class OR a weapon id):
   - Ninja, "Lâmina silenciosa": +30% damage with the katana.
   - Cowboy, "Gatilho rápido": +30% damage with the revolver.
   - Pirata, "Abordagem": +30% damage with shotguns and his cutlass ("Sabre do pirata", a melee weapon anyone can equip; he holds it in the lobby).
+  - [provisional] Mystic, "Terceiro olho": +30% damage with snipers.
+  - [provisional] Miner, "Braço de mina": +30% damage with the axe.
 - [idea] **Active specials (user 2026-12-17):** besides the passive bonus, each character gets an **active special**: a button on the HUD (next to the action arc) that triggers it, then a **cooldown** before it can be used again. Every character has a different one, "bem maluco". Not implemented; ideas so far:
   - Soldado: throws a **grenade** that explodes in an area.
   - Cowboy: **rapid fire** with his revolvers (a burst of fast shots, pá-pá-pá-pá).

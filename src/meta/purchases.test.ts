@@ -61,7 +61,7 @@ describe('character unlocks (wallet coins)', () => {
     const { store } = await storeWith({ walletCoins: 99_999 })
     expect(ownsCharacter(store, 'soldier')).toBe(true)
     expect(unlockCharacter(store, 'soldier')).toBe('owned')
-    expect(unlockCharacter(store, 'locked4')).toBe('unavailable')
+    expect(unlockCharacter(store, 'locked6')).toBe('unavailable')
     expect(store.data.walletCoins).toBe(99_999)
   })
 
@@ -95,7 +95,7 @@ describe('character unlocks (wallet coins)', () => {
     setUnlockAllCharacters(true)
     try {
       expect(ownsCharacter(store, 'pirate')).toBe(true)
-      expect(ownsCharacter(store, 'locked4')).toBe(false)
+      expect(ownsCharacter(store, 'locked6')).toBe(false)
       expect(selectCharacter(store, 'pirate')).toBe(true)
       expect(selectedCharacter(store)).toBe('pirate')
       expect(store.data.walletCoins).toBe(0)
