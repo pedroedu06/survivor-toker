@@ -4,7 +4,6 @@ import { scaleBossHp } from '../data/rounds'
 import { isDebugEnabled } from '../dev/debug'
 import { createBoxHud } from './boxHud'
 import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
-import { createFuryHud } from './furyHud'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
@@ -37,8 +36,6 @@ export type HudCallbacks = {
   onOpenBox(): void
   /** The character's ult button. */
   onUlt(): void
-  /** The weapon special button (pirate's fury). */
-  onSpecial(): void
 }
 
 export type Hud = {
@@ -140,8 +137,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
   // ---- Mystery Box: open button + roulette strip ----
   const boxHud = createBoxHud(root, combat, () => callbacks.onOpenBox())
-  // ---- Pirate's fury (cutlass mod) ----
-  const furyHud = createFuryHud(combat, () => callbacks.onSpecial())
   // ---- Character ult (unlocked by kills) ----
   const ultHud = createUltHud(combat, () => callbacks.onUlt())
 
@@ -320,7 +315,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
 
       weaponBar.update(world)
       boxHud.update(world, now)
-      furyHud.update(world)
       ultHud.update(world)
 
       // Action arc.

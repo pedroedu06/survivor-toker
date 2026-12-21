@@ -8,7 +8,7 @@ import { strings } from './strings'
 
 export type UltHud = { update(world: World): void }
 
-const ICONS: Record<UltDef['kind'], string> = { dash: '⚔️', bullets: '🎯', cards: '🃏' }
+const ICONS: Record<UltDef['kind'], string> = { dash: '⚔️', bullets: '🎯', cards: '🃏', spin: '🏴‍☠️' }
 
 /** Ult button: shows up in the action arc once enough zombies were killed. */
 export function createUltHud(arc: HTMLElement, onPress: () => void): UltHud {

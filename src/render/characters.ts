@@ -32,7 +32,6 @@ import type { World } from '../core/world'
 import { CHARACTERS, type CharacterId, type CharacterModel, getCharacter } from '../data/characters'
 import { enemyKinds } from '../data/enemies'
 import type { UltDef } from '../data/ults'
-import { FURY_COOLDOWN, FURY_SLASH_STEPS } from '../data/weaponMods'
 import { type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { activeUlt } from '../systems/ult'
 import { effectiveFireRate } from '../systems/weaponStats'
@@ -405,8 +404,6 @@ export type PlayerPose = {
   died: boolean
   /** Muzzle flash on each shot (off in the lobby). */
   muzzleFlash: boolean
-  /** Pirate's fury running: each slash plays the swing much faster. */
-  fury: boolean
   /** Sliding on a frozen lake: the legs stop and the body wobbles for balance. */
   sliding: boolean
   /** Ult running (null = none): its def, time on its clip (s) and shots already out. */
@@ -424,7 +421,6 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     hurtTimer: 0,
     died: false,
     muzzleFlash: true,
-    fury: false,
     sliding: false,
     ult: null,
     ultClipTime: 0,
@@ -439,8 +435,6 @@ export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerP
   out.shots = p.shots
   out.reloadTimer = p.reloadTimer
   out.fireRate = effectiveFireRate(world)
-  // The fury lasts well under a second after the press (cooldown just started).
-  out.fury = p.furyCooldown > FURY_COOLDOWN - 1
   out.sliding = p.sliding
   out.hurtTimer = p.hurtTimer
   out.died = world.round.phase === 'failed' && world.round.failReason === 'died'
@@ -820,9 +814,7 @@ export function createPlayerView(
           const rate = pose.fireRate
           const hitDelay = w.hitDelay * (w.fireRate / rate)
           const impact = MELEE_IMPACT[w.id] ?? MELEE_IMPACT_DEFAULT
-          // Pirate's fury: 3 slashes in a row, each a fast full swing (FURY_SLASH_STEPS apart).
-          const furyScale = set.fire.getClip().duration / ((FURY_SLASH_STEPS + 1) / 60)
-          startUpper(set.fire, pose.fury ? furyScale : impact / Math.max(0.01, hitDelay))
+          startUpper(set.fire, impact / Math.max(0.01, hitDelay))
           pendingCycle = false
         } else if (!reloading) {
           const cycle = CYCLE[w.id]

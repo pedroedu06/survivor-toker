@@ -39,7 +39,8 @@ export type InputState = {
   base: string
   /** One-step command: open the Mystery Box (intermission, near it, with a key). */
   openBox: boolean
-  /** One-step command: the weapon's special button (pirate's fury on the cutlass). */
+  /** One-step command: a weapon's special button. No weapon has one now (the pirate's fury became
+   * Jack's ult); it stays because it has its own column in the input log. */
   special: boolean
   /** One-step command: the character's ult (button shown once it is charged). */
   ult: boolean

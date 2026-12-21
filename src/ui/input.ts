@@ -42,8 +42,6 @@ export type InputSource = {
   requestSwitchWeapon(slot: number): void
   /** Queues a one-step "open the Mystery Box" command (box button / E). */
   requestOpenBox(): void
-  /** Queues a one-step "weapon special" command (fury button / G). */
-  requestSpecial(): void
   /** Queues a one-step "ult" command (ult button / X). */
   requestUlt(): void
   /** Queues a one-step "buy this shop item" command. */
@@ -87,7 +85,6 @@ export function createInputSource(
   let toggleAutoRequested = false
   let switchRequested = -1
   let openBoxRequested = false
-  let specialRequested = false
   let ultRequested = false
   let mouseFiring = false
   let spaceFiring = false
@@ -204,8 +201,6 @@ export function createInputSource(
       switchRequested = -1
       if (openBoxRequested) state.openBox = true
       openBoxRequested = false
-      if (specialRequested) state.special = true
-      specialRequested = false
       if (ultRequested) state.ult = true
       ultRequested = false
       if (buyRequested) state.buyItem = buyRequested
@@ -254,9 +249,6 @@ export function createInputSource(
     },
     requestUlt() {
       ultRequested = true
-    },
-    requestSpecial() {
-      specialRequested = true
     },
     consumeCommands() {
       state.skipIntermission = false

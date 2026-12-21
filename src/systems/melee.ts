@@ -2,10 +2,6 @@ import type { Enemy, World } from '../core/world'
 import { BOSS_KNOCKBACK_MUL, enemyKinds } from '../data/enemies'
 import {
   BLEED_TIME,
-  FURY_COOLDOWN,
-  FURY_RADIUS,
-  FURY_SLASH_STEPS,
-  FURY_SLASHES,
   LIFE_STEAL_HP,
   LINE_STRIKE_REACH,
   QUAKE_RADIUS,
@@ -27,7 +23,7 @@ import type { WeaponDef } from '../data/weapons'
 import { ignite } from './burn'
 import { chainArc, damageEnemy, stunEnemy } from './collision'
 import { enemyRadius, maxEnemyRadius } from './enemies'
-import { summonGhost } from './ghosts'
+import { summonGhosts } from './ghosts'
 import { effectiveDamage } from './weaponStats'
 
 const DEG = Math.PI / 180
@@ -38,8 +34,7 @@ const DEG = Math.PI / 180
  * the player takes the hit. Survivors get a knockback (half on armored zombies) and are
  * stunned while it lasts (see systems/enemies.ts). Expects `world.enemyHash` up to date.
  */
-export function updateMelee(world: World, dt: number, special = false): void {
-  updateFury(world, dt, special)
+export function updateMelee(world: World, dt: number): void {
   const p = world.player
   if (p.swingTimer <= 0) return
   p.swingTimer -= dt
@@ -131,9 +126,9 @@ function meleeHit(
     if (e.active && sp.executeBelow > 0 && !kind?.boss) {
       if (e.hp < sp.executeBelow * (e.maxHp > 0 ? e.maxHp : e.hp)) damageEnemy(world, e, e.hp)
     }
-    // Ghost crew: one roll per kill (seeded RNG); the ghost shows up where the zombie fell.
+    // Ghost crew: one roll per kill (seeded RNG); the ghosts show up where the zombie fell.
     if (!e.active && sp.crewChance > 0 && world.rng.next() < sp.crewChance) {
-      summonGhost(world, e.x, e.z, base)
+      summonGhosts(world, e.x, e.z, base)
     }
     if (!e.active && sp.healOnKill > 0) heal(world, sp.healOnKill)
     if (sp.lifeStealChance > 0 && world.rng.next() < sp.lifeStealChance) heal(world, LIFE_STEAL_HP)
@@ -253,71 +248,19 @@ function slam(world: World, damage: number, radius: number): void {
   world.blastCursor = (world.blastCursor + 1) % world.blasts.length
 }
 
-/**
- * Pirate's fury (cutlass mod, the special button): `FURY_SLASHES` fast 360-degree slashes, each
- * killing every non-boss zombie within `FURY_RADIUS` (armored too; bosses are not affected).
- * Then `FURY_COOLDOWN` s before it works again. Only with the fury cutlass in hand.
- */
-export function updateFury(world: World, dt: number, press: boolean): void {
-  const p = world.player
-  if (p.furyCooldown > 0) p.furyCooldown = Math.max(0, p.furyCooldown - dt)
-  const w = world.weapon
-  if (press && canFury(world)) {
-    p.furyLeft = FURY_SLASHES
-    p.furySteps = 0
-    p.furyCooldown = FURY_COOLDOWN
-  }
-  if (p.furyLeft <= 0) return
-  if (w.kind !== 'melee' || !w.special?.fury) {
-    p.furyLeft = 0 // weapon swapped mid-fury
-    return
-  }
-  if (p.furySteps > 0) {
-    p.furySteps--
-    return
-  }
-  const buf = world.queryBuffer
-  const n = world.enemyHash.query(p.x, p.z, FURY_RADIUS + maxEnemyRadius(world), buf)
-  for (let k = 0; k < n; k++) {
-    const e = world.enemies[buf[k] ?? -1]
-    if (!e?.active || enemyKinds[e.kind]?.boss) continue
-    const reach = FURY_RADIUS + enemyRadius(world, e)
-    const dx = e.x - p.x
-    const dz = e.z - p.z
-    if (dx * dx + dz * dz <= reach * reach) damageEnemy(world, e, e.hp)
-  }
-  // Each slash turns a third of a circle (render: trail + a fresh swing animation).
-  const a = ((FURY_SLASHES - p.furyLeft) * 2 * Math.PI) / FURY_SLASHES
-  const fx = p.facingX * Math.cos(a) - p.facingZ * Math.sin(a)
-  const fz = p.facingX * Math.sin(a) + p.facingZ * Math.cos(a)
-  writeSlash(world, fx, fz, FURY_RADIUS, 360)
-  p.shots++
-  p.furyLeft--
-  p.furySteps = p.furyLeft > 0 ? FURY_SLASH_STEPS : 0
-}
-
-/** The fury button works: fury cutlass in hand, cooldown over, none running, round going. */
-export function canFury(world: World): boolean {
-  const p = world.player
-  const w = world.weapon
-  return (
-    w.kind === 'melee' &&
-    w.special?.fury === true &&
-    p.furyCooldown <= 0 &&
-    p.furyLeft <= 0 &&
-    p.swapTimer <= 0 &&
-    !p.ultActive &&
-    !p.hidden &&
-    world.round.phase === 'active'
-  )
-}
-
 function heal(world: World, hp: number): void {
   const p = world.player
   p.hp = Math.min(world.playerDef.maxHp, p.hp + hp)
 }
 
-function writeSlash(world: World, dirX: number, dirZ: number, range: number, arcDeg: number): void {
+/** Puts a slash effect around the player (render only). */
+export function writeSlash(
+  world: World,
+  dirX: number,
+  dirZ: number,
+  range: number,
+  arcDeg: number,
+): void {
   const p = world.player
   const s = world.slashes[world.slashCursor]
   if (s) {

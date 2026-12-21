@@ -383,7 +383,7 @@ export const strings = {
       },
       cutlass_crew: {
         name: 'Tripulação fantasma',
-        desc: 'Dano ×2 e 15% de chance, a cada abate, de chamar um pirata fantasma que luta com você por 5 s (até 3)',
+        desc: 'Dano ×2 e 15% de chance, a cada abate, de chamar 2 piratas fantasmas que matam num golpe só (menos chefes). Ficam 2 s e voltam só depois de 15 s',
       },
       smg_storm: {
         name: 'Tempestade de balas',
@@ -450,8 +450,6 @@ export const strings = {
   openBox: 'Abrir caixa',
   open: 'Abrir',
   boxUsed: 'Aberta',
-  fury: 'Fúria pirata',
-  furyShort: 'FÚRIA',
   ult: 'Usar a ult',
   ultShort: 'ULT',
   boxUsedThisBreak: 'Já abriu a caixa neste intervalo: teste a arma na próxima rodada',

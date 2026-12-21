@@ -60,7 +60,15 @@ export type CardsUlt = UltBase & {
   blastRadius: number
 }
 
-export type UltDef = DashUlt | BulletsUlt | CardsUlt
+/** Jack: spins with the cutlass, each turn killing everything around him. */
+export type SpinUlt = UltBase & {
+  kind: 'spin'
+  /** One hit per turn, on these frames. */
+  frames: readonly number[]
+  radius: number
+}
+
+export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt
 
 export const dashUlt: DashUlt = {
   kind: 'dash',
@@ -107,6 +115,19 @@ export const cardsUlt: CardsUlt = {
   shotSpeed: 14,
   fanDistance: 4,
   blastRadius: 2.5,
+}
+
+export const spinUlt: SpinUlt = {
+  kind: 'spin',
+  clip: 'cutlass_spin',
+  clipFrames: 48,
+  speed: 1.5,
+  weapon: 'cutlass',
+  immortal: true,
+  bossShare: 0.08,
+  timeScale: 1,
+  frames: [18, 28, 38],
+  radius: 3.5,
 }
 
 /** Seconds from the start of the ult to a frame of its clip. */

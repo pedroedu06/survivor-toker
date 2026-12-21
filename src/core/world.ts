@@ -84,10 +84,6 @@ export type Player = {
   swingTimer: number
   /** Melee swings that hit this run (fire wave / ground slam every Nth). */
   swingHits: number
-  /** Pirate's fury: seconds before the button works again, slashes left, steps to the next. */
-  furyCooldown: number
-  furyLeft: number
-  furySteps: number
   swingX: number
   swingZ: number
   /** Ult (systems/ult.ts): kills toward it (max `ULT_KILLS`) and `World.kills` already counted. */
@@ -312,11 +308,14 @@ export type Ghost = {
   facingZ: number
   /** Seconds before it vanishes. */
   life: number
-  /** Damage of each slash (the swing that called it). */
+  /** Damage of each slash on a boss (the swing that called it); other zombies just die. */
   damage: number
+  /** Seconds until the next slash; once it vanished, until it can be called again. */
   cooldown: number
   /** Seconds until the slash in progress hits (0 = none). */
   swingTimer: number
+  /** spawnId of the zombie it goes for (0 = none), so the two pick different ones. */
+  targetId: number
   /** Slashes so far (render: swing animation). */
   shots: number
 }
@@ -616,9 +615,6 @@ function initialPlayer(
     stormTimer: 0,
     swingTimer: 0,
     swingHits: 0,
-    furyCooldown: 0,
-    furyLeft: 0,
-    furySteps: 0,
     swingX: 0,
     swingZ: -1,
     ultCharge: 0,
@@ -790,6 +786,7 @@ function makeGhost(): Ghost {
     damage: 0,
     cooldown: 0,
     swingTimer: 0,
+    targetId: 0,
     shots: 0,
   }
 }

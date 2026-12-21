@@ -10,9 +10,8 @@ import { KIND_BRUTE, KIND_KNIGHT } from '../data/enemies'
 import {
   BLEED_TIME,
   CREW_MAX,
+  CREW_REST,
   CREW_TIME,
-  FURY_COOLDOWN,
-  FURY_SLASH_STEPS,
   type ModId,
   moddedWeapon,
   modsFor,
@@ -26,7 +25,6 @@ import {
   SLOT_MELEE,
   smg,
   type WeaponDef,
-  type WeaponSpecial,
   weaponById,
 } from '../data/weapons'
 import { updateBurn } from './burn'
@@ -48,15 +46,6 @@ function meleeWorld(def: WeaponDef, mods: ModId[], seed = 1): World {
   world.player.facingX = 0
   world.player.facingZ = 1
   startRound(world, 1)
-  return world
-}
-
-/** The fury has no mod now (it waits to become Jack's ult): a cutlass with the special by hand. */
-function furyWorld(): World {
-  const world = meleeWorld(cutlass, ['cutlass_edge'])
-  const special = { ...(moddedWeapon(cutlass, ['cutlass_crew']).special as WeaponSpecial) }
-  world.weapon = { ...cutlass, special: { ...special, crewChance: 0, fury: true } }
-  world.loadout[SLOT_MELEE] = world.weapon
   return world
 }
 
@@ -238,32 +227,7 @@ describe('cutlass', () => {
     expect(world.player.hp).toBeGreaterThan(10)
   })
 
-  test("pirate's fury: 3 slashes kill every non-boss around, then 10 s cooldown", () => {
-    const world = furyWorld()
-    const ring = [
-      [0, 2],
-      [2, 0],
-      [0, -3],
-      [-2.5, 0],
-    ].map(([x, z]) => zombieAt(world, x ?? 0, z ?? 0, 1e6, KIND_KNIGHT))
-    const boss = zombieAt(world, 1, 1, 1e6, KIND_BRUTE)
-    const outside = zombieAt(world, 0, 6, 1e6)
-    const shots = world.player.shots
-    updateMelee(world, FIXED_DT, true)
-    expect(ring.every((e) => !e.active)).toBe(true)
-    expect(boss.active).toBe(true)
-    expect(boss.hp).toBe(1e6)
-    expect(outside.active).toBe(true)
-    for (let i = 0; i < FURY_SLASH_STEPS * 3; i++) updateMelee(world, FIXED_DT)
-    expect(world.player.shots).toBe(shots + 3)
-    expect(world.player.furyCooldown).toBeGreaterThan(FURY_COOLDOWN - 1)
-    // Pressed again during the cooldown: nothing.
-    const again = zombieAt(world, 0, 2, 1e6)
-    updateMelee(world, FIXED_DT, true)
-    expect(again.active).toBe(true)
-  })
-
-  test('ghost crew: about 15% of the kills call a ghost, 3 at most', () => {
+  test('ghost crew: about 15% of the kills call the crew of two', () => {
     const world = meleeWorld(cutlass, ['cutlass_crew'])
     let calls = 0
     for (let i = 0; i < 1000; i++) {
@@ -292,24 +256,24 @@ describe('cutlass', () => {
     const world = meleeWorld(cutlass, ['cutlass_crew'])
     const g = callGhost(world)
     expect(g.damage).toBeCloseTo(6)
-    const weak = zombieAt(world, 6, 0, 6)
-    const tough = zombieAt(world, 6.5, 0.5, 1e6)
-    for (let i = 0; i < 60 * 3; i++) updateGhosts(world, FIXED_DT)
+    const weak = zombieAt(world, 5, 0, 1e6, KIND_KNIGHT)
+    const other = zombieAt(world, -5, 0, 1e6)
+    const boss = zombieAt(world, 7, 0, 1e6, KIND_BRUTE)
+    for (let i = 0; i < 60 * 1.5; i++) updateGhosts(world, FIXED_DT)
     expect(weak.active).toBe(false)
-    expect(tough.hp).toBeLessThan(1e6 - 6)
-    expect(world.ghosts.filter((g) => g.active).length).toBe(1)
+    expect(other.active).toBe(false)
+    expect(boss.active).toBe(true)
+    expect(boss.hp).toBeLessThan(1e6)
+    expect(boss.hp).toBeGreaterThan(1e6 - 100)
+    expect(world.ghosts.filter((g) => g.active).length).toBe(2)
     for (let i = 0; i < 60 * CREW_TIME; i++) updateGhosts(world, FIXED_DT)
     expect(g.active).toBe(false)
+    // It rests before it can come back.
+    expect(() => callGhost(world)).toThrow('no ghost')
+    for (let i = 0; i < 60 * CREW_REST; i++) updateGhosts(world, FIXED_DT)
     callGhost(world)
     resetWorld(world, 2)
     expect(world.ghosts.some((g) => g.active)).toBe(false)
-  })
-
-  test('without the fury mod the button does nothing', () => {
-    const world = meleeWorld(cutlass, ['cutlass_edge'])
-    const e = zombieAt(world, 0, 2, 1e6)
-    updateMelee(world, FIXED_DT, true)
-    expect(e.active).toBe(true)
   })
 })
 

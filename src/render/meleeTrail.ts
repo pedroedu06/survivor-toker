@@ -1,5 +1,6 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three'
 import type { World } from '../core/world'
+import { activeUlt } from '../systems/ult'
 
 export type MeleeTrail = { update(world: World, dt: number): void }
 
@@ -65,10 +66,10 @@ export function createMeleeTrail(scene: Scene, world: World): MeleeTrail {
             fx.mesh.geometry = geometry(s.range, s.arcDeg)
             fx.mesh.position.set(s.x, HEIGHT, s.z)
             fx.mesh.rotation.y = Math.atan2(-s.dirZ, s.dirX)
-            // Mods tint the slash: fire (katana) orange, pirate's fury red.
+            // Mods tint the slash: fire (katana) orange, Jack's ult red.
             const sp = world.weapon.special
             const color =
-              sp?.fury && s.arcDeg >= 360
+              activeUlt(world)?.kind === 'spin'
                 ? 0xff3b30
                 : (sp?.burnTime ?? 0) > 0
                   ? 0xff8a3a

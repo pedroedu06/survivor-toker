@@ -478,17 +478,16 @@ export const QUAKE_RADIUS = 3.5
 export const SLAM_STUN = 1
 /** Cutlass life steal: HP healed. */
 export const LIFE_STEAL_HP = 2
-/** Ghost crew: ghosts at once, seconds each stays, speed (m/s), slashes per second, sight (m). */
-export const CREW_MAX = 3
-export const CREW_TIME = 5
-export const CREW_SPEED = 6
+/**
+ * Ghost crew: ghosts at once, seconds they stay, seconds before they can come back, speed
+ * (m/s), slashes per second, sight (m). Strong but short and rare (user 2026-12-21).
+ */
+export const CREW_MAX = 2
+export const CREW_TIME = 2
+export const CREW_REST = 15
+export const CREW_SPEED = 8
 export const CREW_RATE = 2
 export const CREW_SIGHT = 14
-/** Pirate's fury (no mod gives it since 2026-12-21; waits to become Jack's ult): cooldown (s), radius (m), slashes and steps between them (user: 10 s). */
-export const FURY_COOLDOWN = 10
-export const FURY_RADIUS = 3.5
-export const FURY_SLASHES = 3
-export const FURY_SLASH_STEPS = 8
 
 /** Chain shot: range (m) of each jump of a critical hit. */
 export const CHAIN_RANGE = 4
@@ -611,7 +610,6 @@ const NO_SPECIAL: WeaponSpecial = {
   slamEvery: 0,
   lifeStealChance: 0,
   crewChance: 0,
-  fury: false,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */

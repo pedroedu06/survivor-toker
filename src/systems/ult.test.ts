@@ -10,7 +10,15 @@ import { createWorld, type Enemy, resetWorld, type World } from '../core/world'
 import { type CharacterId, getCharacter } from '../data/characters'
 import { KIND_BRUTE, KIND_KNIGHT } from '../data/enemies'
 import { testArena } from '../data/maps'
-import { bulletsUlt, cardsUlt, dashUlt, ULT_KILLS, ultDuration, ultFrameTime } from '../data/ults'
+import {
+  bulletsUlt,
+  cardsUlt,
+  dashUlt,
+  spinUlt,
+  ULT_KILLS,
+  ultDuration,
+  ultFrameTime,
+} from '../data/ults'
 import { damageEnemy } from './collision'
 import { applyDamage } from './damage'
 import { rebuildEnemyHash } from './enemies'
@@ -84,7 +92,7 @@ describe('ult charge', () => {
   })
 
   test("the ult's own kills do not charge the next one", () => {
-    for (const id of ['ninja', 'cowboy', 'mystic'] as const) {
+    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate'] as const) {
       const world = ultWorld(id)
       for (let i = 0; i < 6; i++) zombieAt(world, -2 + i, -2)
       run(world, 5, press())
@@ -286,9 +294,54 @@ describe('Misty: exploding cards', () => {
   })
 })
 
+describe('Jack: cutlass spin', () => {
+  test('3 turns, each killing everything within 3.5 m, whatever is equipped', () => {
+    const world = ultWorld('pirate')
+    expect(world.weapon.kind).toBe('gun')
+    const far = zombieAt(world, 0, 6)
+    const input = press()
+    const kills: number[] = []
+    let turns = 0
+    let ring: Enemy[] = []
+    while (world.player.ultUses === 0 || world.player.ultActive) {
+      if (world.player.ultShotsFired === turns && ring.length === 0) {
+        ring = [0, 1, 2, 3].map((i) =>
+          zombieAt(world, Math.cos(i * 1.6) * 3, Math.sin(i * 1.6) * 3, 1e6, KIND_KNIGHT),
+        )
+      }
+      stepWorld(world, input, FIXED_DT)
+      input.ult = false
+      if (world.player.ultShotsFired > turns) {
+        turns = world.player.ultShotsFired
+        kills.push(ring.filter((e) => !e.active).length)
+        ring = []
+      }
+    }
+    expect(kills).toEqual([4, 4, 4])
+    expect(far.active).toBe(true)
+    expect(world.slashes.filter((s) => s.tick >= 0).length).toBe(3)
+  })
+
+  test('he can walk while spinning, immortal until it ends', () => {
+    const world = ultWorld('pirate')
+    run(world, 0.5, press({ moveX: 1 }))
+    expect(world.player.x).toBeGreaterThan(2)
+    expect(applyDamage(world, 50)).toBe(0)
+    run(world, ultDuration(spinUlt))
+    expect(applyDamage(world, 50)).toBe(50)
+  })
+
+  test('a boss loses 24%', () => {
+    const world = ultWorld('pirate')
+    const boss = zombieAt(world, 2, 0, 1000, KIND_BRUTE)
+    run(world, 2, press())
+    expect(boss.hp).toBeCloseTo(760)
+  })
+})
+
 describe('ult replay', () => {
   test('a run with ults replays to the same state', () => {
-    for (const id of ['ninja', 'cowboy', 'mystic'] as const) {
+    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate'] as const) {
       const world = createWorld({ seed: 7, character: character(id) })
       const rec = createInputRecorder(7)
       rec.character = id

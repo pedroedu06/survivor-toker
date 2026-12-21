@@ -8,8 +8,6 @@ export const HOTKEYS = {
   nextWeapon: 'KeyQ',
   /** Open the Mystery Box (intermission, next to it). */
   openBox: 'KeyE',
-  /** The weapon's special (pirate's fury). */
-  special: 'KeyG',
   /** The character's ult, once charged. */
   ult: 'KeyX',
   /** 1, 2, 3 = the potion quick-use buttons, in HUD order. */
@@ -24,7 +22,6 @@ export const HOTKEY_LABELS = {
   autoFire: 'V',
   nextWeapon: 'Q',
   openBox: 'E',
-  special: 'G',
   ult: 'X',
   potions: ['1', '2', '3'],
 } as const
@@ -34,7 +31,6 @@ export type HotkeyActions = {
   skip(): void
   reload(): void
   openBox(): void
-  special(): void
   ult(): void
   toggleAutoFire(): void
   /** +1 = next weapon, -1 = previous. */
@@ -62,7 +58,6 @@ export function installHotkeys(
       else if (e.code === HOTKEYS.autoFire) actions.toggleAutoFire()
       else if (e.code === HOTKEYS.nextWeapon) actions.cycleWeapon(1)
       else if (e.code === HOTKEYS.openBox) actions.openBox()
-      else if (e.code === HOTKEYS.special) actions.special()
       else if (e.code === HOTKEYS.ult) actions.ult()
       else {
         const i = (HOTKEYS.potions as readonly string[]).indexOf(e.code)

@@ -12,6 +12,7 @@ import {
 } from '../data/ults'
 import { damageEnemy } from './collision'
 import { enemyRadius, maxEnemyRadius } from './enemies'
+import { writeSlash } from './melee'
 import { obstacleHit, resolveObstacles } from './obstacles'
 
 /** Radius of a bullet and how close a card gets to its target before it explodes. */
@@ -80,7 +81,6 @@ export function beginUlt(world: World, input: InputState, dt: number): void {
     p.ultZ = p.z
     // Drop what the hands were doing.
     p.swingTimer = 0
-    p.furyLeft = 0
     for (const e of world.enemies) e.ultMask = 0
   }
   if (p.ultActive) p.ultTime += dt
@@ -89,7 +89,7 @@ export function beginUlt(world: World, input: InputState, dt: number): void {
 /** Moves the player during an ult that controls it. False = the player walks as usual. */
 export function ultMovement(world: World, dt: number): boolean {
   const def = activeUlt(world)
-  if (!def || def.kind === 'bullets') return false
+  if (!def || def.kind === 'bullets' || def.kind === 'spin') return false
   const p = world.player
   p.sliding = false
   p.slideX = p.slideZ = 0
@@ -117,7 +117,7 @@ export function ultMovement(world: World, dt: number): boolean {
 export function updateUlt(world: World, dt: number): void {
   const def = world.character?.ult
   if (!def) return
-  if (def.kind !== 'dash') updateShots(world, def, dt)
+  if (def.kind === 'bullets' || def.kind === 'cards') updateShots(world, def, dt)
 
   const p = world.player
   if (!p.ultActive) return
@@ -131,7 +131,10 @@ export function updateUlt(world: World, dt: number): void {
       p.ultShotsFired < def.frames.length &&
       p.ultTime >= ultFrameTime(def, def.frames[p.ultShotsFired] ?? 0)
     ) {
-      launch(world, def, p.ultShotsFired)
+      if (def.kind === 'spin') {
+        killAround(world, def, p.x, p.z, def.radius, 1 << p.ultShotsFired)
+        writeSlash(world, p.facingX, p.facingZ, def.radius, 360)
+      } else launch(world, def, p.ultShotsFired)
       p.ultShotsFired++
     }
   }

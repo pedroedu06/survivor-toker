@@ -144,8 +144,6 @@ export type WeaponSpecial = {
   lifeStealChance: number
   /** Cutlass ghost crew: chance per zombie killed by a swing to call a ghost pirate. */
   crewChance: number
-  /** Pirate's fury: the special button (3 slashes that kill every non-boss around). */
-  fury: boolean
 }
 
 const base = {

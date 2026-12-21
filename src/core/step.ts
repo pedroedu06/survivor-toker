@@ -56,7 +56,7 @@ export function stepWorld(world: World, input: InputState, dt: number): void {
   updateBurn(world, dt) // shotgun mods: fire over time, Wildfire, Dragon's breath blasts
   updateTurrets(world, dt)
   updateWeapons(world, dt, input.reload, input.fire, input.toggleAutoFire, input.switchWeapon)
-  updateMelee(world, dt, input.special) // swing hits (after its delay) + knockback; pirate's fury
+  updateMelee(world, dt) // swing hits (after its delay) + knockback
   updateGhosts(world, dt) // cutlass mod: ghost pirates chase and slash
   updateBots(world, dt) // dev ally bots: follow the player and shoot
   updateSpawn(world, dt)
