@@ -15,6 +15,7 @@ import {
   bombReleaseTime,
   bombUlt,
   bulletsUlt,
+  burstUlt,
   cardsUlt,
   dashUlt,
   spinUlt,
@@ -114,10 +115,10 @@ describe('ult charge', () => {
     expect(world.player.ultCharge).toBe(0)
     expect(world.player.ultActive).toBe(false)
     expect(world.ultShots.some((s) => s.active)).toBe(false)
-    const soldier = ultWorld('soldier')
-    run(soldier, 0.1, press())
-    expect(canUlt(soldier)).toBe(false)
-    expect(soldier.player.ultUses).toBe(0)
+    const none = ultWorld('locked6')
+    run(none, 0.1, press())
+    expect(canUlt(none)).toBe(false)
+    expect(none.player.ultUses).toBe(0)
   })
 
   test('hidden players and intermissions cannot use it', () => {
@@ -452,9 +453,90 @@ describe('Bombernite: dynamite bundle', () => {
   })
 })
 
+describe('Ryan: rifle burst', () => {
+  test('20 bullets, one on each fire frame, with no ammo spent and none lost', () => {
+    const world = ultWorld('soldier')
+    const { ammo } = world.player
+    const input = press()
+    const times: number[] = []
+    let launched = 0
+    let fired = 0
+    const flying = new Set<number>()
+    while (world.player.ultUses === 0 || world.player.ultActive) {
+      stepWorld(world, input, FIXED_DT)
+      input.ult = false
+      for (const s of world.ultShots) if (s.active) flying.add(s.bit)
+      launched = flying.size
+      if (world.player.ultShotsFired > fired) {
+        fired = world.player.ultShotsFired
+        times.push(world.player.ultTime)
+        expect(launched).toBe(fired)
+      }
+    }
+    expect(fired).toBe(20)
+    times.forEach((t, i) => {
+      const at = ultFrameTime(burstUlt, burstUlt.frames[i] ?? 0)
+      expect(Math.abs(t - at)).toBeLessThan(FIXED_DT + 1e-9)
+    })
+    expect(world.player.ammo).toBe(ammo)
+    expect(world.player.shots).toBe(0)
+    expect(world.player.ultTime).toBeCloseTo(3.5, 1)
+  })
+
+  test('each bullet kills the 2 zombies in front, knights too, and stops', () => {
+    const world = ultWorld('soldier')
+    // Out of order in the pool, and overlapping: always the closest two.
+    const third = zombieAt(world, 3.4, 0)
+    const second = zombieAt(world, 3, 0, 1e6, KIND_KNIGHT)
+    const first = zombieAt(world, 2.6, 0, 1e6)
+    const input = press({ aimX: 1 })
+    run(world, FIXED_DT, input)
+    while (world.player.ultShotsFired < 1) run(world, FIXED_DT, input)
+    run(world, 0.11, input) // before the second bullet
+    expect(world.player.ultShotsFired).toBe(1)
+    expect([first.active, second.active, third.active]).toEqual([false, false, true])
+    run(world, 0.3, input)
+    expect(third.active).toBe(false)
+  })
+
+  test('a zombie right against him is hit', () => {
+    const world = ultWorld('soldier')
+    const close = zombieAt(world, 0.5, 0)
+    run(world, 0.8, press({ aimX: 1 }))
+    expect(close.active).toBe(false)
+  })
+
+  test('the bullets follow the aim while he walks, and he can be hurt', () => {
+    const world = ultWorld('soldier')
+    run(world, 1.5, press({ aimX: 1, moveZ: 1 }))
+    expect(world.player.z).toBeGreaterThan(3)
+    expect(world.ultShots.filter((s) => s.active).every((s) => s.vx > 0)).toBe(true)
+    run(world, 1.2, { ...createInputState(), aimX: -1 })
+    const flying = world.ultShots.filter((s) => s.active)
+    expect(flying.length).toBeGreaterThan(3)
+    expect(flying.every((s) => s.vx < 0)).toBe(true)
+    expect(applyDamage(world, 10)).toBe(10)
+  })
+
+  test('a lone boss loses 25%, and counts once per bullet', () => {
+    const world = ultWorld('soldier')
+    const boss = zombieAt(world, 4, 0, 1000, KIND_BRUTE)
+    run(world, 5, press({ aimX: 1 }))
+    expect(boss.hp).toBeCloseTo(750)
+  })
+
+  test('its kills do not charge the next one, even after the clip ended', () => {
+    const world = ultWorld('soldier')
+    for (let i = 0; i < 12; i++) zombieAt(world, 16 + i * 0.5, 0)
+    run(world, 5, press({ aimX: 1 }))
+    expect(world.kills).toBe(12)
+    expect(world.player.ultCharge).toBe(0)
+  })
+})
+
 describe('ult replay', () => {
   test('a run with ults replays to the same state', () => {
-    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate', 'miner'] as const) {
+    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate', 'miner', 'soldier'] as const) {
       const world = createWorld({ seed: 7, character: character(id) })
       const rec = createInputRecorder(7)
       rec.character = id

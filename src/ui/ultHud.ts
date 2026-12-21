@@ -23,6 +23,7 @@ const ICONS: Record<UltDef['kind'], string> = {
   cards: '🃏',
   spin: '🏴‍☠️',
   bomb: '🧨',
+  burst: '🔥',
 }
 
 /** Ult button: shows up in the action arc once enough zombies were killed. */

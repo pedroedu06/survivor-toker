@@ -192,6 +192,8 @@ export type UltShot = {
   targetZ: number
   /** Its bit in `Enemy.ultMask`. */
   bit: number
+  /** Ryan's bullets: zombies it can still hit. */
+  hitsLeft: number
 }
 
 /** Bombernite's dynamite bundle, from the throw to the explosion (one at a time). */
@@ -699,7 +701,7 @@ export function clearBossRock(r: BossRock): void {
 function clearUltShot(s: UltShot): void {
   s.active = s.card = false
   s.x = s.z = s.prevX = s.prevZ = s.vx = s.vz = s.life = 0
-  s.targetId = s.targetX = s.targetZ = s.bit = 0
+  s.targetId = s.targetX = s.targetZ = s.bit = s.hitsLeft = 0
 }
 
 const makeUltBomb = (): UltBomb => ({ active: false, time: 0, fromX: 0, fromZ: 0, x: 0, z: 0 })

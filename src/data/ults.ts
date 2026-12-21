@@ -9,7 +9,7 @@ import type { WeaponId } from './weapons'
 export const ULT_KILLS = 40
 const CLIP_FPS = 24
 /** Bullets and cards in flight at the same time (fixed pool on `World.ultShots`). */
-export const MAX_ULT_SHOTS = 8
+export const MAX_ULT_SHOTS = 12
 
 type UltBase = {
   /** Character clip, without the model prefix (`Ninja_dash_katana` -> `dash_katana`). */
@@ -85,7 +85,20 @@ export type BombUlt = UltBase & {
   radius: number
 }
 
-export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt | BombUlt
+/** Ryan: a burst of big rifle bullets wherever the player aims. */
+export type BurstUlt = UltBase & {
+  kind: 'burst'
+  /** One bullet on each of these frames. */
+  frames: readonly number[]
+  shotSpeed: number
+  /** Seconds a bullet flies. */
+  shotLife: number
+  shotRadius: number
+  /** Zombies a bullet goes through before it is gone. */
+  hits: number
+}
+
+export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt | BombUlt | BurstUlt
 
 export const dashUlt: DashUlt = {
   kind: 'dash',
@@ -163,6 +176,22 @@ export const bombUlt: BombUlt = {
   flyTime: 0.5,
   fuseTime: 0.25,
   radius: 3.5,
+}
+
+export const burstUlt: BurstUlt = {
+  kind: 'burst',
+  clip: 'rifle_burst',
+  clipFrames: 84,
+  speed: 1,
+  weapon: 'assault_rifle',
+  immortal: false,
+  bossShare: 0.0125,
+  timeScale: 1,
+  frames: [16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 73],
+  shotSpeed: 28,
+  shotLife: 0.9,
+  shotRadius: 0.2,
+  hits: 2,
 }
 
 /** Seconds from the start of the ult to a frame of its clip. */

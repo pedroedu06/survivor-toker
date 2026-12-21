@@ -21,6 +21,12 @@ export type UltView = {
 const SHOT_HEIGHT = 0.75
 const CARD_SPIN = 16
 const BULLET_COLOR = new Color(0xffc45a)
+/** Ryan's bullets: the rifle's tracer (0.09 x 0.55), almost twice as big. */
+const BURST_COLOR = new Color(0xffe066)
+const BURST_WIDTH = 0.17
+const BURST_LENGTH = 0.95
+/** They leave from his center in the sim: not drawn until they pass the muzzle. */
+const BURST_MUZZLE = 0.75
 const CARD_COLOR = new Color(0x8b4dff)
 /** Seconds the dash streak stays after the dash. */
 const STREAK_FADE = 0.3
@@ -47,7 +53,12 @@ export function createUltView(scene: Scene): UltView {
     new MeshBasicMaterial({ color: 0xffd873 }),
     MAX_ULT_SHOTS,
   )
-  const meshes = [bullets, cards, rims]
+  const burst = new InstancedMesh(
+    new BoxGeometry(BURST_WIDTH, BURST_WIDTH, BURST_LENGTH),
+    new MeshBasicMaterial({ color: BURST_COLOR }),
+    MAX_ULT_SHOTS,
+  )
+  const meshes = [bullets, cards, rims, burst]
   for (const m of meshes) {
     m.frustumCulled = false
     m.count = 0
@@ -81,6 +92,8 @@ export function createUltView(scene: Scene): UltView {
       spin += dt * CARD_SPIN
       let nb = 0
       let nc = 0
+      let nr = 0
+      const isBurst = world.character?.ult?.kind === 'burst'
       for (let i = 0; i < world.ultShots.length; i++) {
         const s = world.ultShots[i]
         if (!s?.active) continue
@@ -94,9 +107,14 @@ export function createUltView(scene: Scene): UltView {
         if (s.card) {
           cards.setMatrixAt(nc, dummy.matrix)
           rims.setMatrixAt(nc++, dummy.matrix)
+        } else if (isBurst) {
+          if (Math.hypot(dummy.position.x - x, dummy.position.z - z) < BURST_MUZZLE) continue
+          burst.setMatrixAt(nr++, dummy.matrix)
         } else bullets.setMatrixAt(nb++, dummy.matrix)
       }
       bullets.count = nb
+      burst.count = nr
+      if (nr > 0) burst.instanceMatrix.needsUpdate = true
       cards.count = rims.count = nc
       if (nb > 0) bullets.instanceMatrix.needsUpdate = true
       if (nc > 0) cards.instanceMatrix.needsUpdate = rims.instanceMatrix.needsUpdate = true

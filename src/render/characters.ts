@@ -769,9 +769,9 @@ export function createPlayerView(
     slideTime = slide > 0.01 ? slideTime + dt : 0
     root.rotation.z = Math.sin(slideTime * SLIDE_WOBBLE_SPEED) * SLIDE_WOBBLE * slide
     const ultNow = pose.ult ? (ultActions.get(pose.ultClip) ?? null) : null
-    // John and Bombernite walk during their ults: the legs run then. The others are driven by the clip.
+    // John, Ryan and Bombernite walk during their ults: the legs run then. The clip drives the others.
     const legsGoal = ultNow
-      ? pose.ult?.kind === 'bullets' || pose.ult?.kind === 'bomb'
+      ? pose.ult?.kind === 'bullets' || pose.ult?.kind === 'burst' || pose.ult?.kind === 'bomb'
         ? 1 - move
         : 1
       : 0
@@ -804,7 +804,7 @@ export function createPlayerView(
       }
       if (pose.ultShots !== lastUltShots) {
         lastUltShots = pose.ultShots
-        if (pose.ult.weapon === 'revolver') {
+        if (pose.ult.kind === 'bullets' || pose.ult.kind === 'burst') {
           weaponView?.play('fire', 2)
           weaponView?.flash()
         }

@@ -4,6 +4,7 @@ import { enemyKinds } from '../data/enemies'
 import {
   type BombUlt,
   type BulletsUlt,
+  type BurstUlt,
   bombBoomTime,
   bombReleaseTime,
   type CardsUlt,
@@ -155,9 +156,7 @@ function updateBomb(world: World, def: BombUlt, dt: number): void {
 /** Moves the player during an ult that controls it. False = the player walks as usual. */
 export function ultMovement(world: World, dt: number): boolean {
   const def = activeUlt(world)
-  if (!def || def.kind === 'bullets' || def.kind === 'spin' || def.kind === 'bomb') {
-    return false
-  }
+  if (!def || (def.kind !== 'dash' && def.kind !== 'cards')) return false
   const p = world.player
   p.sliding = false
   p.slideX = p.slideZ = 0
@@ -186,6 +185,7 @@ export function updateUlt(world: World, dt: number): void {
   const def = world.character?.ult
   if (!def) return
   if (def.kind === 'bullets' || def.kind === 'cards') updateShots(world, def, dt)
+  if (def.kind === 'burst') updateBurst(world, def, dt)
   if (def.kind === 'bomb') updateBomb(world, def, dt)
 
   const p = world.player
@@ -203,7 +203,8 @@ export function updateUlt(world: World, dt: number): void {
       if (def.kind === 'spin') {
         killAround(world, def, p.x, p.z, def.radius, 1 << p.ultShotsFired)
         writeSlash(world, p.facingX, p.facingZ, def.radius, 360)
-      } else launch(world, def, p.ultShotsFired)
+      } else if (def.kind === 'burst') launchBurst(world, def, p.ultShotsFired)
+      else launch(world, def, p.ultShotsFired)
       p.ultShotsFired++
     }
   }
@@ -263,6 +264,75 @@ function launch(world: World, def: BulletsUlt | CardsUlt, index: number): void {
 }
 
 const isFree = (s: UltShot) => !s.active
+
+/** Ryan's bullet: straight where he faces now. */
+function launchBurst(world: World, def: BurstUlt, index: number): void {
+  const s = world.ultShots.find(isFree)
+  if (!s) return
+  const p = world.player
+  s.active = true
+  s.card = false
+  // From his center, so a zombie against the muzzle is hit too.
+  s.x = s.prevX = p.x
+  s.z = s.prevZ = p.z
+  s.vx = p.facingX * def.shotSpeed
+  s.vz = p.facingZ * def.shotSpeed
+  s.targetId = 0
+  s.life = def.shotLife
+  s.bit = 1 << index
+  s.hitsLeft = def.hits
+}
+
+function updateBurst(world: World, def: BurstUlt, dt: number): void {
+  const limit = world.arena.halfSize
+  for (const s of world.ultShots) {
+    if (!s.active) continue
+    s.prevX = s.x
+    s.prevZ = s.z
+    s.life -= dt
+    s.x += s.vx * dt
+    s.z += s.vz * dt
+    while (s.hitsLeft > 0) {
+      const e = firstOnPath(world, def, s)
+      if (!e) break
+      s.hitsLeft--
+      ultHit(world, def, e, s.bit)
+      e.ultMask |= s.bit
+      world.player.ultSeenKills = world.kills // its own kills do not charge the next one
+    }
+    if (s.hitsLeft === 0 || s.life <= 0 || Math.abs(s.x) > limit || Math.abs(s.z) > limit) {
+      s.active = false
+    }
+  }
+}
+
+/** The first zombie the bullet reached in this step that it did not hit before. */
+function firstOnPath(world: World, def: BurstUlt, s: UltShot): Enemy | null {
+  const dx = s.x - s.prevX
+  const dz = s.z - s.prevZ
+  const len = Math.hypot(dx, dz)
+  if (len < 1e-6) return null
+  const buf = world.queryBuffer
+  const reachMax = len + def.shotRadius + maxEnemyRadius(world)
+  const n = world.enemyHash.query(s.prevX, s.prevZ, reachMax, buf)
+  let best: Enemy | null = null
+  let bestAlong = Number.POSITIVE_INFINITY
+  for (let k = 0; k < n; k++) {
+    const e = world.enemies[buf[k] ?? -1]
+    if (!e?.active || (e.ultMask & s.bit) !== 0) continue
+    const ex = e.x - s.prevX
+    const ez = e.z - s.prevZ
+    const along = (ex * dx + ez * dz) / len
+    const t = clamp(along, 0, len)
+    const reach = def.shotRadius + enemyRadius(world, e)
+    if ((ex - (dx / len) * t) ** 2 + (ez - (dz / len) * t) ** 2 > reach * reach) continue
+    if (along < bestAlong) {
+      bestAlong = along
+      best = e
+    }
+  }
+  return best
+}
 
 function updateShots(world: World, def: BulletsUlt | CardsUlt, dt: number): void {
   for (const s of world.ultShots) {

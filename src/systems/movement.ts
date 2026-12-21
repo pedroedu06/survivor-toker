@@ -26,8 +26,9 @@ export function updateMovement(world: World, input: InputState, dt: number): voi
 
   // Aim is independent from movement: walk one way, shoot another.
   const aimLen = Math.hypot(input.aimX, input.aimZ)
-  // (John faces his targets during the ult.)
-  if (aimLen > AIM_THRESHOLD && !activeUlt(world)) {
+  // (Ults face where they need to, but Ryan's burst follows the aim.)
+  const ult = activeUlt(world)
+  if (aimLen > AIM_THRESHOLD && (!ult || ult.kind === 'burst')) {
     p.facingX = input.aimX / aimLen
     p.facingZ = input.aimZ / aimLen
   }
