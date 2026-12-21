@@ -54,7 +54,15 @@ type GlowLook = {
  */
 const GLOWS: Partial<Record<PropModel, GlowLook>> = {
   campfire: { color: 0xff8a2a, radius: 3.2, day: 0.12, night: 0.55, ahead: 0, flicker: 1, y: 0.05 },
-  wall_lantern: { color: 0xffc46b, radius: 4.2, day: 0, night: 0.5, ahead: 1.3, flicker: 0.3, y: 0.25 },
+  wall_lantern: {
+    color: 0xffc46b,
+    radius: 4.2,
+    day: 0,
+    night: 0.5,
+    ahead: 1.3,
+    flicker: 0.3,
+    y: 0.25,
+  },
 }
 
 /** Flames, embers and lantern glass glow by themselves; smoke stays see-through. */
@@ -174,7 +182,7 @@ function prepare(root: Object3D): void {
 let glowCache: CanvasTexture | null = null
 
 /** Soft round glow (white center fading out), drawn once on a small canvas. */
-function glowTexture(): CanvasTexture {
+export function glowTexture(): CanvasTexture {
   if (glowCache) return glowCache
   const size = 64
   const canvas = document.createElement('canvas')

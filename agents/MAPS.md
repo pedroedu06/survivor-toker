@@ -54,6 +54,12 @@ Files: `art/maps/start_base.blend`, `art/maps/start_base.glb` (map + collision +
 - **Wind:** each canopy object (and `bushes`) has 2 shape keys (`wind_a`, `wind_b`) animated as sin/cos over 96 frames (4 s loop); each tree has its own phase and strength (pines and bushes sway less). In the `.glb` they are morph-target animations named after the objects (6 clips: 5 canopies + `bushes`): play all of them in loop.
 - Budget: ~19k triangles, 15 materials in the map (+ `Map_Titanium*` only in the prefabs).
 
+## Christmas pines (both maps)
+
+[decided] (user 2026-12-21) From **December 10 to 27**, every year (device date, `data/christmas.ts`) every pine gets shiny balls and blinking string lights (no star on top: the user took it out), and at night a warm glow on the ground (`render/christmas.ts`, 3 draw calls, no real lights). Looks only: nothing in the simulation, and the map files are untouched. They are cut around the player with the canopy.
+
+The map pines are baked into the canopy meshes, so `bun scripts/findPines.ts` finds their cones in `start_base.glb` and writes `data/pines.gen.ts` (29 pines, the same in the snow map). Run it again if the trees move. The pines outside the play area come from `createScenery`; only those within 39 m are decorated (the camera never shows the rest).
+
 ## Snow map (`snow_base`, "Gelo") [provisional until the user approves]
 
 Files: `art/maps/snow_base.blend`, `art/maps/snow_base.glb`. Built by **`art/maps/build_snow_base.py`** from a copy of `start_base.blend` (`blender -b art/maps/start_base.blend --python art/maps/build_snow_base.py` saves the `.blend` and exports the `.glb`; then `bun run import-map snow_base`). Edit the script and rebuild instead of hand edits, so the Forest layout stays the source.

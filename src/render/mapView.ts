@@ -11,7 +11,7 @@ import {
 import type { MapAssets } from './mapAssets'
 
 /** Hole in tree canopies/bushes around the player so they can be seen while hiding. */
-const HOLE_RADIUS = 2.3
+export const HOLE_RADIUS = 2.3
 /** Below this height nothing is cut (ground tufts share the bush colors). */
 const HOLE_MIN_Y = 0.35
 
@@ -32,6 +32,8 @@ const SKIRT_Y = -0.03
 
 export type MapView = {
   update(dt: number, playerX: number, playerZ: number): void
+  /** Where the canopies are cut around the player (for what hangs on them). */
+  readonly hole: { value: Vector3 }
 }
 
 export function createMapView(scene: Scene, assets: MapAssets): MapView {
@@ -77,6 +79,7 @@ export function createMapView(scene: Scene, assets: MapAssets): MapView {
   for (const clip of assets.map.animations) mixer.clipAction(clip).play()
 
   return {
+    hole: holeCenter,
     update(dt, px, pz) {
       mixer.update(dt)
       holeCenter.value.set(px, 0, pz)
@@ -91,14 +94,20 @@ function meshOwnerName(o: Object3D): string {
     : o.name
 }
 
-function addCanopyHole(material: Material, center: { value: Vector3 }): void {
+/** Cuts a material around the player, like the canopies (instanced meshes too). */
+export function addCanopyHole(material: Material, center: { value: Vector3 }): void {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.uHoleCenter = center
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHoleWorld;')
       .replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\nvHoleWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        `#include <project_vertex>
+        vec4 holeLocal = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          holeLocal = instanceMatrix * holeLocal;
+        #endif
+        vHoleWorld = (modelMatrix * holeLocal).xyz;`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(

@@ -27,6 +27,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { World } from '../core/world'
+import { isChristmas } from '../data/christmas'
 import { enemyKinds } from '../data/enemies'
 import { type WeaponClass, weaponList } from '../data/weapons'
 import { type BossView, createBossView } from './bossView'
@@ -43,6 +44,7 @@ import {
   type PlayerView,
   type ZombiesView,
 } from './characters'
+import { type Christmas, createChristmas } from './christmas'
 import { createDayNight, type DayNight } from './dayNight'
 import { createGhostsView, type GhostsView } from './ghostsView'
 import type { MapAssets } from './mapAssets'
@@ -187,6 +189,7 @@ export function createGameRenderer(
   let camOffsetZ = Math.cos(tilt) * CAMERA_DISTANCE_PC
 
   let mapView: MapView | null = null
+  let christmas: Christmas | null = null
   let structuresView: StructuresView | null = null
   let turretsView: TurretsView | null = null
   let dayNight: DayNight | null = null
@@ -213,7 +216,8 @@ export function createGameRenderer(
     sun.shadow.bias = -0.0005
     sun.shadow.normalBias = 0.03
     mapView = createMapView(scene, assets)
-    createScenery(scene, world.map.theme)
+    const forestPines = createScenery(scene, world.map.theme)
+    if (isChristmas(new Date())) christmas = createChristmas(scene, forestPines, mapView.hole)
     structuresView = createStructuresView(scene, world, assets)
     turretsView = createTurretsView(scene, world, assets)
     propsView = createPropsView(scene, world)
@@ -436,6 +440,7 @@ export function createGameRenderer(
       ultBombView?.update(world, alpha, dt)
       dayNight?.update(world, dt, px, pz)
       propsView?.update(dt, dayNight?.night() ?? 0)
+      christmas?.update(dt, dayNight?.night() ?? 0)
       if (mapView) {
         mapView.update(dt, px, pz)
         // The shadow box follows the player (snapped to texels to avoid shimmering).

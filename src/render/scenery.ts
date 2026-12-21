@@ -13,6 +13,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { MapTheme } from '../data/maps'
+import type { PineTier } from '../data/pines.gen'
 
 /**
  * Decorative scenery OUTSIDE the play area (render only, no collision, no gameplay):
@@ -131,7 +132,8 @@ function mountainGeometry(): BufferGeometry {
   return merged([body, cap])
 }
 
-export function createScenery(scene: Scene, theme: MapTheme = 'forest'): void {
+/** Returns the pines it planted (their cones), for the Christmas decorations. */
+export function createScenery(scene: Scene, theme: MapTheme = 'forest'): PineTier[][] {
   COLORS = theme === 'snow' ? SNOW : FOREST
   const random = rng(SEED)
   const material = new MeshLambertMaterial({ vertexColors: true })
@@ -186,9 +188,16 @@ export function createScenery(scene: Scene, theme: MapTheme = 'forest'): void {
     scene.add(mesh)
   }
 
-  place(pineGeometry(), pines, () => {
+  const cones: PineTier[][] = []
+  place(pineGeometry(), pines, (s) => {
     const k = 0.8 + random() * 0.7
-    return [k, k * (0.9 + random() * 0.4), k]
+    const ky = k * (0.9 + random() * 0.4)
+    // The two cones of `pineGeometry`.
+    cones.push([
+      [s.x, s.z, 0.9 * ky, 3.1 * ky, 1.3 * k],
+      [s.x, s.z, 2.3 * ky, 4.1 * ky, 0.9 * k],
+    ])
+    return [k, ky, k]
   })
   place(roundTreeGeometry(), rounds, () => {
     const k = 0.8 + random() * 0.6
@@ -226,4 +235,5 @@ export function createScenery(scene: Scene, theme: MapTheme = 'forest'): void {
     -0.5,
     false,
   )
+  return cones
 }
