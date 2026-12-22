@@ -32,7 +32,7 @@ import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 10
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -64,6 +64,8 @@ export type MetaSave = {
   mode: ModeId
   menuMap: MenuMapId
   difficulty: DifficultyId
+  /** Highest round reached per difficulty (missing = never played). */
+  bestRounds: Partial<Record<DifficultyId, number>>
 }
 
 export function defaultSave(): MetaSave {
@@ -83,6 +85,7 @@ export function defaultSave(): MetaSave {
     mode: DEFAULT_MODE,
     menuMap: DEFAULT_MENU_MAP,
     difficulty: DEFAULT_DIFFICULTY,
+    bestRounds: {},
   }
 }
 
@@ -195,6 +198,19 @@ export function migrate(raw: unknown): MetaSave {
   if (diff) out.difficulty = diff.id
   // v8 -> v9: `equippedMods` added (weapon mods). Each list is sanitized on its own.
   out.equippedMods = migrateEquippedMods(r.equippedMods)
+  // v9 -> v10: `bestRounds` added; older saves have no records.
+  out.bestRounds = migrateBestRounds(r.bestRounds)
+  return out
+}
+
+/** Known difficulties with a positive round; anything else is dropped, one by one. */
+function migrateBestRounds(raw: unknown): Partial<Record<DifficultyId, number>> {
+  const out: Partial<Record<DifficultyId, number>> = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const { id } of difficulties) {
+    const v = (raw as Record<string, unknown>)[id]
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 1) out[id] = Math.floor(v)
+  }
   return out
 }
 

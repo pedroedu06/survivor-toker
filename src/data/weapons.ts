@@ -142,7 +142,7 @@ export type WeaponSpecial = {
   slamEvery: number
   /** Cutlass life steal: chance per zombie hit to heal `LIFE_STEAL_HP`. */
   lifeStealChance: number
-  /** Cutlass ghost crew: chance per zombie killed by a swing to call a ghost pirate. */
+  /** Cutlass ghost crew: chance per zombie hit by a swing to call the ghost pirates. */
   crewChance: number
 }
 

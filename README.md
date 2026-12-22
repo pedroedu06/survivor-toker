@@ -2,7 +2,7 @@
 
 Mobile survivors-like in 3D (tilted top-down camera) with CoD Zombies-style rounds, a Mystery Box and cards as upgrades. Android first, offline.
 
-Design and decisions: [`agents/DESIGN.md`](agents/DESIGN.md). Working rules: [`agents/CLAUDE.md`](agents/CLAUDE.md).
+Design and decisions: [`agents/DESIGN.md`](agents/DESIGN.md). Working rules: [`agents/AGENTS.md`](agents/AGENTS.md).
 
 ## Stack
 

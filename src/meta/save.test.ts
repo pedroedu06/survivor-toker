@@ -33,6 +33,7 @@ describe('meta save migration', () => {
       mode: 'infinity',
       menuMap: 'forest',
       difficulty: 'normal',
+      bestRounds: {},
     })
   })
 

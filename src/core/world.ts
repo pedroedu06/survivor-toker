@@ -398,7 +398,7 @@ export type RoundState = {
   lastReward: number
 }
 
-export type FailReason = 'timeUp' | 'died'
+export type FailReason = 'timeUp' | 'died' | 'left'
 
 export type World = {
   seed: number

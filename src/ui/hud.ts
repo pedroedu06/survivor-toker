@@ -3,7 +3,7 @@ import { bossHpForRound, enemyKinds } from '../data/enemies'
 import { scaleBossHp } from '../data/rounds'
 import { isDebugEnabled } from '../dev/debug'
 import { createBoxHud } from './boxHud'
-import { button, coinIcon, el, pressButton, setText, tapButton } from './dom'
+import { coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { itemIcons } from './icons'
@@ -16,16 +16,11 @@ export const POTIONS = ['healthPotion', 'speedPotion', 'damagePotion'] as const
 
 /** How long the "Round N" banner stays on screen, in ms. */
 const BANNER_MS = 2000
-/** Delay before showing the failed overlay on death so the fall + smoke play out (characters.ts). */
-const DEATH_OVERLAY_DELAY_MS = 3250
 /** Health fraction under which the screen edges pulse red. */
 const LOW_HEALTH = 0.3
 
 export type HudCallbacks = {
   onSkip(): void
-  onPlayAgain(): void
-  /** Mission failed screen: back to the lobby. */
-  onBackToLobby(): void
   onOpenShop(): void
   onUseItem(id: string): void
   onReload(): void
@@ -142,21 +137,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   // ---- Character ult (unlocked by kills) ----
   const ultHud = createUltHud(combat, () => callbacks.onUlt(), callbacks.ultStick)
 
-  // ---- End of run ----
-  const failed = el('div', 'hud-failed', root)
-  const failedCard = el('div', 'hud-card', failed)
-  el('h1', 'hud-failed-title', failedCard).textContent = strings.missionFailed
-  const reasonLabel = el('p', 'hud-failed-reason', failedCard)
-  const reachedLabel = el('p', 'hud-stat', failedCard)
-  const killsLabel = el('p', 'hud-stat', failedCard)
-  const failedButtons = el('div', 'hud-row hud-failed-buttons', failedCard)
-  button('hud-button hud-button--primary', failedButtons, strings.playAgain, () =>
-    callbacks.onPlayAgain(),
-  )
-  button('hud-button hud-button--ghost', failedButtons, strings.backToLobby, () =>
-    callbacks.onBackToLobby(),
-  )
-
   // Last shown values: the DOM is only written when one changes.
   let shownSeed = Number.NaN
   let shownTick = 0
@@ -176,7 +156,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let lastHurt = 0
   let lastReloading = false
   let bannerUntil = 0
-  let failShowAt = 0
 
   return {
     update(world, now) {
@@ -187,7 +166,6 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         shownSeed = world.seed
         shownRound = -1
         shownPhase = ''
-        failShowAt = 0
         shownCoins = -1
         shownKeys = -1
         shownBossHp = -1
@@ -218,26 +196,8 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
           setText(rewardLabel, strings.coinsReward(r.lastReward))
           if (cleared) haptics.success()
         }
-        if (r.phase === 'failed') {
-          setText(reasonLabel, r.failReason === 'died' ? strings.died : strings.timeUp)
-          setText(reachedLabel, strings.reachedRound(r.number))
-          setText(killsLabel, strings.totalKills(world.kills))
-          if (r.failReason === 'died') {
-            // Wait for the death fall + smoke animation before showing the overlay.
-            root.dataset.phase = 'dying'
-            failShowAt = now + DEATH_OVERLAY_DELAY_MS
-          } else {
-            root.dataset.phase = 'failed'
-            failShowAt = 0
-          }
-        } else {
-          root.dataset.phase = r.phase
-          failShowAt = 0
-        }
-      }
-      if (failShowAt > 0 && now >= failShowAt) {
-        failShowAt = 0
-        if (r.phase === 'failed') root.dataset.phase = 'failed'
+        // Dead: the HUD goes away while the body falls; the end screen is `ui/runSummary.ts`.
+        root.dataset.phase = r.phase === 'failed' && r.failReason === 'died' ? 'dying' : r.phase
       }
 
       const time = formatTime(r.timer)

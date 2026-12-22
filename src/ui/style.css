@@ -1037,20 +1037,6 @@ button {
 }
 
 /* ---------- End of run ---------- */
-.hud-failed {
-  display: none;
-  position: absolute;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  background: rgb(10 12 18 / 70%);
-  pointer-events: auto;
-}
-
-.hud[data-phase="failed"] .hud-failed {
-  display: flex;
-}
-
 .hud-card {
   min-width: calc(280 * var(--u));
   padding: calc(20 * var(--u)) calc(28 * var(--u));
@@ -1058,23 +1044,6 @@ button {
   background: var(--panel);
   box-shadow: 0 calc(10 * var(--u)) calc(30 * var(--u)) rgb(0 0 0 / 45%);
   text-align: center;
-}
-
-.hud-failed-title {
-  margin: 0 0 calc(4 * var(--u));
-  font-size: calc(28 * var(--u));
-  color: var(--red);
-}
-
-.hud-failed-reason {
-  margin: 0 0 calc(12 * var(--u));
-  opacity: 0.8;
-  font-size: calc(15 * var(--u));
-}
-
-.hud-stat {
-  margin: calc(4 * var(--u)) 0;
-  font-size: calc(15 * var(--u));
 }
 
 .hud-button--primary {
@@ -2565,10 +2534,146 @@ button {
   }
 }
 
-/* Mission failed: "Jogar de novo" + "Voltar ao lobby". */
-.hud-failed-buttons {
+/* ---------- End of run (whole screen, the game goes on behind it) ---------- */
+.summary {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--st) + 18 * var(--u)) calc(var(--sr) + 22 * var(--u))
+    calc(var(--sb) + 18 * var(--u)) calc(var(--sl) + 26 * var(--u));
+  background:
+    linear-gradient(to right, rgb(8 10 16 / 62%), transparent 62%),
+    linear-gradient(to top, rgb(8 10 16 / 60%), transparent 38%), rgb(8 10 16 / 38%);
+  pointer-events: auto;
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 70%);
+  animation: summary-in 320ms ease-out;
+}
+
+.summary[hidden],
+.summary-record[hidden],
+.summary-note[hidden] {
+  display: none;
+}
+
+/* Nothing of the run's HUD under it. */
+.run-ended > :not(.summary, .modal, .dev-panel) {
+  visibility: hidden;
+}
+
+@keyframes summary-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.summary-title {
+  margin: 0;
+  font-size: calc(40 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+}
+
+.summary-reason {
+  margin: calc(6 * var(--u)) 0 0;
+  font-size: calc(17 * var(--u));
+  opacity: 0.9;
+}
+
+.summary-stats {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: calc(12 * var(--u));
+  gap: calc(10 * var(--u));
+  margin-top: calc(18 * var(--u));
+}
+
+.summary-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  min-width: calc(116 * var(--u));
+  padding: calc(12 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: rgb(18 22 34 / 78%);
+}
+
+.summary-tile--round {
+  position: relative;
+  min-width: calc(132 * var(--u));
+  padding-block: calc(14 * var(--u));
+  border: calc(2 * var(--u)) solid var(--gold);
+}
+
+.summary-label {
+  font-size: calc(13 * var(--u));
+  opacity: 0.85;
+}
+
+.summary-value {
+  font-size: calc(30 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-tile--round .summary-value {
+  font-size: calc(50 * var(--u));
+  color: var(--gold);
+}
+
+.summary-record {
+  position: absolute;
+  bottom: calc(-10 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: calc(12 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+/* Kept free for the weapon XP and the crates. */
+.summary-rewards {
+  flex: 1;
+  min-height: 0;
+}
+
+.summary-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+}
+
+.summary-note {
+  margin: 0;
+  font-size: calc(12 * var(--u));
+  opacity: 0.7;
+}
+
+.summary-buttons {
+  display: flex;
+  gap: calc(10 * var(--u));
+  margin-left: auto;
+}
+
+.summary-buttons > button {
+  width: auto;
+  min-width: calc(150 * var(--u));
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary {
+    animation: none;
+  }
 }
 
 /* The run UI lives in one container so the lobby can hide it all at once. */

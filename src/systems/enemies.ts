@@ -199,6 +199,8 @@ function separate(world: World): void {
   const maxR = maxEnemyRadius(world)
   const p = world.player
   const buf = world.queryBuffer
+  // Once the run is over zombies walk over the body (systems/aftermath.ts).
+  const solidPlayer = world.round.phase !== 'failed'
 
   for (let i = 0; i < pool.length; i++) {
     const a = pool[i]
@@ -239,7 +241,7 @@ function separate(world: World): void {
     const pdx = a.x - p.x
     const pdz = a.z - p.z
     const pd = Math.hypot(pdx, pdz)
-    if (pd < playerMin) {
+    if (solidPlayer && pd < playerMin) {
       const nx = pd > 1e-6 ? pdx / pd : 1
       const nz = pd > 1e-6 ? pdz / pd : 0
       a.x = p.x + nx * playerMin

@@ -6,6 +6,7 @@ import { selectedCharacter, setUnlockAllCharacters } from './meta/character'
 import { equippedDeck } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
 import { selectedSetup } from './meta/matchSetup'
+import { bestRound, recordRound } from './meta/records'
 import { createMetaStore, indexedDbBackend } from './meta/save'
 import { equippedModsFor, setUnlockAllMods } from './meta/weaponModsOwned'
 import { addWeaponXp } from './meta/weaponXp'
@@ -23,7 +24,7 @@ import { strings } from './ui/strings'
  *   appears when they arrive.
  * - JOGAR: loading screen with real progress (map + models; cached after the first time), the
  *   lobby's 3D scene is disposed, the run starts through the existing flow (`game.ts`).
- * - "Voltar ao lobby" (mission failed): the run is suspended and the lobby is rebuilt.
+ * - "Voltar ao lobby" (end-of-run summary): the run is suspended and the lobby is rebuilt.
  * The lobby never touches the simulation or the input state.
  */
 const gameCanvas = document.querySelector<HTMLCanvasElement>('#game')
@@ -134,6 +135,8 @@ async function play() {
         mods: () => equippedModsFor(store, equippedLoadout(store)),
         bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
+        bestRound: (difficulty) => bestRound(store, difficulty),
+        saveRound: (difficulty, round) => recordRound(store, difficulty, round),
       })
     }
     lobby.hide() // disposes the lobby's 3D scene

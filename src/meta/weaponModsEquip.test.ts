@@ -113,7 +113,7 @@ describe('equipping mods (MODIFICAR)', () => {
 
 describe('save v9 (equippedMods)', () => {
   test('v8 save gets an empty map; junk is dropped entry by entry', () => {
-    expect(SAVE_VERSION).toBe(9)
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(9)
     expect(migrate({ version: 8 }).equippedMods).toEqual({})
     expect(
       migrate({

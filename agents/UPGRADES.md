@@ -139,7 +139,7 @@ Only **5** abilities each, one every 10 levels. Each weapon has its own track.
 | 20 | 400 | Sharpened edge | 2x damage (raised from +30%) |
 | 30 | 600 | **Shock** | 20% chance to arc lightning to 3 zombies |
 | 40 | 800 | Momentum | each kill adds +5% attack speed, up to +50% |
-| 50 | 1000 | **Ghost crew** (user 2026-12-21, replaces Pirate's fury) | each zombie killed by a swing has a 15% chance to call 2 ghost pirates that chase zombies and kill them in one slash (bosses take the swing's damage). They stay 2 s and cannot come back for 15 s (user: strong but rare; 3 ghosts for 5 s cleared rounds alone); also 2x damage |
+| 50 | 1000 | **Ghost crew** (user 2026-12-21, replaces Pirate's fury) | each zombie hit by a swing has a 10% chance (user 2026-12-22; it was 15% per kill) to call 2 ghost pirates that chase zombies and kill them in one slash (bosses take the swing's damage). They stay 1.5 s and cannot come back for 15 s (user: strong but rare; 3 ghosts for 5 s cleared rounds alone); also 2x damage |
 
 Pirate's fury (3 spinning slashes that kill everything within 3.5 m) left the cutlass and is now **Jack's ult** (`data/ults.ts`).
 

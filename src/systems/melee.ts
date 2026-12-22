@@ -126,8 +126,8 @@ function meleeHit(
     if (e.active && sp.executeBelow > 0 && !kind?.boss) {
       if (e.hp < sp.executeBelow * (e.maxHp > 0 ? e.maxHp : e.hp)) damageEnemy(world, e, e.hp)
     }
-    // Ghost crew: one roll per kill (seeded RNG); the ghosts show up where the zombie fell.
-    if (!e.active && sp.crewChance > 0 && world.rng.next() < sp.crewChance) {
+    // Ghost crew: one roll per zombie hit, dead or not (seeded RNG); they show up where it is.
+    if (sp.crewChance > 0 && world.rng.next() < sp.crewChance) {
       summonGhosts(world, e.x, e.z, base)
     }
     if (!e.active && sp.healOnKill > 0) heal(world, sp.healOnKill)

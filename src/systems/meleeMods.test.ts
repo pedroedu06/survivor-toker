@@ -227,7 +227,7 @@ describe('cutlass', () => {
     expect(world.player.hp).toBeGreaterThan(10)
   })
 
-  test('ghost crew: about 15% of the kills call the crew of two', () => {
+  test('ghost crew: about 10% of the hits call the crew of two, dead or not', () => {
     const world = meleeWorld(cutlass, ['cutlass_crew'])
     let calls = 0
     for (let i = 0; i < 1000; i++) {
@@ -236,14 +236,20 @@ describe('cutlass', () => {
       if (world.ghosts.some((g) => g.active)) calls++
       for (const g of world.ghosts) g.active = false
     }
-    expect(calls).toBeGreaterThan(110)
-    expect(calls).toBeLessThan(190)
+    expect(calls).toBeGreaterThan(70)
+    expect(calls).toBeLessThan(130)
+    // High rounds: a zombie that takes many hits counts on each of them.
+    const tough = meleeWorld(cutlass, ['cutlass_crew'])
+    zombieAt(tough, 0, 1.2, 1e9)
+    for (let i = 0; i < 200 && !tough.ghosts.some((g) => g.active); i++) swing(tough)
+    expect(tough.kills).toBe(0)
+    expect(tough.ghosts.filter((g) => g.active).length).toBe(CREW_MAX)
     for (let i = 0; i < 200; i++) {
       zombieAt(world, 0, 1.2, 1)
       swing(world)
     }
     expect(world.ghosts.filter((g) => g.active).length).toBe(CREW_MAX)
-    // Hits that do not kill, and other cutlasses, never call one.
+    // Other cutlasses never call them.
     const plain = meleeWorld(cutlass, ['cutlass_edge'])
     for (let i = 0; i < 200; i++) {
       zombieAt(plain, 0, 1.2, 1)
@@ -259,7 +265,7 @@ describe('cutlass', () => {
     const weak = zombieAt(world, 5, 0, 1e6, KIND_KNIGHT)
     const other = zombieAt(world, -5, 0, 1e6)
     const boss = zombieAt(world, 7, 0, 1e6, KIND_BRUTE)
-    for (let i = 0; i < 60 * 1.5; i++) updateGhosts(world, FIXED_DT)
+    for (let i = 0; i < 60 * CREW_TIME - 6; i++) updateGhosts(world, FIXED_DT)
     expect(weak.active).toBe(false)
     expect(other.active).toBe(false)
     expect(boss.active).toBe(true)

@@ -449,7 +449,7 @@ const cutlassMods: readonly ModDef[] = [
     level: 40,
     effect: { special: { frenzyPerKill: 0.05, frenzyMax: 0.5 } },
   },
-  { id: 'cutlass_crew', level: 50, effect: { damageMul: 2, special: { crewChance: 0.15 } } },
+  { id: 'cutlass_crew', level: 50, effect: { damageMul: 2, special: { crewChance: 0.1 } } },
 ]
 
 /** Melee weapons each have their own 5 mods (one every 10 levels), not one list per class. */
@@ -483,7 +483,7 @@ export const LIFE_STEAL_HP = 2
  * (m/s), slashes per second, sight (m). Strong but short and rare (user 2026-12-21).
  */
 export const CREW_MAX = 2
-export const CREW_TIME = 2
+export const CREW_TIME = 1.5
 export const CREW_REST = 15
 export const CREW_SPEED = 8
 export const CREW_RATE = 2

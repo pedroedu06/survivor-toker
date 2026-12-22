@@ -182,7 +182,7 @@ The loadout screen, opened from the **Arsenal** tile in the lobby's left column 
 
 Brought forward at the user's request (2026-12-05). Card list: `agents/CARDS.md`. Files: `data/cards.ts` (definitions, `DECK_SIZE`, effect sums), `meta/deck.ts` (equip / unequip), `ui/cardsPanel.ts` (the tab), `systems/weaponStats.ts` + `systems/spawn.ts` (effects), `core/world.ts` (`World.deck`, `setDeck`).
 
-- [decided] **This changes "Cards and build":** besides (and before) the planned in-run level-up cards, the player **owns** cards outside the run and equips a **deck of 5** in the Arsenal; the run starts with them and they last the whole run. The in-run level-up offer is still a future phase.
+- [decided] **This changes "Cards and build":** besides (and before) the planned in-run level-up cards, the player **owns** cards outside the run and equips a **deck of 5** in the Arsenal; the run starts with them and they last the whole run. The in-run level-up offer was dropped (user 2026-12-21).
 - [decided] **One deck, 5 slots, unique cards** (a card never takes two slots). Slots may stay empty.
 - [decided] **UI:** the CARTAS tab shows the 5 deck slots on top and the whole collection under it (rarest first). Tap a collection card = put it in the first free slot, or take it out if already in the deck; tap a deck slot = take it out. Deck full = toast "Deck cheio". Rarity = frame/ribbon color from `RARITIES`; the mythic card has a light sweep (off under reduced motion). Same mobile rules as the Arsenal; ←→ moves inside the focused group on PC, ↑↓ changes tab.
 - [decided] **Save v4:** `ownedCards` and `deck` (card ids, validated one by one; the deck only keeps owned, known, unique ids, max 5).
@@ -233,7 +233,7 @@ The **MODIFICAR** screen inside the Arsenal (brought forward at the user's reque
   - Knife: piercing stab (30% per swing: the stab also goes 2.5 m further and hits 2 more zombies), quick hands +35% speed, bleed (3% of max HP per second for 4 s, bosses 1%), critical 25% x3, thousand cuts (x5 damage, every hit also cuts the line 6 m ahead, kills heal 1 HP).
   - Katana: flaming blade (fire 3 s, 4%/s), long blade (arc x1.35, +0.5 m), wildfire, fire wave (every 4th swing that hits: a 7 m line of fire, burning trail 1 s), inferno (x3 damage, 360-degree slash, fire, zombies dying burning explode).
   - Axe: heavy blow +50% knockback, armor breaker x2 on armored, ground slam (every 3rd hit: half damage + 1 s stun within 2.6 m, blast ring), execution (below 20%, never bosses), earthquake (x2 damage, every swing slams 3.5 m).
-  - Cutlass: life steal (15% per zombie hit, +2 HP), sharpened edge (x2, was +30%), shock (20% per swing: lightning to 3 zombies, stuns), momentum (frenzy: +5% speed per kill up to +50%, 2 s), **ghost crew** (x2 damage; each kill has a 15% chance to call 2 ghost pirates that kill zombies in one slash (bosses: swing damage) for 2 s, then 15 s of rest; `systems/ghosts.ts`, `render/ghostsView.ts`; user 2026-12-21, replacing the fury). Former level 50: **pirate's fury**, now Jack's ult (see Ults); its button, cooldown and G key are gone, and the input log keeps the unused `special` column. Katana fire slashes are orange; bleeding zombies drip red (`render/burnView.ts`).
+  - Cutlass: life steal (15% per zombie hit, +2 HP), sharpened edge (x2, was +30%), shock (20% per swing: lightning to 3 zombies, stuns), momentum (frenzy: +5% speed per kill up to +50%, 2 s), **ghost crew** (x2 damage; each zombie hit by a swing has a 10% chance to call 2 ghost pirates that kill zombies in one slash (bosses: swing damage) for 1.5 s, then 15 s of rest; it was 15% per kill and 2 s until 2026-12-22 (user: they hardly showed up in high rounds); `systems/ghosts.ts`, `render/ghostsView.ts`; user 2026-12-21, replacing the fury). Former level 50: **pirate's fury**, now Jack's ult (see Ults); its button, cooldown and G key are gone, and the input log keeps the unused `special` column. Katana fire slashes are orange; bleeding zombies drip red (`render/burnView.ts`).
   - The Mystery Box gives melee weapons their own rarity builds (see "Mystery Box").
 - [decided] **Fire** (`systems/burn.ts`, after collision): `Enemy.burnTimer/burnShare/burnSpread/burnBlast`, `maxHp` set at spawn. More fire never stacks: the stronger share and the longer time win. Bosses burn at most 1% per second (`BOSS_BURN_SHARE`). Dragon explosions wait in `world.bursts` (64 at most) and at most 16 go off per step, so chains are spread over steps. The render draws two additive cones per burning zombie (`render/burnView.ts`, 96 at most); the fire ticks do not play the hit flinch.
 - [decided] **Melee track: 5 items**, one every 10 levels (10, 20, ..., 50), priced 200..1000 (`rewardTrackFor`, `MELEE_LEVELS_PER_MOD`; user 2026-12-17). Their content: see "Melee mods" below. A melee weapon equips at most **3** mods (guns 5; `maxEquippedFor`, user 2026-12-17); the panel shows 3 squares (2 left, 1 right). Bought melee levels that are not on the new track (5, 15...) are dropped by the save migration.
@@ -288,7 +288,7 @@ src/
 - [decided] Zombies get stronger the further you go, so the player needs upgrades (weapon, cards).
 - [provisional] Numbers (`data/rounds.ts`): time limit 5 min, intermission 1 min, count `6 + round * 2` (max **50** alive at once, `spawn.maxAlive`; the rest of the round waits and spawns as others die), HP `3 * 1.06^round`, speed constant for now, spawn interval `1.0 - 0.05 * round` s (min 0.25 s).
 - [decided] Between rounds: use the box, sell cards, use the shop.
-- [decided] Kills give **points** (spent on the Mystery Box) and **XP** (level up, pick 1 of 3 cards).
+- [decided] Kills give **points** (spent on the Mystery Box) and ~~XP (level up, pick 1 of 3 cards)~~ (in-run level-up dropped, user 2026-12-21).
 
 ### Weapons and ammo
 
@@ -479,6 +479,8 @@ Overall status: [provisional] first boss in test (user, 2026-12-08). Models and 
 
 ## Cards and build
 
+**Dropped (user 2026-12-21):** XP and picking 1 of 3 cards during the run. The box, the shop, the deck, the weapon mods and the ults already make each run different. The rules below and the card odds in "Rarity and difficulty" are only kept as a record: do not build them. The cards in the game are the deck (see "Deck cards").
+
 - [decided] 5 slots. Unique cards: the same card never takes two slots.
 - [decided] If the same card drops again, it goes up one tier instead of taking another slot. A card at max tier no longer shows up in offers.
 - [decided] Tiers: `common`, `rare`, `epic`, `legendary`, `mystic`. Mystic does not upgrade by duplicates: it only drops by roll.
@@ -579,6 +581,16 @@ const hp = baseHp * enemyGrowth ** round
 - [decided] A zombie bumping into the hidden player **finds** them; they stay found until they leave the cover. Leaving the cover: every zombie hunts again.
 - [decided] Canopies and bushes get a dithered hole around the player so they stay visible under/inside them.
 
+## End of run
+
+- [decided] (user 2026-12-21, full screen since 2026-12-22) **End screen** (`ui/runSummary.ts`, opened by `finishRun` in `game.ts`) when the player dies (after the fall, 3.25 s), when the time runs out, and when they choose "Voltar ao lobby" in the pause menu, which ends the run. "Recomeçar" in the pause skips it.
+- [decided] **Layout:** the whole screen, dark and see-through, so the map and the zombies show behind. Top left: "Fim de jogo", how it ended and the difficulty; under it, centered on the screen, the tiles (record, round, zombies killed). Bottom right: "Voltar ao lobby" and "Jogar de novo". The HUD is hidden (`.run-ended`).
+- [open] **Reserved space** under the tiles (`.summary-rewards`, empty): weapon XP earned per weapon used, and what the crates given after rounds paid. The user will explain how those crates work.
+- [decided] **Zombies after the end:** they wander as when the player hides in a bush, from the moment of death and behind the screen (`systems/aftermath.ts`). Bosses finish their attack, shots finish their flight, nothing deals damage, nothing spawns, and the numbers do not change. It runs outside the log: `stepWorld` still freezes a failed run, and "Copiar run" uses the state when it ended.
+- [decided] **Record:** the highest round reached, one per difficulty, shared by the maps. Save **v10**: `bestRounds` (`meta/records.ts`), kept on the device.
+- [provisional] The record is saved as soon as a round starts, so closing the app loses nothing. Debug runs and replays do not save it.
+- [open] Final reward: it changes with the difficulty (user), amounts not decided. Weapon XP is already banked, just not shown.
+
 ## Modes and rewards
 
 - **Story:** missions and bosses. Defeating a boss gives their skin + a special card. Also coins and crates, same idea as Rush with its own rewards.
@@ -651,14 +663,29 @@ When reporting a problem: say what was expected, what happened, and use "copy ru
 - Aim mode in settings: manual vs aim lock as the default; manual fire button or not.
 - Shop: melee behavior, training (see "Shop"). Wall life and base prices after the user plays (see "Base").
 
+## First public build
+
+Goal set by the user on 2026-12-21: release a first build and start showing the game. The gameplay is mostly settled. The settings and end screens are the user's picks; the rest and the order are [provisional].
+
+1. **End-of-run screen:** built, with the record (see "End of run"). Still missing: paying **wallet coins** (nothing gives them today, so characters and weapon mods cannot be unlocked).
+2. **Settings screen:** graphics quality, vibration, auto-shoot; volume once there is sound.
+3. **Sound:** the game has none.
+4. **Hide what is not ready:** store, friends, ranking, chat, the "+" buttons.
+5. **Real phone test:** performance and controls.
+6. **Publishing:** app icon and splash (still the Capacitor defaults), signed build, privacy policy, store page.
+
+After the release: Story and Rush, more maps, skins and the store.
+
 ## Planned phases
 
-1. **Milestone 1 (functional game):** 3D scene with tilted top-down camera, player (capsule) with virtual joystick, auto-shoot, zombies (placeholders) coming from off-screen, health and damage, death and restart. Debug overlay and dev panel. Running in the browser in mobile mode and on phone/emulator. No menus, no cards. Criteria: 60 fps with ~100 zombies on a mid-range phone, `core/` testable with `bun test`.
-2. Rounds and spawn director. (Done ahead of the rest of Milestone 1.)
-2.5. **Shop** (after player health): weapon upgrades, potions for the waves, character training. See "Shop" under Gameplay.
-3. Cards and modifiers (5 slots, tiers, level up).
-4. Mystery Box and 2 weapon slots.
-5. Characters.
-6. Modes (Story, Rush, Infinity) and difficulties.
-7. Meta: save, store, Reward Crates, skins.
-8. Real 3D models and visual polish.
+Status on 2026-12-21, in brackets. Now: phases 6 and 7.
+
+1. **Milestone 1 (functional game):** 3D scene with tilted top-down camera, player (capsule) with virtual joystick, auto-shoot, zombies (placeholders) coming from off-screen, health and damage, death and restart. Debug overlay and dev panel. Running in the browser in mobile mode and on phone/emulator. No menus, no cards. Criteria: 60 fps with ~100 zombies on a mid-range phone, `core/` testable with `bun test`. [built; the test on a real phone is pending, now with 50 zombies]
+2. Rounds and spawn director. [done, with bosses every 10 rounds]
+2.5. **Shop** (after player health): weapon upgrades, potions for the waves, character training. See "Shop" under Gameplay. [done; some items still "coming soon"]
+3. Cards and modifiers (5 slots, tiers, level up). [done: deck of 5 cards and weapon mods; in-run level-up dropped by the user]
+4. Mystery Box and 2 weapon slots. [done, with 3 slots: primary, secondary, melee]
+5. Characters. [done: 6 playable, each with an ult]
+6. Modes (Story, Rush, Infinity) and difficulties. [**now**: Infinity and the 4 difficulties done, 2 of 5 maps; Story and Rush locked]
+7. Meta: save, store, Reward Crates, skins. [**now**: save, wallet, unlocking characters and weapon mods done; crates open but their rewards are not saved, no skins, and runs give no wallet coins or gems yet]
+8. Real 3D models and visual polish. [ongoing: characters, zombies, bosses, weapons and 2 maps have real models]

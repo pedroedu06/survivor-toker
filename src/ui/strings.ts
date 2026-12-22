@@ -11,7 +11,15 @@ export const strings = {
   nextRoundIn: (time: string) => `Próxima rodada em ${time}`,
   nextRound: 'Próxima rodada em',
   skip: 'Pular',
-  missionFailed: 'Missão falhada',
+  summary: {
+    title: 'Fim de jogo',
+    ends: { died: 'Você morreu', timeUp: 'O tempo acabou', left: 'Você saiu da partida' },
+    round: 'Rodada',
+    best: 'Recorde',
+    kills: 'Zumbis mortos',
+    newRecord: 'NOVO RECORDE!',
+    unsaved: 'debug: recorde não salvo',
+  },
   backToLobby: 'Voltar ao lobby',
   modeSelect: {
     title: 'Modo de jogo',
@@ -383,7 +391,7 @@ export const strings = {
       },
       cutlass_crew: {
         name: 'Tripulação fantasma',
-        desc: 'Dano ×2 e 15% de chance, a cada abate, de chamar 2 piratas fantasmas que matam num golpe só (menos chefes). Ficam 2 s e voltam só depois de 15 s',
+        desc: 'Dano ×2 e 10% de chance, a cada zumbi acertado, de chamar 2 piratas fantasmas que matam num golpe só (menos chefes). Ficam 1,5 s e voltam só depois de 15 s',
       },
       smg_storm: {
         name: 'Tempestade de balas',
@@ -391,12 +399,8 @@ export const strings = {
       },
     } as Record<string, { name: string; desc: string }>,
   },
-  timeUp: 'O tempo acabou',
-  died: 'Você morreu',
   shield: 'Escudo',
   health: 'Vida',
-  reachedRound: (n: number) => `Rodada alcançada: ${n}`,
-  totalKills: (n: number) => `Zumbis mortos: ${n}`,
   coinsReward: (n: number) => `+${n} moedas`,
   shop: 'Loja',
   close: 'Fechar',

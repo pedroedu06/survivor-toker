@@ -17,6 +17,7 @@ import { advanceClock, createFixedClock, FIXED_DT } from './core/loop'
 import { stepWorld } from './core/step'
 import {
   createWorld,
+  type FailReason,
   resetWorld,
   setBoxDay,
   setCharacter,
@@ -29,7 +30,7 @@ import { DEV_KEYS, dayIndex } from './data/box'
 import { type CardDef, type CardId, cardById } from './data/cards'
 import { type CharacterDef, type CharacterId, getCharacter } from './data/characters'
 import { type MapDef, type Side, startBase } from './data/maps'
-import type { DifficultyId } from './data/modes'
+import { type DifficultyId, getDifficulty } from './data/modes'
 import { type ModId, XP_PER_KILL } from './data/weaponMods'
 import {
   defaultLoadout,
@@ -47,6 +48,7 @@ import type { CharacterAssets } from './render/characters'
 import type { MapAssets } from './render/mapAssets'
 import { createGameRenderer } from './render/scene'
 import type { TurretPlacement } from './render/turretsView'
+import { leaveRun, updateAftermath } from './systems/aftermath'
 import { activeUlt, ultReady } from './systems/ult'
 import { effectiveFireRate } from './systems/weaponStats'
 import { createHideOverlay } from './ui/hideOverlay'
@@ -56,6 +58,7 @@ import { createInputSource } from './ui/input'
 import { copyText, createTextModal } from './ui/modal'
 import { createPauseMenu } from './ui/pause'
 import { createPlayerTag } from './ui/playerTag'
+import { createRunSummary } from './ui/runSummary'
 import { createShopPanel } from './ui/shop'
 import { strings } from './ui/strings'
 import { createTurretPlacement } from './ui/turretPlacement'
@@ -66,6 +69,8 @@ const newSeed = () => (Math.random() * 2 ** 32) >>> 0
 const DEBUG = isDebugEnabled()
 /** How often (in steps) the debug build checks the invariants. */
 const INVARIANT_EVERY = 30
+/** Death fall + smoke (render/characters.ts) before the end screen. */
+const DEATH_SCREEN_DELAY_MS = 3250
 /** How fast the slow motion of an ult eases in and out (per real second). */
 const SLOW_EASE = 8
 
@@ -81,7 +86,7 @@ export type GameOptions = {
   /** The map's Blender assets (`assets.map` is that map's .glb). */
   assets: MapAssets | null
   characters: CharacterAssets | null
-  /** "Voltar ao lobby" on the mission failed screen. */
+  /** "Voltar ao lobby" on the end screen. */
   onBackToLobby(): void
   /**
    * Loadout equipped in the Arsenal, read at every run start (the player can change it between
@@ -115,6 +120,9 @@ export type GameOptions = {
    * tools, which then earn no XP.
    */
   addXp?(id: WeaponId, amount: number): void
+  /** Record (highest round) of a difficulty, and how to keep a new one. Left out: no records. */
+  bestRound?(difficulty: DifficultyId): number
+  saveRound?(difficulty: DifficultyId, round: number): void
 }
 
 export type Game = {
@@ -232,6 +240,15 @@ export function createGame(options: GameOptions): Game {
   let replay: { playback: InputPlayback; expected: string } | null = null
   /** True once the current run's kills became weapon XP, so no exit banks them twice. */
   let banked = false
+  /** Record of this difficulty before the run, and the best round kept so far. */
+  let bestBefore = 0
+  let bestKept = 0
+  /** Debug runs (cheats) and replays never touch the record. */
+  let unsaved = DEBUG
+  /** When the run failed (ms), so the end screen waits for the fall. */
+  let failedAt = 0
+  /** "Copiar run" text of the finished run, taken before the zombies start to wander. */
+  let finishedRun: string | null = null
 
   /**
    * Turns the finished run's per-weapon kills into weapon XP and writes it to the save. Called when
@@ -248,6 +265,47 @@ export function createGame(options: GameOptions): Game {
       const kills = world.weaponKills[id]
       if (kills > 0) options.addXp(id, kills * XP_PER_KILL)
     }
+  }
+
+  /** Keeps the record as soon as a round starts, so closing the app in the middle loses nothing. */
+  function keepRecord() {
+    const { number } = world.round
+    if (number <= bestKept) return
+    bestKept = number
+    if (!unsaved && world.difficulty) options.saveRound?.(world.difficulty, number)
+  }
+
+  /** Ends the run on screen: banks what it earned and opens the summary, once. */
+  function finishRun(end: FailReason) {
+    if (summary.isOpen) return
+    bankWeaponXp()
+    keepRecord()
+    finishedRun ??= runText()
+    leaveRun(world)
+    pause.resume()
+    if (shop.isOpen) shop.close()
+    if (turretBar.isOpen) turretBar.close()
+    summary.show({
+      end,
+      round: world.round.number,
+      difficulty: world.difficulty ? getDifficulty(world.difficulty).name : '',
+      best: bestKept,
+      newRecord: bestKept > bestBefore,
+      kills: world.kills,
+      unsaved,
+    })
+  }
+
+  /** Opens the end screen after a failed run; a death first plays its fall + smoke. */
+  function watchEnd(now: number) {
+    const { phase, failReason } = world.round
+    if (phase !== 'failed') {
+      failedAt = 0
+      return
+    }
+    if (failedAt === 0) failedAt = now
+    const wait = failReason === 'died' ? DEATH_SCREEN_DELAY_MS : 0
+    if (now - failedAt >= wait) finishRun(failReason ?? 'died')
   }
 
   /**
@@ -267,6 +325,7 @@ export function createGame(options: GameOptions): Game {
   ) {
     // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
     bankWeaponXp()
+    summary.hide()
     // Auto-fire choice lasts for the session (settings will store it later): a new run starts
     // with AUTO on, so switch it off again on the first step if the player had it off.
     const manual = keepAutoFire && !world.player.autoFire
@@ -299,14 +358,16 @@ export function createGame(options: GameOptions): Game {
     slow = 1
     replay = null
     banked = false
+    failedAt = 0
+    finishedRun = null
+    unsaved = DEBUG
+    bestBefore = bestKept = (difficulty && options.bestRound?.(difficulty)) || 0
     errors.clear()
   }
 
   // ---- UI ----
   const hud = createHud(ui, {
     onSkip: () => input.requestSkip(),
-    onPlayAgain: () => restartRun(),
-    onBackToLobby: () => options.onBackToLobby(),
     onOpenShop: () => shop.open(),
     onUseItem: (id) => input.requestUse(id),
     onReload: () => input.requestReload(),
@@ -339,21 +400,26 @@ export function createGame(options: GameOptions): Game {
   // Health/shield over the head and ammo under the feet (follows the player on screen).
   const playerTag = createPlayerTag(ui, renderer.worldToScreen)
   const modal = createTextModal(ui, strings.close)
+  const summary = createRunSummary(ui, {
+    onPlayAgain: () => restartRun(),
+    onBackToLobby: () => options.onBackToLobby(),
+  })
   const pause = createPauseMenu(
     ui,
     {
       onRestart: () => restartRun(),
       onCopyRun: () => copyRun(),
-      onBackToLobby: () => options.onBackToLobby(),
+      // Leaving ends the run: the summary comes first, the lobby after it.
+      onBackToLobby: () => finishRun('left'),
     },
-    () => active && world.round.phase !== 'failed',
+    () => active && world.round.phase !== 'failed' && !summary.isOpen,
     signal,
   )
   const errors = createErrorLog(ui, DEBUG, () => copyRun(), signal)
 
   installHotkeys(
     {
-      enabled: () => active && !pause.paused && !modalBlocks(),
+      enabled: () => active && !pause.paused && !summary.isOpen && !modalBlocks(),
       toggleShop: () => {
         if (shop.isOpen) shop.close()
         else if (world.round.phase === 'intermission') shop.open()
@@ -377,6 +443,7 @@ export function createGame(options: GameOptions): Game {
 
   // ---- "Copiar run" ----
   function runText(): string {
+    if (finishedRun) return finishedRun
     const r = world.round
     const problems = checkInvariants(world)
     const log = recorder.export(steps, worldChecksum(world), __BUILD__)
@@ -419,6 +486,7 @@ export function createGame(options: GameOptions): Game {
       // moment playback finishes, and the next exit would then bank the replayed kills (pasting
       // the same run again and again would farm XP). Marking the run banked up front closes that.
       banked = true
+      unsaved = true
       replay = { playback: createInputPlayback(log), expected: log.checksum }
       modal.close()
     } catch (e) {
@@ -465,6 +533,13 @@ export function createGame(options: GameOptions): Game {
 
   // ---- Simulation step ----
   const step = (dt: number) => {
+    // The run is over (and so is its replay): only the zombies go on, outside the log.
+    if (world.round.phase === 'failed' && !replay) {
+      finishedRun ??= runText()
+      updateAftermath(world, dt)
+      input.consumeCommands()
+      return
+    }
     const state = input.state
     if (replay) {
       replay.playback.read(steps, state)
@@ -543,6 +618,8 @@ export function createGame(options: GameOptions): Game {
       slow += (wanted - slow) * Math.min(1, frameDt * SLOW_EASE)
       input.poll(world.player.x, world.player.z)
       advanceClock(clock, frameDt * speed * slow, step)
+      keepRecord()
+      watchEnd(now)
     } else input.endUltAim('cancel')
     const simEnd = performance.now()
 
@@ -664,6 +741,7 @@ export function createGame(options: GameOptions): Game {
     suspend() {
       // Leaving to the lobby ends the run, so its kills become weapon XP here too.
       bankWeaponXp()
+      summary.hide()
       active = false
       cancelAnimationFrame(raf)
       pause.resume()
