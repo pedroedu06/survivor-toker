@@ -70,6 +70,10 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   // Player
   const playerRow = section('Jogador')
   const godButton = small(playerRow, 'God: off', () => actions.dev(godOn ? 'god:0' : 'god:1'))
+  // Infinite ammo: no reload, to test weapons without stopping.
+  const ammoButton = small(playerRow, 'Munição: normal', () =>
+    actions.dev(ammoOn ? 'ammo:0' : 'ammo:1'),
+  )
   small(playerRow, 'Curar tudo', () => actions.dev('heal'))
 
   // Weapon (later: unlocked in the lobby / Mystery Box)
@@ -125,6 +129,7 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
   const status = el('div', 'dev-status', panel)
 
   let godOn = false
+  let ammoOn = false
   let freezeOn = false
   let botOn = false
   let shownSpeed = -1
@@ -141,6 +146,11 @@ export function createDevPanel(parent: HTMLElement, actions: DevPanelActions): D
         godOn = world.debugGod
         setText(godButton, `God: ${godOn ? 'on' : 'off'}`)
         godButton.classList.toggle('on', godOn)
+      }
+      if (world.debugAmmo !== ammoOn) {
+        ammoOn = world.debugAmmo
+        setText(ammoButton, `Munição: ${ammoOn ? 'infinita' : 'normal'}`)
+        ammoButton.classList.toggle('on', ammoOn)
       }
       if (state.bot !== botOn) {
         botOn = state.bot

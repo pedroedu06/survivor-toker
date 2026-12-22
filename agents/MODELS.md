@@ -430,6 +430,12 @@ Files: `art/props/camp.blend`, `camp_tent_a.glb` (green), `camp_tent_b.glb` (tan
 - Campfire: `campfire_loop` (flames + smoke, loop). Extras `collision_radius` 0.55. Flame/ember materials are drawn unlit in game (they glow); smoke stays see-through.
 - In game (`src/render/propsView.ts`): placed from `MapDef.props` (start_base: a camp in the north-east forest, the tents facing the fire); their collision is added to the map obstacles (`propObstacle` in `data/maps.ts`). The campfire has no real light (cheap on phones): a flickering orange glow on the ground, stronger at night.
 
+## Props: end-of-run reward crates (5 colors) [provisional until the user approves]
+
+Files: `art/props/build_reward_crate.py` (builds everything), `reward_crate.blend`, `reward_crate_<r>.glb`; preview `art/props/previews/reward_crate_sheet.png`. Made only for the rewards of a finished run (user 2026-12-22), not for the store. The map's wooden crate (`ammo_crate`), plain (no straw, no text) and a bit chunkier, with colored edges: `common` gray, `uncommon` green, `epic` purple, `legendary` yellow, `mythic` red blending into orange (vertex colors). 1.09 x 0.62 x 0.47 m, 1,980 tris (mythic 2,364).
+
+Same nodes, extras, rest pose (closed) and clips as the store chests below, with `reward_crate_` in the names: `chest_drop`, `chest_shake`, `chest_open`, `chest_close` are copied from `reward_chest.blend`, so `render/chestShowcase.ts` plays them as they are. The game only uses pictures of them so far (`src/ui/crateIcons/`, end screen): render them again if the model changes.
+
 ## Props: Reward Crate chests (4 rarities) [provisional until the user approves]
 
 Files: `art/props/reward_chest.blend`, `reward_chest_common.glb`, `reward_chest_uncommon.glb`, `reward_chest_epic.glb`, `reward_chest_legendary.glb`; previews in `art/props/previews/` (`reward_chest_lineup.png`, `reward_chest_open.png`, `reward_chest_close.png`, `reward_chest_anims.gif`, `reward_chest_drop.gif`). Stylized low-poly chest for the store Reward Crate (DESIGN.md "Reward Crate").

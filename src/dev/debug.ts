@@ -41,7 +41,7 @@ export function createDebugOverlay(parent: HTMLElement): DebugOverlay {
         `calls ${s.drawCalls}  tris ${(s.triangles / 1000).toFixed(1)}k`,
         `zombies ${world.activeEnemies}  proj ${world.activeProjectiles}  kills ${world.kills}`,
         `round ${r.number} ${r.phase} ${r.timer.toFixed(1)}s  ${r.spawned}/${r.total}  ${world.difficulty ?? 'sem dificuldade'}${world.botCount ? `  bots ${world.botCount}` : ''}`,
-        `hp ${world.player.hp.toFixed(0)}  shield ${world.player.shield.toFixed(0)}  coins ${world.coins}${world.debugGod ? '  GOD' : ''}${world.debugFreezeTime ? '  TEMPO PARADO' : ''}`,
+        `hp ${world.player.hp.toFixed(0)}  shield ${world.player.shield.toFixed(0)}  coins ${world.coins}${world.debugGod ? '  GOD' : ''}${world.debugAmmo ? '  MUNIÇÃO ∞' : ''}${world.debugFreezeTime ? '  TEMPO PARADO' : ''}`,
         `pos x ${world.player.x.toFixed(1)}  z ${world.player.z.toFixed(1)}`,
         extra,
       ]

@@ -34,6 +34,7 @@ import { type DifficultyId, getDifficulty } from './data/modes'
 import { type ModId, XP_PER_KILL } from './data/weaponMods'
 import {
   defaultLoadout,
+  slotOf,
   type WeaponDef,
   type WeaponId,
   weaponById,
@@ -58,6 +59,7 @@ import { createInputSource } from './ui/input'
 import { copyText, createTextModal } from './ui/modal'
 import { createPauseMenu } from './ui/pause'
 import { createPlayerTag } from './ui/playerTag'
+import type { WeaponXpGain } from './ui/runRewards'
 import { createRunSummary } from './ui/runSummary'
 import { createShopPanel } from './ui/shop'
 import { strings } from './ui/strings'
@@ -120,6 +122,8 @@ export type GameOptions = {
    * tools, which then earn no XP.
    */
   addXp?(id: WeaponId, amount: number): void
+  /** Total XP a weapon has in the save, for the bars of the end screen. Left out: 0. */
+  weaponXp?(id: WeaponId): number
   /** Record (highest round) of a difficulty, and how to keep a new one. Left out: no records. */
   bestRound?(difficulty: DifficultyId): number
   saveRound?(difficulty: DifficultyId, round: number): void
@@ -275,9 +279,30 @@ export function createGame(options: GameOptions): Game {
     if (!unsaved && world.difficulty) options.saveRound?.(world.difficulty, number)
   }
 
+  /**
+   * Weapon XP for the end screen, one per loadout slot, read before it is banked. A slot that had
+   * more than one weapon (Mystery Box) shows the one with the most kills.
+   */
+  function weaponGains(): WeaponXpGain[] {
+    const counts = !banked && !replay && options.addXp
+    return world.loadout.map((held, slot) => {
+      let id = held.id
+      for (const other of weaponIds) {
+        if (slotOf(weaponById(other)) !== slot) continue
+        if (world.weaponKills[other] > world.weaponKills[id]) id = other
+      }
+      return {
+        id,
+        before: options.weaponXp?.(id) ?? 0,
+        gained: counts ? world.weaponKills[id] * XP_PER_KILL : 0,
+      }
+    })
+  }
+
   /** Ends the run on screen: banks what it earned and opens the summary, once. */
   function finishRun(end: FailReason) {
     if (summary.isOpen) return
+    const weapons = weaponGains()
     bankWeaponXp()
     keepRecord()
     finishedRun ??= runText()
@@ -289,9 +314,11 @@ export function createGame(options: GameOptions): Game {
       end,
       round: world.round.number,
       difficulty: world.difficulty ? getDifficulty(world.difficulty).name : '',
+      difficultyId: world.difficulty,
       best: bestKept,
       newRecord: bestKept > bestBefore,
       kills: world.kills,
+      weapons,
       unsaved,
     })
   }

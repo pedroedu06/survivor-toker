@@ -27,6 +27,8 @@ const DEV_COMMANDS = [
   'potions',
   'god:1',
   'god:0',
+  'ammo:1',
+  'ammo:0',
   'wallhp:all:20',
   'wallhp:wall_n1:0',
   'breakall',

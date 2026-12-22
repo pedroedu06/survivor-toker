@@ -1,6 +1,8 @@
 import type { FailReason } from '../core/world'
+import type { DifficultyId } from '../data/modes'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
+import { createRunRewards, type WeaponXpGain } from './runRewards'
 import { strings } from './strings'
 
 export type RunSummaryData = {
@@ -9,10 +11,13 @@ export type RunSummaryData = {
   round: number
   /** Name of the difficulty played ('' = none, in tools). */
   difficulty: string
+  difficultyId: DifficultyId | null
   /** Record of that difficulty, this run included. */
   best: number
   newRecord: boolean
   kills: number
+  /** Weapon XP of the run, one per loadout slot. */
+  weapons: readonly WeaponXpGain[]
   /** Debug runs and replays do not keep their record. */
   unsaved: boolean
 }
@@ -27,8 +32,8 @@ const COUNT_MS = 700
 
 /**
  * End-of-run screen, over the whole game (which goes on behind it): how it ended, the record of
- * the difficulty, the round reached and the zombies killed. The space under them is kept for the
- * rewards (weapon XP, crates).
+ * the difficulty, the round reached and the zombies killed, and under them the rewards (weapon XP,
+ * crate).
  */
 export function createRunSummary(
   parent: HTMLElement,
@@ -54,8 +59,7 @@ export function createRunSummary(
   const kills = tile('summary-tile--kills', t.kills)
   const badge = el('div', 'summary-record', round.parentElement as HTMLElement)
   badge.textContent = t.newRecord
-  // Weapon XP and crates go here (not designed yet).
-  el('div', 'summary-rewards', root)
+  const rewards = createRunRewards(root)
 
   const foot = el('div', 'summary-foot', root)
   const note = el('p', 'summary-note', foot)
@@ -67,17 +71,20 @@ export function createRunSummary(
   let raf = 0
   const countUp = (total: number) => {
     cancelAnimationFrame(raf)
-    if (total === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setText(kills, String(total))
+      rewards.draw(Number.POSITIVE_INFINITY)
       return
     }
     const start = performance.now()
     const step = (now: number) => {
-      const u = Math.min(1, Math.max(0, now - start) / COUNT_MS)
-      setText(kills, String(Math.round(total * (1 - (1 - u) ** 3))))
-      if (u < 1) raf = requestAnimationFrame(step)
+      const ms = Math.max(0, now - start)
+      const eased = 1 - (1 - Math.min(1, ms / COUNT_MS)) ** 3
+      setText(kills, String(Math.round(total * eased)))
+      if (!rewards.draw(ms)) raf = requestAnimationFrame(step)
     }
     setText(kills, '0')
+    rewards.draw(0)
     raf = requestAnimationFrame(step)
   }
 
@@ -96,6 +103,7 @@ export function createRunSummary(
       note.hidden = !data.unsaved
       root.hidden = false
       parent.classList.add('run-ended')
+      rewards.set(data)
       countUp(data.kills)
       if (data.newRecord) haptics.success()
     },

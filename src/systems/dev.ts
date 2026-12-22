@@ -18,6 +18,7 @@ import { equipWeapon } from './weapons'
  *
  * Commands (';'-separated in one string):
  *   coins:N   add N coins          god:1 / god:0   god mode on/off
+ *   ammo:1 / ammo:0  infinite ammo: guns never spend it nor reload
  *   freeze:1 / freeze:0  stop / resume the round and intermission clocks (infinite time)
  *   round:N   jump to round N      spawn:N         spawn N extra zombies now
  *   boss      spawn one Zombie Brute now (active round only)
@@ -48,6 +49,9 @@ export function applyDevCommands(world: World, commands: string): void {
         break
       case 'god':
         world.debugGod = arg !== '0'
+        break
+      case 'ammo':
+        world.debugAmmo = arg !== '0'
         break
       case 'freeze':
         world.debugFreezeTime = arg !== '0'

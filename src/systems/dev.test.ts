@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { createInputState } from '../core/input'
 import { checkInvariants } from '../core/invariants'
-import { createWorld } from '../core/world'
+import { createWorld, resetWorld } from '../core/world'
 import { applyDevCommands } from './dev'
 import { startRound, updateRounds } from './rounds'
+import { updateWeapons } from './weapons'
 
 function activeRound() {
   const world = createWorld()
@@ -72,5 +73,42 @@ describe('freeze (infinite time)', () => {
     applyDevCommands(world, 'freeze:0')
     updateRounds(world, input, 1)
     expect(world.round.timer).toBe(4)
+  })
+})
+
+describe('infinite ammo', () => {
+  const shoot = (world: ReturnType<typeof activeRound>, seconds: number) => {
+    let reloaded = false
+    for (let i = 0; i < seconds * 60; i++) {
+      updateWeapons(world, 1 / 60, true, true) // reload and fire held
+      if (world.player.reloadTimer > 0) reloaded = true
+    }
+    return reloaded
+  }
+
+  test('never spends ammo nor reloads, on any gun, until ammo:0', () => {
+    for (const id of ['pistol', 'assault_rifle', 'shotgun', 'sniper']) {
+      const world = activeRound()
+      applyDevCommands(world, `weapon:${id};ammo:1`)
+      const mag = world.weapon.magSize
+      expect(shoot(world, 40)).toBe(false)
+      expect(world.player.shots).toBeGreaterThan(mag)
+      expect(world.player.ammo).toBe(mag)
+      expect(checkInvariants(world)).toEqual([])
+      applyDevCommands(world, 'ammo:0')
+      expect(shoot(world, 40)).toBe(true)
+    }
+  })
+
+  test('cuts a reload in progress and does not leak into the next run', () => {
+    const world = activeRound()
+    world.player.ammo = 0
+    world.player.reloadTimer = 1
+    applyDevCommands(world, 'ammo:1')
+    shoot(world, 0.1)
+    expect(world.player.reloadTimer).toBe(0)
+    expect(world.player.ammo).toBe(world.weapon.magSize)
+    resetWorld(world)
+    expect(world.debugAmmo).toBe(false)
   })
 })

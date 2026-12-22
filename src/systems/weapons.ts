@@ -48,6 +48,10 @@ export function updateWeapons(
     p.swapTimer -= dt
     if (p.swapTimer < 0) p.swapTimer = 0
   }
+  if (world.debugAmmo) {
+    p.reloadTimer = 0
+    p.ammo = w.magSize
+  }
   if (reload && !p.ultAiming) startReload(world)
   if (p.reloadTimer > 0) {
     p.reloadTimer -= dt
@@ -90,7 +94,7 @@ export function updateWeapons(
     return
   }
   // Bullet storm: while it lasts, shots cost no ammo.
-  if (p.stormTimer <= 0) p.ammo--
+  if (p.stormTimer <= 0 && !world.debugAmmo) p.ammo--
 
   const baseAngle = Math.atan2(p.facingZ, p.facingX)
   let damage = effectiveDamage(world)

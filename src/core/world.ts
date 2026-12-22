@@ -460,6 +460,8 @@ export type World = {
   debugGod: boolean
   /** Debug only: the round and intermission clocks stop (infinite time to test). */
   debugFreezeTime: boolean
+  /** Debug only: the player's guns never spend ammo nor reload. */
+  debugAmmo: boolean
   /** Dev ally bots (fixed pool of `MAX_BOTS`, the first `botCount` active; `bots:N`). */
   bots: Bot[]
   botCount: number
@@ -786,6 +788,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   // Dev state too: a new run must replay from its own log alone.
   world.debugGod = false
   world.debugFreezeTime = false
+  world.debugAmmo = false
   // Bots are dev state: the game sends `bots:N` again at each run start (logged at tick 0).
   world.botCount = 0
   for (const b of world.bots) Object.assign(b, makeBot())
@@ -1033,6 +1036,7 @@ export function createWorld(options: WorldOptions = {}): World {
     slashCursor: 0,
     debugGod: false,
     debugFreezeTime: false,
+    debugAmmo: false,
     bots: Array.from({ length: MAX_BOTS }, (): Bot => makeBot()),
     botCount: 0,
     economyDef: options.economyDef ?? defaultEconomy,

@@ -9,7 +9,7 @@ import { selectedSetup } from './meta/matchSetup'
 import { bestRound, recordRound } from './meta/records'
 import { createMetaStore, indexedDbBackend } from './meta/save'
 import { equippedModsFor, setUnlockAllMods } from './meta/weaponModsOwned'
-import { addWeaponXp } from './meta/weaponXp'
+import { addWeaponXp, weaponXp } from './meta/weaponXp'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
 import { createProgress } from './render/loadProgress'
 import { loadMapAssets, type MapAssets, mapUrls } from './render/mapAssets'
@@ -135,6 +135,7 @@ async function play() {
         mods: () => equippedModsFor(store, equippedLoadout(store)),
         bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
+        weaponXp: (id) => weaponXp(store, id),
         bestRound: (difficulty) => bestRound(store, difficulty),
         saveRound: (difficulty, round) => recordRound(store, difficulty, round),
       })
