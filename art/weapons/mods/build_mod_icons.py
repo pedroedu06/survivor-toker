@@ -13,11 +13,12 @@ from mathutils import Vector
 argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 OUT = argv[0] if argv else "//icons"
 BLEND_OUT = argv[1] if len(argv) > 1 else ""
-# Optional: render just this mod (the models are all built anyway).
+# Optional: render just these mods, separated by commas (the models are all built anyway).
 ONLY = argv[2] if len(argv) > 2 else ""
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
+bpy.context.preferences.filepaths.save_version = 0
 
 
 # ---------------------------------------------------------------- materials
@@ -1034,6 +1035,145 @@ def m_cu_crew():
     cutlass_shape("cc", (0.35, 0.6, -0.5), 0.95, rot=(-0.35, 0, 0))
 
 
+def belt(prefix, points, scale=0.8, tip=COPPER):
+    """Belt of rounds pointing up, one per (y, z) point, joined by dark links."""
+    for i, (y, z) in enumerate(points):
+        cartridge(f"{prefix}{i}", (0, y, z), scale, tip=tip)
+        cyl(f"{prefix}_link{i}", 0.15 * scale, 0.16 * scale, (0, y, z + 0.32 * scale), METAL_L)
+        if i:
+            y0, z0 = points[i - 1]
+            L = math.hypot(y - y0, z - z0)
+            box(f"{prefix}_bar{i}", (0.1 * scale, L, 0.1 * scale), (0.02, (y + y0) / 2, (z + z0) / 2 + 0.32 * scale),
+                METAL, rot=(math.atan2(z - z0, y - y0), 0, 0))
+
+
+def chevrons(prefix, y, z, down=False, material=CYAN_GLOW, n=3, step=0.34):
+    """Stacked arrow heads pointing up (or down)."""
+    k = -1 if down else 1
+    for i in range(n):
+        zz = z + k * i * step
+        for side in (-1, 1):
+            box(f"{prefix}{i}{side}", (0.07, 0.5, 0.12), (0.25, y + side * 0.18, zz), material,
+                rot=(-side * k * 0.7, 0, 0))
+
+
+def m_lmg_belt():
+    coll("mod_lmg_belt")
+    belt("lb", [(-1.05 + i * 0.35, -0.55 + 0.16 * math.sin(i * 1.05)) for i in range(7)], 1.25)
+    box("lb_plus_h", (0.06, 0.5, 0.14), (0.35, 0.75, 1.05), GREEN_GLOW)
+    box("lb_plus_v", (0.06, 0.14, 0.5), (0.35, 0.75, 1.05), GREEN_GLOW)
+
+
+def m_lmg_bipod():
+    coll("mod_lmg_bipod")
+    cyl("bp_barrel", 0.13, 2.4, (0, 0, 0.75), METAL_L, rot=(math.pi / 2, 0, 0))
+    cyl("bp_hider", 0.19, 0.5, (0, -1.3, 0.75), METAL, rot=(math.pi / 2, 0, 0))
+    box("bp_block", (0.4, 0.36, 0.4), (0, -0.4, 0.68), METAL, bevel=0.04)
+    for s in (-1, 1):
+        box(f"bp_leg{s}", (0.13, 0.26, 1.65), (s * 0.42, -0.4, -0.15), METAL_L, rot=(0, -s * 0.5, 0), bevel=0.02)
+        for i in range(4):
+            cyl(f"bp_hole{s}{i}", 0.06, 0.2, (s * (0.22 + i * 0.13), -0.4, 0.22 - i * 0.24), POLY,
+                rot=(0, math.pi / 2 - s * 0.5, 0), verts=12)
+        box(f"bp_foot{s}", (0.34, 0.5, 0.1), (s * 0.84, -0.4, -0.92), METAL, bevel=0.03)
+    torus("bp_steady", 0.34, 0.04, (0, -1.62, 0.75), GREEN_GLOW, rot=(math.pi / 2, 0, 0))
+
+
+def m_lmg_heavy_ammo():
+    coll("mod_lmg_heavy_ammo")
+    cartridge("lh_a", (0.1, 0, -1.0), 1.85, tip=STEEL)
+    cyl("lh_band", 0.228, 0.1, (0.1, 0, -0.35), RED_GLOW)
+    cartridge("lh_b", (-0.15, 0.55, -1.0), 1.4, tip=STEEL)
+    cartridge("lh_c", (-0.15, -0.55, -1.0), 1.4, tip=STEEL)
+
+
+def m_lmg_double_belt():
+    coll("mod_lmg_double_belt")
+    belt("ld_a", [(-0.9 + i * 0.3, 0.2 + 0.1 * math.sin(i)) for i in range(7)], 0.95)
+    belt("ld_b", [(-0.9 + i * 0.3, -1.05 + 0.1 * math.sin(i + 1)) for i in range(7)], 0.95)
+    for z in (0.55, -0.7):
+        box(f"ld_plus_h{z}", (0.06, 0.34, 0.1), (0.35, 1.3, z), GREEN_GLOW)
+        box(f"ld_plus_v{z}", (0.06, 0.1, 0.34), (0.35, 1.3, z), GREEN_GLOW)
+
+
+def m_lmg_suppress():
+    """A hail of bullets coming in, and the slow (arrows down)."""
+    coll("mod_lmg_suppress")
+    for i, (y, z) in enumerate(((-0.2, 0.75), (-0.75, 0.3), (-0.15, -0.15), (-0.7, -0.6))):
+        cartridge(f"su_r{i}", (0, y, z), 0.75, rot=(-math.pi / 2, 0, 0))
+        box(f"su_line{i}", (0.05, 0.55, 0.06), (0, y - 0.35, z), GOLD_GLOW)
+    chevrons("su_down", 0.95, 0.5, down=True)
+
+
+def m_lmg_reload():
+    coll("mod_lmg_reload")
+    box("lr_box", (0.8, 1.3, 1.0), (0, 0, -0.35), TAN, bevel=0.05)
+    box("lr_lid", (0.86, 1.36, 0.16), (0, 0, 0.2), TAN, bevel=0.03)
+    box("lr_latch", (0.08, 0.3, 0.34), (0.43, 0, 0.08), METAL_L, bevel=0.02)
+    for s in (-1, 1):
+        box(f"lr_h{s}", (0.1, 0.08, 0.24), (0, s * 0.35, 0.38), METAL, bevel=0.01)
+    box("lr_handle", (0.12, 0.78, 0.1), (0, 0, 0.52), METAL, bevel=0.02)
+    for i in range(3):
+        y = 0.95 + i * 0.34
+        box(f"lr_chev{i}a", (0.06, 0.38, 0.1), (0.1, y, 0.02), CYAN_GLOW, rot=(0.7, 0, 0))
+        box(f"lr_chev{i}b", (0.06, 0.38, 0.1), (0.1, y, -0.24), CYAN_GLOW, rot=(-0.7, 0, 0))
+
+
+def m_lmg_tracer():
+    coll("mod_lmg_tracer")
+    cartridge("tr_r", (0, -0.1, 0.35), 1.3, rot=(math.pi / 2, 0, 0), tip=ORANGE_GLOW)
+    ico("tr_tip", 0.2, (0, -1.35, 0.35), GOLD_GLOW, sub=2)
+    for i, (z, L) in enumerate(((0.35, 1.3), (0.56, 0.8), (0.14, 0.9))):
+        cyl(f"tr_tail{i}", 0.1 if i == 0 else 0.05, L, (0, 0.05 + L / 2, z), ORANGE_GLOW, rot=(-math.pi / 2, 0, 0), r2=0.0)
+    flame("tr_f0", (0, -0.75, -1.0), 0.9, 0.3)
+    flame("tr_f1", (0.05, -0.25, -1.0), 0.65, 0.24)
+    flame("tr_f2", (0.05, -1.2, -1.0), 0.6, 0.22)
+
+
+def m_lmg_spin():
+    """Spinning barrels with a gauge that climbs."""
+    coll("mod_lmg_spin")
+    for i in range(6):
+        a = i * math.pi / 3
+        cyl(f"sp_b{i}", 0.13, 1.3, (0.1, math.cos(a) * 0.36 - 0.35, math.sin(a) * 0.36 + 0.1), METAL_L, rot=(0, math.pi / 2, 0))
+        cyl(f"sp_h{i}", 0.08, 1.32, (0.1, math.cos(a) * 0.36 - 0.35, math.sin(a) * 0.36 + 0.1), POLY, rot=(0, math.pi / 2, 0), verts=12)
+    cyl("sp_disc", 0.6, 0.16, (0.35, -0.35, 0.1), METAL, rot=(0, math.pi / 2, 0), verts=32)
+    for i in range(9):
+        a = 0.6 + i * 0.5
+        box(f"sp_arc{i}", (0.08, 0.36, 0.1), (0.5, math.cos(a) * 0.86 - 0.35, math.sin(a) * 0.86 + 0.1), GOLD_GLOW,
+            rot=(a + math.pi / 2, 0, 0))
+    for i in range(4):
+        h = 0.35 + i * 0.34
+        box(f"sp_bar{i}", (0.16, 0.2, h), (0.2, 0.82 + i * 0.28, -0.85 + h / 2), ORANGE_GLOW if i < 3 else RED_GLOW, bevel=0.02)
+
+
+def m_lmg_endless():
+    """The belt closed in an infinity sign."""
+    coll("mod_lmg_endless")
+    n = 22
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        d = 1 + math.sin(a) ** 2
+        y, z = 1.35 * math.cos(a) / d, 1.25 * math.sin(a) * math.cos(a) / d
+        x = 0.1 * math.sin(a)
+        cyl(f"en_c{i}", 0.12, 0.42, (x, y, z), BRASS, rot=(0, math.pi / 2, 0), verts=16)
+        cyl(f"en_t{i}", 0.085, 0.24, (x + 0.33, y, z), COPPER, rot=(0, math.pi / 2, 0), verts=16, r2=0.02)
+        cyl(f"en_l{i}", 0.14, 0.12, (x - 0.05, y, z), GOLD_GLOW, rot=(0, math.pi / 2, 0), verts=16)
+
+
+def m_lmg_barrel():
+    coll("mod_lmg_barrel")
+    cyl("ba_shield", 0.3, 1.1, (0, 0.55, 0.5), METAL, rot=(math.pi / 2, 0, 0))
+    for i in range(4):
+        for k in (-1, 0, 1):
+            box(f"ba_hole{i}{k}", (0.1, 0.13, 0.13), (0.27 * math.cos(k * 0.8), 0.18 + i * 0.25, 0.5 + 0.27 * math.sin(k * 0.8)),
+                ORANGE_GLOW, rot=(0, -k * 0.8, 0))
+    cyl("ba_barrel", 0.16, 1.2, (0, -0.55, 0.5), ORANGE_GLOW, rot=(math.pi / 2, 0, 0))
+    cyl("ba_hot", 0.2, 0.35, (0, -1.2, 0.5), GOLD_GLOW, rot=(math.pi / 2, 0, 0))
+    box("ba_line", (0.4, 2.4, 0.08), (0, -0.1, -0.95), ORANGE_GLOW, bevel=0.02)
+    for i in range(5):
+        flame(f"ba_f{i}", (0.05 * (-1) ** i, -1.1 + i * 0.5, -0.92), 0.6 + 0.22 * ((i * 2) % 3), 0.2)
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -1106,6 +1246,16 @@ MODELS = [
     ("cutlass_momentum", m_cu_momentum),
     ("cutlass_fury", m_cu_fury),
     ("cutlass_crew", m_cu_crew),
+    ("lmg_belt", m_lmg_belt),
+    ("lmg_bipod", m_lmg_bipod),
+    ("lmg_heavy_ammo", m_lmg_heavy_ammo),
+    ("lmg_double_belt", m_lmg_double_belt),
+    ("lmg_suppress", m_lmg_suppress),
+    ("lmg_reload", m_lmg_reload),
+    ("lmg_tracer", m_lmg_tracer),
+    ("lmg_spin", m_lmg_spin),
+    ("lmg_endless", m_lmg_endless),
+    ("lmg_barrel", m_lmg_barrel),
 ]
 for _, build in MODELS:
     build()
@@ -1175,7 +1325,7 @@ import os
 
 os.makedirs(bpy.path.abspath(OUT), exist_ok=True)
 names = [n for n, _ in MODELS]
-for n in [ONLY] if ONLY else names:
+for n in ONLY.split(",") if ONLY else names:
     for m in names:
         bpy.data.collections["mod_" + m].hide_render = m != n
     frame(bpy.data.collections["mod_" + n])

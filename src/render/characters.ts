@@ -119,7 +119,7 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
     ['mystic', mystic],
     ['miner', miner],
   ] as const) {
-    if (gltf) players.set(model, prepareCharacter(gltf))
+    if (gltf) players.set(model, shareWeaponClips(prepareCharacter(gltf), player))
   }
   const byKind: Record<string, GLTF> = { walker, knight }
   return {
@@ -182,6 +182,17 @@ export function prepareCharacter(gltf: GLTF): CharacterTemplate {
     clips.set(clip.name.replace(/^[^_]+_/, ''), clip)
   }
   return { root: gltf.scene, clips }
+}
+
+/**
+ * Weapon clips a character's file does not have (weapons made after it) are borrowed from the
+ * Trooper: every playable character has the same skeleton and proportions (agents/MODELS.md).
+ */
+function shareWeaponClips(to: CharacterTemplate, from: CharacterTemplate): CharacterTemplate {
+  for (const [name, clip] of from.clips) {
+    if (/^(hold|fire|reload)_/.test(name) && !to.clips.has(name)) to.clips.set(name, clip)
+  }
+  return to
 }
 
 /** Skinned parts of one skeleton merged into a mesh with vertex colors, added next to them. */
@@ -452,7 +463,8 @@ export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerP
   out.weapon = world.weapon
   out.shots = p.shots
   out.reloadTimer = p.reloadTimer
-  out.fireRate = effectiveFireRate(world)
+  // With what it climbs while firing (Frenzy, Spin-up).
+  out.fireRate = effectiveFireRate(world) * (1 + p.frenzy) * (1 + p.spin)
   out.sliding = p.sliding
   out.hurtTimer = p.hurtTimer
   out.died = world.round.phase === 'failed' && world.round.failReason === 'died'
@@ -1051,6 +1063,8 @@ export function createLobbyCharacterView(
       a.setLoop(LoopOnce, 1)
       a.clampWhenFinished = true
       a.reset().play()
+      // The weapon's own part of it, if it has one (`m60_lobby_<x>`: the ammo belt in his hand).
+      weaponView?.play(name, 1)
       loop.crossFadeTo(a, LOBBY_FADE, false)
       current = a
       return true

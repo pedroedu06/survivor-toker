@@ -9,15 +9,18 @@ import {
   Mesh,
   MeshBasicMaterial,
   type Object3D,
+  SkinnedMesh,
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import ak47Url from '../../art/weapons/ak47.glb?url'
 import rifleUrl from '../../art/weapons/assault_rifle.glb?url'
 import axeUrl from '../../art/weapons/axe.glb?url'
 import cutlassUrl from '../../art/weapons/cutlass.glb?url'
 import katanaUrl from '../../art/weapons/katana.glb?url'
 import knifeUrl from '../../art/weapons/knife.glb?url'
+import m60Url from '../../art/weapons/m60.glb?url'
 import m1911Url from '../../art/weapons/m1911.glb?url'
 import pistolUrl from '../../art/weapons/pistol.glb?url'
 import revolverUrl from '../../art/weapons/revolver.glb?url'
@@ -58,6 +61,7 @@ const URLS: Partial<Record<WeaponId, string>> = {
   shotgun_short: shotgunShortUrl,
   springfield: springfieldUrl,
   cutlass: cutlassUrl,
+  m60: m60Url,
 }
 
 /** Files the weapon models download (for a loading bar). */
@@ -129,7 +133,8 @@ export function createWeaponView(
 ): WeaponView {
   const held = new Map<WeaponId, Held>()
   for (const [id, t] of templates) {
-    const root = t.root.clone(true)
+    // Not `clone(true)`: the M60's ammo belt has bones, and each copy needs its own.
+    const root = cloneSkinned(t.root)
     // The glTF keeps the bone in Blender axes (+Z up, -Y forward) while the weapon file was
     // converted to +Y up: rotate it back so the identity attach from Blender holds.
     root.rotation.x = Math.PI / 2
@@ -239,6 +244,9 @@ export function createWeaponView(
       for (const h of held.values()) {
         h.mixer.stopAllAction()
         h.mixer.uncacheRoot(h.root)
+        h.root.traverse((o) => {
+          if (o instanceof SkinnedMesh) o.skeleton.dispose() // its bone texture
+        })
         h.root.removeFromParent()
       }
       flashMesh.removeFromParent()

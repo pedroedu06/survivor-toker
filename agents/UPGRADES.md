@@ -143,6 +143,23 @@ Only **5** abilities each, one every 10 levels. Each weapon has its own track.
 
 Pirate's fury (3 spinning slashes that kill everything within 3.5 m) left the cutlass and is now **Jack's ult** (`data/ults.ts`).
 
+## Light machine gun (M60) — implemented
+
+Magazine of **60** rounds. Identity: a huge magazine and spin-up (fire rate climbs while the trigger is held). No overheating.
+
+| Level | Coins | Mod | Effect |
+|---|---|---|---|
+| 5 | 100 | Ammo belt | +50% magazine (60 -> 90) |
+| 10 | 200 | Bipod | -50% spread while standing still |
+| 15 | 300 | Heavy ammo | +25% damage |
+| 20 | 400 | Double belt | +50% magazine (90 -> 135) |
+| 25 | 500 | **Suppressing fire** | hit zombies are 30% slower for 1.5 s (bosses 15%) |
+| 30 | 600 | Tactical reload | -35% reload time |
+| 35 | 700 | **Tracer rounds** | every 5th bullet pierces 2 zombies and sets them on fire (3 s, 4% of max HP per second) |
+| 40 | 800 | **Spin-up** | fire rate climbs up to +60% in 2.5 s of firing, back to normal 0.3 s after you stop |
+| 45 | 900 | **Endless belt** | every 150 kills, 5 s without reloading |
+| 50 | 1000 | **Burning barrel** | the stream of bullets leaves a line of fire on the ground (14 m, 2 s; same fire as the railgun) |
+
 ## Open points
 
 - [open] These mods give permanent power, but `DESIGN.md` says meta-progression is unlocks only, never permanent power. That rule must change (or mods must be limited) before implementing.

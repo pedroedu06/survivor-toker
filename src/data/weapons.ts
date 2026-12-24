@@ -21,6 +21,7 @@ export type WeaponId =
   | 'shotgun_short'
   | 'springfield'
   | 'cutlass'
+  | 'm60'
 
 /** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
 export type WeaponKind = 'gun' | 'melee'
@@ -28,17 +29,17 @@ export type WeaponKind = 'gun' | 'melee'
 /**
  * Weapon class (type). Several weapons can share one class (e.g. more rifles later): cards,
  * shop upgrades and character specials target a class, so a new weapon of that class gets them.
- * Primary classes: `rifle`, `smg`, `shotgun`, `sniper`.
+ * Primary classes: `rifle`, `smg`, `lmg` (light machine gun), `shotgun`, `sniper`.
  */
-export type WeaponClass = 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'melee'
+export type WeaponClass = 'pistol' | 'rifle' | 'smg' | 'lmg' | 'shotgun' | 'sniper' | 'melee'
 
 /** Classes that go in the primary loadout slot. */
-export const PRIMARY_CLASSES: readonly WeaponClass[] = ['rifle', 'smg', 'shotgun', 'sniper']
+export const PRIMARY_CLASSES: readonly WeaponClass[] = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper']
 
 export type WeaponDef = {
   id: WeaponId
   kind: WeaponKind
-  /** Type of the weapon (rifle, smg, shotgun, sniper, pistol, melee). */
+  /** Type of the weapon (rifle, smg, lmg, shotgun, sniper, pistol, melee). */
   weaponClass: WeaponClass
   /** Shots per second. */
   fireRate: number
@@ -142,6 +143,16 @@ export type WeaponSpecial = {
   slamEvery: number
   /** Cutlass life steal: chance per zombie hit to heal `LIFE_STEAL_HP`. */
   lifeStealChance: number
+  /** Bipod: share of the spread taken away while the player stands still. */
+  stillSpreadCut: number
+  /** Suppressing fire: a hit zombie loses this share of its speed for `SLOW_TIME` s. */
+  slowShare: number
+  /** Tracer rounds: every Nth bullet pierces and sets the zombie on fire (0 = never). */
+  tracerEvery: number
+  /** Spin-up: the fire rate climbs up to this bonus while firing, lost when it stops. */
+  spinMax: number
+  /** Burning barrel: the stream of bullets leaves a line of fire on the ground. */
+  barrelFire: boolean
   /** Cutlass ghost crew: chance per zombie hit by a swing to call the ghost pirates. */
   crewChance: number
 }
@@ -305,6 +316,24 @@ export const springfield: WeaponDef = {
   reloadTime: 2.67,
 }
 
+/**
+ * M60, the first light machine gun (user 2026-12-24: 60 rounds). Keeps shooting
+ * for long, with loose shots and the slowest reload (a new ammo belt).
+ */
+export const m60: WeaponDef = {
+  ...base,
+  id: 'm60',
+  weaponClass: 'lmg',
+  fireRate: 9,
+  magSize: 60,
+  reloadTime: 4.5, // user 2026-12-24; the clip is 3.5 s and slows down to fit
+  spreadDeg: 4.5,
+  projectileSpeed: 28,
+  projectileLifetime: 0.9,
+  damage: 1.2,
+  spawnOffset: 0.85,
+}
+
 /** Melee weapons: no magazine, no reload, no projectile. */
 const melee = {
   ...base,
@@ -386,6 +415,7 @@ export const weaponList: readonly WeaponDef[] = [
   shotgunShort,
   springfield,
   cutlass,
+  m60,
 ]
 
 export const weaponIds: readonly WeaponId[] = weaponList.map((w) => w.id)

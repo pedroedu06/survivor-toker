@@ -163,12 +163,32 @@ const pistol: ClassBuilds = {
   ],
 }
 
+const lmg: ClassBuilds = {
+  common: [['lmg_heavy_ammo'], ['lmg_suppress'], ['lmg_double_belt'], ['lmg_reload']],
+  rare: [
+    ['lmg_heavy_ammo', 'lmg_barrel'],
+    ['lmg_heavy_ammo', 'lmg_spin'],
+    ['lmg_tracer', 'lmg_suppress'],
+  ],
+  epic: [
+    ['lmg_heavy_ammo', 'lmg_suppress', 'lmg_tracer'],
+    ['lmg_heavy_ammo', 'lmg_spin', 'lmg_double_belt'],
+    ['lmg_heavy_ammo', 'lmg_reload', 'lmg_bipod'],
+  ],
+  legendary: [
+    ['lmg_heavy_ammo', 'lmg_barrel', 'lmg_tracer', 'lmg_double_belt'],
+    ['lmg_heavy_ammo', 'lmg_spin', 'lmg_suppress', 'lmg_endless'],
+  ],
+  mythic: [['lmg_heavy_ammo', 'lmg_barrel', 'lmg_spin', 'lmg_tracer', 'lmg_double_belt']],
+}
+
 export const boxBuilds: Partial<Record<WeaponClass, ClassBuilds>> = {
   rifle,
   shotgun,
   smg,
   sniper,
   pistol,
+  lmg,
 }
 
 // Melee weapons: each has its own 5 mods, so their builds are per weapon. Only 3 mods fit the

@@ -12,11 +12,12 @@ import {
 } from './weapons'
 
 describe('weapon classes', () => {
-  test('primary guns are typed rifle / smg / shotgun / sniper', () => {
+  test('primary guns are typed rifle / smg / lmg / shotgun / sniper', () => {
     const byId = Object.fromEntries(weaponList.map((w) => [w.id, w.weaponClass]))
     expect(byId).toMatchObject({
       assault_rifle: 'rifle',
       smg: 'smg',
+      m60: 'lmg',
       shotgun: 'shotgun',
       sniper: 'sniper',
       pistol: 'pistol',

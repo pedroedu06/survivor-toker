@@ -15,6 +15,8 @@ import { RAIL_TRAIL_HALF_WIDTH, RAIL_TRAIL_TIME } from '../data/weaponMods'
 
 /** Strips per trail: a wide orange glow and a thin bright core. */
 const LAYERS = 2
+/** Above the base's wooden floor, whose planks stick out of the ground (m). */
+const HEIGHT = 0.1
 
 export type TrailView = {
   update(world: World, timeS: number): void
@@ -22,7 +24,7 @@ export type TrailView = {
 }
 
 /**
- * Railgun burning trails (sniper mod): flat additive strips on the ground along each live trail
+ * Burning trails (Railgun, fire wave, Burning barrel): flat additive strips on the ground along each live trail
  * in `world.trails`, fading out with its timer and flickering. Draw only.
  */
 export function createTrailView(parent: Object3D, maxTrails: number): TrailView {
@@ -62,12 +64,12 @@ export function createTrailView(parent: Object3D, maxTrails: number): TrailView 
         const flicker = 0.8 + 0.2 * Math.sin(timeS * 23 + i * 1.9)
         rot.setFromAxisAngle(up, Math.atan2(dx, dz))
         for (let l = 0; l < LAYERS; l++) {
-          pos.set((t.x0 + t.x1) / 2, 0.04 + l * 0.01, (t.z0 + t.z1) / 2)
-          const w = RAIL_TRAIL_HALF_WIDTH * 2 * (l === 0 ? 1 : 0.3) * flicker
+          pos.set((t.x0 + t.x1) / 2, HEIGHT + l * 0.01, (t.z0 + t.z1) / 2)
+          const w = RAIL_TRAIL_HALF_WIDTH * 2 * (l === 0 ? 1 : 0.3) * flicker * (0.4 + 0.6 * t.glow)
           scale.set(w, 1, len)
           matrix.compose(pos, rot, scale)
           mesh.setMatrixAt(n, matrix)
-          tint.copy(l === 0 ? outer : inner).multiplyScalar(fade * (l === 0 ? 0.7 : 1))
+          tint.copy(l === 0 ? outer : inner).multiplyScalar(fade * t.glow * (l === 0 ? 0.7 : 1))
           mesh.setColorAt(n, tint)
           n++
         }

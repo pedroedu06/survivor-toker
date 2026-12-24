@@ -80,6 +80,12 @@ export type Player = {
   /** SMG Bullet storm: kills toward the next storm and seconds left without spending ammo. */
   stormKills: number
   stormTimer: number
+  /** LMG Spin-up: fire rate bonus now, seconds without a shot before it is lost. */
+  spin: number
+  spinTimer: number
+  /** LMG Burning barrel: index in `World.trails` of its line (-1 = none), seconds until a new one. */
+  barrelTrail: number
+  barrelTimer: number
   /** Melee: seconds until the swing in progress hits (0 = none pending) and its direction. */
   swingTimer: number
   /** Melee swings that hit this run (fire wave / ground slam every Nth). */
@@ -158,6 +164,9 @@ export type Projectile = {
   /** Giant slayer share of max HP per hit; head burst damage on a kill (sniper mods). */
   hpShare: number
   killBlast: number
+  /** LMG mods: share of speed a hit takes away; a tracer (render: its look). */
+  slowShare: number
+  tracer: boolean
   /** Ricochet: jumps left to another zombie; shock: stuns and arcs on hit. */
   bounceLeft: number
   shock: boolean
@@ -274,6 +283,9 @@ export type Enemy = {
   maxHp: number
   /** Seconds stunned by a shock arc (SMG mod): does not move or attack. */
   stunTimer: number
+  /** Suppressing fire (LMG mod): seconds left walking slower and the share of speed lost. */
+  slowTimer: number
+  slowShare: number
   /** On a frozen lake: the slide's velocity (m/s); off the ice it is 0. */
   sliding: boolean
   slideX: number
@@ -521,8 +533,9 @@ export type World = {
    * fixed pool (`MAX_BURSTS`); `burstCount` are pending. Drained by `systems/burn.ts`.
    */
   bursts: { x: number; z: number; damage: number; radius: number }[]
-  /** Railgun burning trails (ring of `MAX_TRAILS`): segment and seconds left (0 = off). */
-  trails: { x0: number; z0: number; x1: number; z1: number; timer: number }[]
+  /** Burning trails: railgun, fire wave, burning barrel (ring of `MAX_TRAILS`): segment, seconds left
+   * (0 = off) and how bright it is drawn (1 = railgun; render only). */
+  trails: { x0: number; z0: number; x1: number; z1: number; timer: number; glow: number }[]
   trailCursor: number
   burstCount: number
   /** Shock arcs for the render (ring of `MAX_ARCS`, newest at `arcCursor - 1`). */
@@ -633,6 +646,10 @@ function initialPlayer(
     frenzyKills: 0,
     stormKills: 0,
     stormTimer: 0,
+    spin: 0,
+    spinTimer: 0,
+    barrelTrail: -1,
+    barrelTimer: 0,
     swingTimer: 0,
     swingHits: 0,
     swingX: 0,
@@ -676,6 +693,8 @@ export function clearProjectile(p: Projectile): void {
   p.knockback = 0
   p.burnTime = p.burnShare = p.burnBlast = 0
   p.burnSpread = false
+  p.slowShare = 0
+  p.tracer = false
   p.bounceLeft = 0
   p.shock = false
   p.hpShare = p.killBlast = 0
@@ -760,6 +779,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
     clearBurn(e)
     e.maxHp = 0
     e.stunTimer = 0
+    e.slowTimer = e.slowShare = 0
     e.sliding = false
     e.slideX = e.slideZ = 0
     e.bleedTimer = e.bleedShare = 0
@@ -955,6 +975,8 @@ export function createWorld(options: WorldOptions = {}): World {
       marks: 0,
       maxHp: 0,
       stunTimer: 0,
+      slowTimer: 0,
+      slowShare: 0,
       sliding: false,
       slideX: 0,
       slideZ: 0,
@@ -1065,7 +1087,14 @@ export function createWorld(options: WorldOptions = {}): World {
     difficulty: options.difficulty ?? null,
     weaponMods,
     bursts: Array.from({ length: MAX_BURSTS }, () => ({ x: 0, z: 0, damage: 0, radius: 0 })),
-    trails: Array.from({ length: MAX_TRAILS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, timer: 0 })),
+    trails: Array.from({ length: MAX_TRAILS }, () => ({
+      x0: 0,
+      z0: 0,
+      x1: 0,
+      z1: 0,
+      timer: 0,
+      glow: 1,
+    })),
     trailCursor: 0,
     burstCount: 0,
     arcs: Array.from({ length: MAX_ARCS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, tick: -1000 })),

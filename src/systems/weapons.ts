@@ -2,10 +2,21 @@ import type { World } from '../core/world'
 import type { Rarity } from '../data/box'
 import {
   AKIMBO_GAP,
+  BARREL_FIRE_EVERY,
+  BARREL_FIRE_GLOW,
+  BARREL_FIRE_REACH,
+  BARREL_FIRE_TIME,
+  BARREL_SAME_DOT,
+  BARREL_SAME_POS,
   FRENZY_TIME,
   RAIL_TRAIL_MAX,
   RAIL_TRAIL_TIME,
+  SPIN_GRACE,
+  SPIN_TIME,
   STORM_TIME,
+  TRACER_BURN_SHARE,
+  TRACER_BURN_TIME,
+  TRACER_PIERCE,
 } from '../data/weaponMods'
 import { SWAP_TIME, slotOf, type WeaponDef, weaponIndex } from '../data/weapons'
 import { zombieInReach } from './melee'
@@ -44,6 +55,7 @@ export function updateWeapons(
 
   if (toggleAuto) p.autoFire = !p.autoFire
   updateSmgMods(world, dt)
+  updateLmgMods(world, dt)
   if (p.swapTimer > 0) {
     p.swapTimer -= dt
     if (p.swapTimer < 0) p.swapTimer = 0
@@ -81,7 +93,7 @@ export function updateWeapons(
   if (p.fireCooldown > 0) return
 
   // Keep the remainder so the fire rate does not drift with the step size.
-  const rate = effectiveFireRate(world) * (1 + p.frenzy)
+  const rate = effectiveFireRate(world) * (1 + p.frenzy) * (1 + p.spin)
   p.fireCooldown += 1 / rate
   if (p.fireCooldown < 0) p.fireCooldown = 0
   p.shots++
@@ -95,6 +107,13 @@ export function updateWeapons(
   }
   // Bullet storm: while it lasts, shots cost no ammo.
   if (p.stormTimer <= 0 && !world.debugAmmo) p.ammo--
+
+  // Spin-up: this shot brings the next one closer.
+  const spinMax = w.special?.spinMax ?? 0
+  if (spinMax > 0) {
+    p.spin = Math.min(spinMax, p.spin + spinMax / (rate * SPIN_TIME))
+    p.spinTimer = SPIN_GRACE
+  }
 
   const baseAngle = Math.atan2(p.facingZ, p.facingX)
   let damage = effectiveDamage(world)
@@ -123,8 +142,12 @@ export function updateWeapons(
   // Spawn along the aim (not the pellet direction) so the fan opens from the muzzle.
   const fan = w.pellets > 1 ? (w.pelletFanDeg * DEG) / (w.pellets - 1) : 0
   const akimbo = sp?.akimbo === true
+  // Bipod: standing still (this step's move is already done) the shots are tighter.
+  const still = p.x === p.prevX && p.z === p.prevZ
+  const spreadDeg = w.spreadDeg * (still ? 1 - (sp?.stillSpreadCut ?? 0) : 1)
+  const tracer = sp !== undefined && sp.tracerEvery > 0 && p.shots % sp.tracerEvery === 0
   for (let k = 0; k < w.pellets; k++) {
-    const spread = w.spreadDeg > 0 ? world.rng.range(-w.spreadDeg, w.spreadDeg) * DEG : 0
+    const spread = spreadDeg > 0 ? world.rng.range(-spreadDeg, spreadDeg) * DEG : 0
     // Akimbo: the bullets leave side by side (one per pistol), same direction.
     const side = akimbo ? (k - (w.pellets - 1) / 2) * AKIMBO_GAP : 0
     const angle = baseAngle + (akimbo ? 0 : (k - (w.pellets - 1) / 2) * fan) + spread
@@ -146,8 +169,15 @@ export function updateWeapons(
     if (pr) {
       pr.shock = shock
       pr.crit = crit
+      if (tracer) {
+        pr.tracer = true
+        pr.pierceLeft += TRACER_PIERCE
+        pr.burnTime = TRACER_BURN_TIME
+        pr.burnShare = TRACER_BURN_SHARE
+      }
     }
   }
+  if (sp?.barrelFire) barrelFire(world)
   // Railgun: the shot leaves a burning trail along its whole path.
   if (sp?.railTrail) {
     const x0 = p.x + p.facingX * w.spawnOffset
@@ -160,6 +190,7 @@ export function updateWeapons(
       t.x1 = x0 + p.facingX * len
       t.z1 = z0 + p.facingZ * len
       t.timer = RAIL_TRAIL_TIME
+      t.glow = 1
     }
     world.trailCursor = (world.trailCursor + 1) % world.trails.length
   }
@@ -198,6 +229,45 @@ function updateSmgMods(world: World, dt: number): void {
       p.stormTimer = STORM_TIME
     }
   }
+}
+
+/** LMG timers: the spin-up is lost a moment after the last shot; time to the next line of fire. */
+function updateLmgMods(world: World, dt: number): void {
+  const p = world.player
+  if (p.barrelTimer > 0) p.barrelTimer = Math.max(0, p.barrelTimer - dt)
+  if (p.spinTimer > 0) p.spinTimer = Math.max(0, p.spinTimer - dt)
+  if (p.spinTimer === 0 || !world.weapon.special?.spinMax) p.spin = 0
+}
+
+/**
+ * Burning barrel: a line of fire on the ground along the aim. Holding the same line only keeps it
+ * alight, so a long burst uses one trail; sweeping lays a new one every `BARREL_FIRE_EVERY` s.
+ */
+function barrelFire(world: World): void {
+  const p = world.player
+  const x0 = p.x + p.facingX * world.weapon.spawnOffset
+  const z0 = p.z + p.facingZ * world.weapon.spawnOffset
+  const own = world.trails[p.barrelTrail]
+  if (own && own.timer > 0) {
+    const dot = ((own.x1 - own.x0) * p.facingX + (own.z1 - own.z0) * p.facingZ) / BARREL_FIRE_REACH
+    if (Math.hypot(own.x0 - x0, own.z0 - z0) < BARREL_SAME_POS && dot > BARREL_SAME_DOT) {
+      own.timer = BARREL_FIRE_TIME
+      return
+    }
+  }
+  if (p.barrelTimer > 0) return
+  p.barrelTimer = BARREL_FIRE_EVERY
+  p.barrelTrail = world.trailCursor
+  const t = world.trails[world.trailCursor]
+  if (t) {
+    t.x0 = x0
+    t.z0 = z0
+    t.x1 = x0 + p.facingX * BARREL_FIRE_REACH
+    t.z1 = z0 + p.facingZ * BARREL_FIRE_REACH
+    t.timer = BARREL_FIRE_TIME
+    t.glow = BARREL_FIRE_GLOW
+  }
+  world.trailCursor = (world.trailCursor + 1) % world.trails.length
 }
 
 /**
@@ -304,6 +374,8 @@ export function fireProjectile(
   proj.burnShare = w.special?.burnShare ?? 0
   proj.burnSpread = w.special?.burnSpread ?? false
   proj.burnBlast = damage * (w.special?.burnBlastMul ?? 0)
+  proj.slowShare = w.special?.slowShare ?? 0
+  proj.tracer = false
   proj.bounceLeft = w.special?.ricochet ?? 0
   proj.hpShare = w.special?.hpShare ?? 0
   proj.crit = false

@@ -64,9 +64,16 @@ export function updateEnemies(world: World, dt: number): void {
       if (kb * decay < KB_STOP) e.kbX = e.kbZ = 0
       if (kb > KB_STUN) continue
     }
+    // Suppressing fire (LMG mod): walks slower for a while.
+    let slow = 1
+    if (e.slowTimer > 0) {
+      e.slowTimer -= dt
+      if (e.slowTimer > 0) slow = 1 - e.slowShare
+      else e.slowTimer = e.slowShare = 0
+    }
     // Attacking bosses stand their ground (still separated below).
     if (e.attack !== 0) continue
-    const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1)
+    const kindStep = step * (enemyKinds[e.kind]?.speedMul ?? 1) * slow
     const x = e.x
     const z = e.z
     walk(world, e, kindStep, dt)

@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { dailyBoxPool } from '../core/boxPool'
+import { modsFor } from './weaponMods'
 import { slotOf, weaponById, weaponIndex, weaponList } from './weapons'
 
 describe('second weapon set', () => {
@@ -26,7 +28,14 @@ describe('second weapon set', () => {
   test('slots follow the class', () => {
     expect(slotOf(weaponById('m1911'))).toBe(1)
     expect(slotOf(weaponById('revolver'))).toBe(1)
-    for (const id of ['ak47', 'scar', 'uzi', 'shotgun_tactical', 'shotgun_short', 'springfield'] as const)
+    for (const id of [
+      'ak47',
+      'scar',
+      'uzi',
+      'shotgun_tactical',
+      'shotgun_short',
+      'springfield',
+    ] as const)
       expect(slotOf(weaponById(id))).toBe(0)
   })
 
@@ -52,5 +61,19 @@ describe('second weapon set', () => {
     // Between the knife and the katana.
     expect(c.fireRate).toBeGreaterThan(weaponById('katana').fireRate)
     expect(c.damage).toBeGreaterThan(weaponById('knife').damage)
+  })
+
+  test('M60: light machine gun, 60 rounds, primary, appended, enters the box', () => {
+    const w = weaponById('m60')
+    expect(w.weaponClass).toBe('lmg')
+    expect(w.magSize).toBe(60)
+    expect(slotOf(w)).toBe(0)
+    expect(weaponIndex('m60')).toBe(17)
+    expect(modsFor(w)).toHaveLength(10)
+    // The slowest reload of all.
+    expect(w.reloadTime).toBe(4.5)
+    for (const o of weaponList) if (o.id !== 'm60') expect(o.reloadTime).toBeLessThan(w.reloadTime)
+    const days = Array.from({ length: 60 }, (_, d) => dailyBoxPool(20000 + d))
+    expect(days.some((pool) => pool.some((e) => e.weapon === 'm60'))).toBe(true)
   })
 })

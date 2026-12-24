@@ -2890,6 +2890,8 @@ button {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  /* Always at the bottom of the screen, also when the rewards do not fill the height (PC). */
+  margin-top: auto;
   gap: calc(12 * var(--u));
 }
 
@@ -2899,16 +2901,31 @@ button {
   opacity: 0.7;
 }
 
+/* Both as wide as the longer text. */
 .summary-buttons {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: calc(10 * var(--u));
   margin-left: auto;
 }
 
 .summary-buttons > button {
-  width: auto;
+  width: 100%;
   min-width: calc(150 * var(--u));
   margin: 0;
+}
+
+/*
+ * The same visible height: the yellow edge goes inside the button, and the grey one has none (its
+ * dark edge vanished into the background, so it looked shorter).
+ */
+.summary-buttons > .hud-button--primary {
+  box-shadow: inset 0 calc(-3 * var(--u)) 0 var(--gold-dark);
+}
+
+.summary-buttons > .hud-button--ghost {
+  box-shadow: none;
 }
 
 /* Phones in landscape: the tiles go up beside the title, the rewards take the height left. */

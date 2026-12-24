@@ -100,9 +100,12 @@ const CLASS_LOOKS: Partial<Record<WeaponClass, ShotLook>> = {
   pistol: { color: 0xffe9a0, width: 0.08, length: 0.35 },
   rifle: { color: 0xffe066, width: 0.09, length: 0.55 },
   smg: { color: 0xfff3a0, width: 0.07, length: 0.4 },
+  lmg: { color: 0xffc94a, width: 0.1, length: 0.6 },
   shotgun: { color: 0xff8a2a, width: 0.22, length: 0.3 },
   sniper: { color: 0xe8f6ff, width: 0.08, length: 1.1 },
 }
+/** Tracer rounds (LMG mod): long and red-hot. */
+const TRACER_LOOK: ShotLook = { color: 0xff5a1a, width: 0.13, length: 1.1 }
 /** Look by projectile weapon index (`weaponList` index, -1 = turret). */
 const SHOT_LOOKS: readonly ShotLook[] = weaponList.map(
   (w) => CLASS_LOOKS[w.weaponClass] ?? TURRET_LOOK,
@@ -505,7 +508,7 @@ export function createGameRenderer(
       for (let i = 0; i < pool.length; i++) {
         const pr = pool[i]
         if (!pr?.active) continue
-        const look = SHOT_LOOKS[pr.weapon] ?? TURRET_LOOK
+        const look = pr.tracer ? TRACER_LOOK : (SHOT_LOOKS[pr.weapon] ?? TURRET_LOOK)
         dummy.position.set(
           pr.prevX + (pr.x - pr.prevX) * alpha,
           PROJECTILE_HEIGHT,

@@ -230,6 +230,16 @@ export type ModId =
   | 'cutlass_shock'
   | 'cutlass_momentum'
   | 'cutlass_crew'
+  | 'lmg_belt'
+  | 'lmg_bipod'
+  | 'lmg_heavy_ammo'
+  | 'lmg_double_belt'
+  | 'lmg_suppress'
+  | 'lmg_reload'
+  | 'lmg_tracer'
+  | 'lmg_spin'
+  | 'lmg_endless'
+  | 'lmg_barrel'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
@@ -396,6 +406,42 @@ const pistolMods: readonly ModDef[] = [
   },
 ]
 
+/** Suppressing fire: seconds a hit slows a zombie (bosses: half the slow). */
+export const SLOW_TIME = 1.5
+/** Tracer rounds: zombies a tracer goes through, and the fire it sets. */
+export const TRACER_PIERCE = 2
+export const TRACER_BURN_TIME = 3
+export const TRACER_BURN_SHARE = 0.04
+/** Spin-up: seconds of fire to reach the full bonus, and without a shot to lose it. */
+export const SPIN_TIME = 2.5
+export const SPIN_GRACE = 0.3
+/**
+ * Burning barrel: length (m) and seconds of the line of fire, seconds between two new lines. While
+ * the player holds the same line (moved less than `BARREL_SAME_POS` m, turned less than about 6
+ * degrees) it is only kept alight.
+ */
+export const BARREL_FIRE_REACH = 14
+export const BARREL_FIRE_TIME = 2
+export const BARREL_FIRE_EVERY = 0.2
+/** How bright its fire is drawn (1 = railgun): several lines overlap when sweeping. */
+export const BARREL_FIRE_GLOW = 0.3
+export const BARREL_SAME_POS = 0.5
+export const BARREL_SAME_DOT = 0.995
+
+/** Light machine guns (M60): a huge magazine and a fire rate that climbs (list: UPGRADES.md). */
+const lmgMods: readonly ModDef[] = [
+  { id: 'lmg_belt', level: 5, effect: { magMul: 1.5 } },
+  { id: 'lmg_bipod', level: 10, effect: { special: { stillSpreadCut: 0.5 } } },
+  { id: 'lmg_heavy_ammo', level: 15, effect: { damageMul: 1.25 } },
+  { id: 'lmg_double_belt', level: 20, effect: { magMul: 1.5 } },
+  { id: 'lmg_suppress', level: 25, effect: { special: { slowShare: 0.3 } } },
+  { id: 'lmg_reload', level: 30, effect: { reloadMul: 0.65 } },
+  { id: 'lmg_tracer', level: 35, effect: { special: { tracerEvery: 5 } } },
+  { id: 'lmg_spin', level: 40, effect: { special: { spinMax: 0.6 } } },
+  { id: 'lmg_endless', level: 45, effect: { special: { stormEvery: 150 } } },
+  { id: 'lmg_barrel', level: 50, effect: { special: { barrelFire: true } } },
+]
+
 /** Knife: piercing and speed. */
 const knifeMods: readonly ModDef[] = [
   { id: 'knife_pierce', level: 10, effect: { special: { stabChance: 0.3 } } },
@@ -523,13 +569,19 @@ export const classMods: Partial<Record<WeaponClass, readonly ModDef[]>> = {
   smg: smgMods,
   sniper: sniperMods,
   pistol: pistolMods,
+  lmg: lmgMods,
 }
 
 /** Every mod, in a fixed order: its index is the checksum id (append, never reorder). */
 export const modList: readonly ModDef[] = [
-  ...Object.values(classMods).flat(),
+  ...rifleMods,
+  ...shotgunMods,
+  ...smgMods,
+  ...sniperMods,
+  ...pistolMods,
   ...Object.values(weaponOwnMods).flat(),
-] as ModDef[]
+  ...lmgMods,
+]
 
 export function getMod(id: string): ModDef | undefined {
   return modList.find((m) => m.id === id)
@@ -610,6 +662,11 @@ const NO_SPECIAL: WeaponSpecial = {
   slamEvery: 0,
   lifeStealChance: 0,
   crewChance: 0,
+  stillSpreadCut: 0,
+  slowShare: 0,
+  tracerEvery: 0,
+  spinMax: 0,
+  barrelFire: false,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */

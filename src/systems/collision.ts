@@ -9,6 +9,7 @@ import {
   SHOCK_ARCS,
   SHOCK_RANGE,
   SHOCK_STUN,
+  SLOW_TIME,
 } from '../data/weaponMods'
 import { ignite, pushBurst, queueBurst } from './burn'
 import { enemyRadius, maxEnemyRadius } from './enemies'
@@ -215,7 +216,7 @@ export function damageEnemy(world: World, e: Enemy, amount: number): void {
   }
 }
 
-/** Shotgun mods on a zombie that survived the hit: Brutal kick push and fire. */
+/** Mods on a zombie that survived the hit: Brutal kick push, Suppressing fire and fire. */
 function hitEffects(pr: Projectile, e: Enemy): void {
   if (pr.knockback > 0) {
     const kind = enemyKinds[e.kind]
@@ -226,6 +227,12 @@ function hitEffects(pr: Projectile, e: Enemy): void {
       e.kbX = pr.vx * push
       e.kbZ = pr.vz * push
     }
+  }
+  if (pr.slowShare > 0) {
+    // Bosses only lose half of it.
+    const share = enemyKinds[e.kind]?.boss ? pr.slowShare / 2 : pr.slowShare
+    e.slowShare = Math.max(e.slowShare, share)
+    e.slowTimer = SLOW_TIME
   }
   if (pr.burnTime > 0) ignite(e, pr.burnTime, pr.burnShare, pr.burnSpread, pr.burnBlast)
 }

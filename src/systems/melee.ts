@@ -219,6 +219,7 @@ function fireWave(world: World, w: WeaponDef, damage: number): void {
     t.x1 = p.x + p.swingX * reach
     t.z1 = p.z + p.swingZ * reach
     t.timer = WAVE_FIRE_TIME
+    t.glow = 1
   }
   world.trailCursor = (world.trailCursor + 1) % world.trails.length
 }

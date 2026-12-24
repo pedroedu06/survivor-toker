@@ -16,6 +16,7 @@ import {
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import crateUrl from '../../art/props/ammo_crate.glb?url'
 import type { World } from '../core/world'
 import { BOX_ROLL_TIME } from '../data/box'
@@ -287,7 +288,7 @@ const axisY = new Vector3(0, 1, 0)
  * Weapon files are +Y up with the barrel toward +Z; guns are thin along X, knife/axe along Y.
  */
 function prizeModel(id: WeaponId, t: WeaponTemplate): Object3D {
-  const model = t.root.clone(true)
+  const model = cloneSkinned(t.root)
   model.quaternion.setFromAxisAngle(axisY, Math.PI / 2)
   if (MELEE.has(id)) model.quaternion.premultiply(turn.setFromAxisAngle(axisX, Math.PI / 2))
   model.updateMatrixWorld(true)

@@ -409,6 +409,31 @@ export const strings = {
         name: 'Terremoto',
         desc: 'Dano ×2 e todo golpe solta uma onda de choque que atordoa a área',
       },
+      lmg_belt: { name: 'Fita de munição', desc: '+50% de balas (60 → 90)' },
+      lmg_bipod: { name: 'Bipé', desc: '−50% de dispersão enquanto você está parado' },
+      lmg_heavy_ammo: { name: 'Munição pesada', desc: '+25% de dano' },
+      lmg_double_belt: {
+        name: 'Fita dupla',
+        desc: '+50% de balas (90 → 135 com a Fita de munição)',
+      },
+      lmg_suppress: {
+        name: 'Fogo de supressão',
+        desc: 'Zumbi atingido fica 30% mais lento por 1,5 s (chefes: 15%)',
+      },
+      lmg_reload: { name: 'Recarga tática', desc: 'Recarrega 35% mais rápido' },
+      lmg_tracer: {
+        name: 'Balas traçantes',
+        desc: 'A cada 5 tiros, uma bala atravessa 2 zumbis e põe fogo neles',
+      },
+      lmg_spin: {
+        name: 'Giro',
+        desc: 'A cadência sobe até +60% enquanto você atira e volta ao normal quando para',
+      },
+      lmg_endless: { name: 'Fita sem fim', desc: 'A cada 150 abates, 5 s sem gastar munição' },
+      lmg_barrel: {
+        name: 'Cano em brasa',
+        desc: 'A rajada deixa uma linha de fogo no chão, que queima quem passa',
+      },
       cutlass_steal: {
         name: 'Roubo de vida',
         desc: '15% de chance de curar 2 de vida a cada acerto',
@@ -471,12 +496,14 @@ export const strings = {
     shotgun_short: 'Cano curto',
     springfield: 'Springfield M1903',
     cutlass: 'Sabre do pirata',
+    m60: 'M60',
   } as Record<string, string>,
   /** Weapon class (type) labels. */
   weaponClasses: {
     pistol: 'Pistola',
     rifle: 'Fuzil',
     smg: 'Submetralhadora',
+    lmg: 'Metralhadora leve',
     shotgun: 'Escopeta',
     sniper: 'Sniper',
     melee: 'Corpo a corpo',

@@ -36,6 +36,7 @@ export const WEAPON_TIER: Record<WeaponId, ItemRarity | null> = {
   sniper: 'epic',
   scar: 'legendary',
   cutlass: 'legendary',
+  m60: 'legendary',
 }
 
 /** Wallet coins to buy a weapon, by its tier. */

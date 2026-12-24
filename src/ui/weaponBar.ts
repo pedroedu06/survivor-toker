@@ -37,6 +37,7 @@ const MODEL_LENGTH: Record<string, number> = {
   katana: 0.583,
   axe: 0.498,
   cutlass: 0.475,
+  m60: 0.636,
 }
 
 /** [provisional] How much of the real size difference shows (1 = true scale, 0 = all equal). */
