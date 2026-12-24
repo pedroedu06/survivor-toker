@@ -135,7 +135,7 @@ All playable characters share the same ~1.0 m height, `TrooperRig` bone hierarch
 
 Preview lineups: `art/previews/gemini/playable_lineup.png` (first 4), `art/previews/gemini/playable_lineup_all6.png` (all 6).
 
-In the game (2026-12-19): Trooper, Ninja, Cowboy, Pirate, Mystic and Miner are loaded by `render/characters.ts` (`players` map, Trooper as fallback), with lobby clips and weapon per model in `LOBBY_ANIMATIONS` (`src/data/lobby.ts`). The Mystic's `hand_card` / `hand_puff_*` and the Miner's `hand_bomb` bones rest at scale 0 (`HAND_PROP` in `prepareCharacter`), so only their lobby clips show them.
+In the game (2026-12-19): Trooper, Ninja, Cowboy, Pirate, Mystic, Miner and Rambo (id `gunner`, since 2026-12-24) are loaded by `render/characters.ts` (`players` map, Trooper as fallback), with lobby clips and weapon per model in `LOBBY_ANIMATIONS` (`src/data/lobby.ts`). The Mystic's `hand_card` / `hand_puff_*` and the Miner's `hand_bomb` bones rest at scale 0 (`HAND_PROP` in `prepareCharacter`), so only their lobby clips show them.
 
 | Character | Files | Mesh | Tris | Mats | GLB | Lobby weapon | Custom lobby clips (24 fps) |
 |---|---|---|---|---|---|---|---|

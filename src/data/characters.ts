@@ -2,10 +2,25 @@ import { type PlayerDef, player } from './player'
 import { bombUlt, bulletsUlt, burstUlt, cardsUlt, dashUlt, spinUlt, type UltDef } from './ults'
 import type { WeaponClass, WeaponId } from './weapons'
 
-export type CharacterId = 'soldier' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner' | 'locked6'
+export type CharacterId =
+  | 'soldier'
+  | 'ninja'
+  | 'cowboy'
+  | 'pirate'
+  | 'mystic'
+  | 'miner'
+  | 'gunner'
+  | 'locked7'
 
 /** 3D model of a character (`render/characters.ts` loads one `_game.glb` per model). */
-export type CharacterModel = 'trooper' | 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner'
+export type CharacterModel =
+  | 'trooper'
+  | 'ninja'
+  | 'cowboy'
+  | 'pirate'
+  | 'mystic'
+  | 'miner'
+  | 'rambo'
 
 /** [provisional] Passive special bonus for a character (damage bonus on weapon classes). */
 export type CharacterSpecial = {
@@ -42,7 +57,7 @@ export const LOCKED_CHARACTER_PRICE = 1000
 
 /**
  * [provisional] Playable roster shown in the lobby Personagens tab. Append only: the index goes
- * into the checksum (`characterIndex`), so ninja/cowboy/pirate/mystic/miner took the slots of locked1-5.
+ * into the checksum (`characterIndex`), so ninja/cowboy/pirate/mystic/miner/gunner took the slots of locked1-6.
  */
 export const CHARACTERS: readonly CharacterDef[] = [
   {
@@ -142,7 +157,24 @@ export const CHARACTERS: readonly CharacterDef[] = [
     model: 'miner',
   },
   {
-    id: 'locked6',
+    id: 'gunner',
+    // [provisional] The user has not picked his name yet (`rambo` is only the model's file name).
+    name: 'Rambo',
+    available: true,
+    unlockPrice: LOCKED_CHARACTER_PRICE,
+    role: 'Metralhador',
+    description: 'Um exército de um homem só. Enquanto tiver fita, a horda não passa.',
+    playerDef: player,
+    special: {
+      name: 'Dedo pesado',
+      description: '+30% de dano com metralhadoras leves',
+      damageBonus: { classes: ['lmg'], increased: 0.3 },
+    },
+    ult: null,
+    model: 'rambo',
+  },
+  {
+    id: 'locked7',
     name: '???',
     available: false,
     unlockPrice: LOCKED_CHARACTER_PRICE,

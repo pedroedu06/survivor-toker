@@ -85,6 +85,13 @@ export const LOBBY_ANIMATIONS: Record<CharacterModel, LobbyAnimation> = {
     fallbackLoop: 'idle',
     oneShots: ['lobby_dynamite'],
   },
+  rambo: {
+    // The one-shot plays with the gun's own `m60_lobby_belt` (feed cover and ammo belt).
+    weapon: 'm60',
+    loop: 'lobby_idle',
+    fallbackLoop: 'idle',
+    oneShots: ['lobby_belt'],
+  },
 }
 
 /** Seconds between the one-shots, random in this range. */

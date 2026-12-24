@@ -115,7 +115,7 @@ describe('ult charge', () => {
     expect(world.player.ultCharge).toBe(0)
     expect(world.player.ultActive).toBe(false)
     expect(world.ultShots.some((s) => s.active)).toBe(false)
-    const none = ultWorld('locked6')
+    const none = ultWorld('locked7')
     run(none, 0.1, press())
     expect(canUlt(none)).toBe(false)
     expect(none.player.ultUses).toBe(0)

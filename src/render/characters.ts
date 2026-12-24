@@ -24,6 +24,7 @@ import minerUrl from '../../art/characters/miner_game.glb?url'
 import mysticUrl from '../../art/characters/mystic_game.glb?url'
 import ninjaUrl from '../../art/characters/ninja_game.glb?url'
 import pirateUrl from '../../art/characters/pirate_game.glb?url'
+import ramboUrl from '../../art/characters/rambo_game.glb?url'
 import trooperUrl from '../../art/characters/trooper_base_game.glb?url'
 import knightUrl from '../../art/characters/zombie_knight_game.glb?url'
 import walkerUrl from '../../art/characters/zombie_walker_game.glb?url'
@@ -74,6 +75,7 @@ export const CHARACTER_URLS: readonly string[] = [
   pirateUrl,
   mysticUrl,
   minerUrl,
+  ramboUrl,
   walkerUrl,
   knightUrl,
   bundleUrl,
@@ -90,26 +92,39 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
       console.error(`Character model failed to load: ${url}`, e)
       return null
     })
-  const [trooper, walker, knight, weapons, boss, ninja, cowboy, pirate, mystic, miner, bundle] =
-    await Promise.all([
-      loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
-      loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
-      loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
-      loadWeaponAssets(progress).catch((e: unknown) => {
-        console.error('Weapon models failed to load', e)
-        return new Map<WeaponId, WeaponTemplate>()
-      }),
-      loadBossAssets(progress).catch((e: unknown) => {
-        console.error('Boss models failed to load', e)
-        return null
-      }),
-      optional(ninjaUrl),
-      optional(cowboyUrl),
-      optional(pirateUrl),
-      optional(mysticUrl),
-      optional(minerUrl),
-      optional(bundleUrl),
-    ])
+  const [
+    trooper,
+    walker,
+    knight,
+    weapons,
+    boss,
+    ninja,
+    cowboy,
+    pirate,
+    mystic,
+    miner,
+    rambo,
+    bundle,
+  ] = await Promise.all([
+    loader.loadAsync(trooperUrl, onFile(progress, trooperUrl)),
+    loader.loadAsync(walkerUrl, onFile(progress, walkerUrl)),
+    loader.loadAsync(knightUrl, onFile(progress, knightUrl)),
+    loadWeaponAssets(progress).catch((e: unknown) => {
+      console.error('Weapon models failed to load', e)
+      return new Map<WeaponId, WeaponTemplate>()
+    }),
+    loadBossAssets(progress).catch((e: unknown) => {
+      console.error('Boss models failed to load', e)
+      return null
+    }),
+    optional(ninjaUrl),
+    optional(cowboyUrl),
+    optional(pirateUrl),
+    optional(mysticUrl),
+    optional(minerUrl),
+    optional(ramboUrl),
+    optional(bundleUrl),
+  ])
   const player = prepareCharacter(trooper)
   const players = new Map<CharacterModel, CharacterTemplate>([['trooper', player]])
   for (const [model, gltf] of [
@@ -118,6 +133,7 @@ export async function loadCharacterAssets(progress?: FileProgress): Promise<Char
     ['pirate', pirate],
     ['mystic', mystic],
     ['miner', miner],
+    ['rambo', rambo],
   ] as const) {
     if (gltf) players.set(model, shareWeaponClips(prepareCharacter(gltf), player))
   }

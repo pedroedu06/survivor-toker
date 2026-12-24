@@ -13,15 +13,15 @@ describe('characters data', () => {
     expect(def?.available).toBe(true)
   })
 
-  it('has 5 characters for sale and 1 locked placeholder', () => {
-    for (const id of ['ninja', 'cowboy', 'pirate', 'mystic', 'miner']) {
+  it('has 6 characters for sale and 1 locked placeholder', () => {
+    for (const id of ['ninja', 'cowboy', 'pirate', 'mystic', 'miner', 'gunner']) {
       const def = CHARACTERS.find((c) => c.id === id)
       expect(def?.available).toBe(true)
       expect(def?.unlockPrice).toBe(1000)
       expect(def?.special?.damageBonus.increased).toBeCloseTo(0.3)
     }
     const locked = CHARACTERS.filter((c) => !c.available)
-    expect(locked.map((c) => c.id)).toEqual(['locked6'])
+    expect(locked.map((c) => c.id)).toEqual(['locked7'])
   })
 
   it('keeps the checksum order (append only)', () => {
@@ -32,7 +32,8 @@ describe('characters data', () => {
       'pirate',
       'mystic',
       'miner',
-      'locked6',
+      'gunner',
+      'locked7',
     ])
   })
 

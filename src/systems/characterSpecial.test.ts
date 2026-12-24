@@ -10,6 +10,7 @@ import {
   cutlass,
   katana,
   knife,
+  m60,
   pistol,
   revolver,
   shotgun,
@@ -29,7 +30,7 @@ const soldierDef = getCharacter('soldier')
 if (!soldierDef) throw new Error('missing soldier definition')
 const soldier = soldierDef
 
-function def(id: 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner') {
+function def(id: 'ninja' | 'cowboy' | 'pirate' | 'mystic' | 'miner' | 'gunner') {
   const d = getCharacter(id)
   if (!d) throw new Error(`missing ${id}`)
   return d
@@ -58,6 +59,14 @@ describe('new characters specials (+30%)', () => {
   test('miner: axe only', () => {
     expect(mult('miner', axe)).toBeCloseTo(1.3)
     expect(mult('miner', katana)).toBe(1)
+  })
+
+  test('gunner: light machine guns only', () => {
+    expect(mult('gunner', m60)).toBeCloseTo(1.3)
+    expect(mult('gunner', assaultRifle)).toBe(1)
+    expect(mult('gunner', pistol)).toBe(1)
+    // Ryan's bonus is for rifles, not for these.
+    expect(characterMultiplier(createWorld({ weapon: m60, character: soldier }))).toBe(1)
   })
 
   test('pirate: every shotgun and his cutlass', () => {
@@ -126,7 +135,7 @@ describe('character special', () => {
     expect(replay.world.character?.id).toBe('soldier')
     expect(replay.matches).toBe(true)
 
-    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked6' }))).toThrow()
+    expect(() => parseRunText(JSON.stringify({ ...log, character: 'locked7' }))).toThrow()
     expect(() => parseRunText(JSON.stringify({ ...log, character: 'ghost' }))).toThrow()
   })
 })

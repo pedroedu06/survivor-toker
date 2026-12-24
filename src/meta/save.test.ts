@@ -278,7 +278,7 @@ describe('character selection', () => {
   })
 
   test('locked or unknown character id falls back to default', () => {
-    expect(migrate({ version: 6, character: 'locked6' }).character).toBe('soldier')
+    expect(migrate({ version: 6, character: 'locked7' }).character).toBe('soldier')
     expect(migrate({ version: 6, character: 'ghost' }).character).toBe('soldier')
     expect(migrate({ version: 6, character: 42 }).character).toBe('soldier')
     expect(migrate({ version: 6, character: 'soldier' }).character).toBe('soldier')
@@ -297,7 +297,7 @@ describe('character selection', () => {
     const store = createMetaStore(tracked)
     await store.load()
     expect(selectedCharacter(store)).toBe('soldier')
-    expect(selectCharacter(store, 'locked6')).toBe(false)
+    expect(selectCharacter(store, 'locked7')).toBe(false)
     expect(selectCharacter(store, 'unknown' as CharacterId)).toBe(false)
     expect(writes).toBe(0)
     expect(selectCharacter(store, 'soldier')).toBe(true)
