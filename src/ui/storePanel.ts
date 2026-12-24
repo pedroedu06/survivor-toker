@@ -210,7 +210,7 @@ export function createStorePanel(
   const detailName = el('h3', 'store-detail-name', infoCol)
   const detailRarity = el('div', 'store-detail-rarity', infoCol)
   el('p', 'store-detail-desc', infoCol).textContent = t().chestDesc
-  const buyBtn = button('store-buy', infoCol, '', () => void buyChest())
+  const buyBtn = button('store-buy', infoCol, '', () => buyChest())
   el('span', 'store-buy-label', buyBtn).textContent = t().buy
   const buyPrice = el('span', 'store-buy-price', buyBtn)
   currencyIcon(buyPrice, 'gem')

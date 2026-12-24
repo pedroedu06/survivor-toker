@@ -200,6 +200,22 @@ function updateSmgMods(world: World, dt: number): void {
   }
 }
 
+/**
+ * The magazine is empty and a reload can start now. Automatic reload (user 2026-12-24) sends the
+ * same `reload` command as the button when this is true (`game.ts`), so runs replay exactly.
+ */
+export function needsReload(world: World): boolean {
+  const p = world.player
+  return (
+    world.weapon.kind !== 'melee' &&
+    p.ammo <= 0 &&
+    p.reloadTimer <= 0 &&
+    p.swapTimer <= 0 &&
+    !p.ultAiming &&
+    !world.debugAmmo
+  )
+}
+
 /** Starts a reload if the magazine is not full and none is in progress. */
 export function startReload(world: World): boolean {
   const p = world.player

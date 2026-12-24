@@ -8,8 +8,8 @@ import {
   DUPLICATE_COINS,
   DUPLICATE_GEMS,
 } from '../data/runReward'
-import { STARTER_WEAPONS, WEAPON_UNLOCK_RARITY, weaponPrice } from '../data/unlocks'
-import { weaponIds } from '../data/weapons'
+import { STARTER_WEAPONS, WEAPON_TIER, weaponPrice } from '../data/unlocks'
+import { type WeaponId, weaponIds } from '../data/weapons'
 import { chestRng } from './chestRoll'
 import { equipCard, equippedDeck, ownedCards, setUnlockAllCards } from './deck'
 import { equippedLoadout, setEquippedSlot } from './loadout'
@@ -43,7 +43,7 @@ describe('crate roll', () => {
     }
   })
 
-  test('right count, only weapons and cards of the rolled rarity, one mythic at most, sorted', () => {
+  test('right count, only common weapons and cards of the rolled rarity, one mythic at most, sorted', () => {
     const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']
     for (const rarity of CRATE_RARITIES) {
       const kinds = new Set<string>()
@@ -55,8 +55,9 @@ describe('crate roll', () => {
         expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
         for (const i of items) {
           kinds.add(i.kind)
-          expect(CRATE_RARITY_ODDS[rarity][i.rarity]).toBeGreaterThan(0)
-          if (i.kind === 'weapon') expect(WEAPON_UNLOCK_RARITY[i.weapon]).toBe(i.rarity)
+          const rolled = i.kind === 'weapon' ? WEAPON_TIER[i.weapon] : i.rarity
+          expect(CRATE_RARITY_ODDS[rarity][rolled ?? 'common']).toBeGreaterThan(0)
+          if (i.kind === 'weapon') expect(i.rarity).toBe('common')
         }
       }
       expect([...kinds].sort()).toEqual(['card', 'weapon'])
@@ -66,8 +67,10 @@ describe('crate roll', () => {
   test('the rates match the table', () => {
     const n = 20_000
     let commons = 0
-    for (let seed = 0; seed < n; seed++)
-      if (rollRunCrate('common', chestRng(seed))[0]?.rarity === 'common') commons++
+    for (let seed = 0; seed < n; seed++) {
+      const item = rollRunCrate('common', chestRng(seed))[0]
+      if (item?.kind === 'card' && item.rarity === 'common') commons++
+    }
     expect(commons / n).toBeCloseTo(0.55, 1)
   })
 
@@ -76,7 +79,7 @@ describe('crate roll', () => {
     for (const rarity of CRATE_RARITIES)
       for (let seed = 0; seed < 4000; seed++)
         for (const i of rollRunCrate(rarity, chestRng(seed)))
-          seen.add(i.kind === 'weapon' ? i.weapon : i.card)
+          seen.add(i.kind === 'card' ? i.card : i.weapon)
     const all = [...weaponIds.filter((id) => !STARTER_WEAPONS.includes(id)), ...cardIds]
     expect([...seen].sort()).toEqual([...all].sort())
   })
@@ -106,7 +109,7 @@ describe('opening a crate', () => {
     expect(again.data.walletGems).toBe(7)
     for (const i of items) {
       if (i.kind === 'weapon') expect(ownsWeapon(again, i.weapon)).toBe(true)
-      else expect(ownedCards(again)).toContain(i.card)
+      else if (i.kind === 'card') expect(ownedCards(again)).toContain(i.card)
     }
     await again.save({})
     const last = createMetaStore(backend)
@@ -127,7 +130,7 @@ describe('opening a crate', () => {
       queueCrate(fresh, 'hard', 100, 20_000, seed)
       const seen = new Set<string>()
       for (const i of openNextCrate(fresh)?.items ?? []) {
-        const id = i.kind === 'weapon' ? i.weapon : i.card
+        const id = i.kind === 'card' ? i.card : i.weapon
         expect(i.duplicateCoins > 0).toBe(seen.has(id))
         if (seen.has(id)) repeated++
         seen.add(id)
@@ -189,6 +192,12 @@ describe('owning weapons and cards', () => {
     expect(equippedLoadout(store)).toEqual(['ak47', 'pistol', 'knife'])
   })
 
+  test('weapon prices did not change when weapons became common', () => {
+    expect(['ak47', 'katana', 'sniper', 'scar'].map((id) => weaponPrice(id as WeaponId))).toEqual([
+      500, 1000, 1500, 2500,
+    ])
+  })
+
   test('only the starters are free', () => {
     for (const id of weaponIds) expect(weaponPrice(id) === 0).toBe(STARTER_WEAPONS.includes(id))
   })
@@ -222,6 +231,7 @@ describe('owning weapons and cards', () => {
     const s = migrate({
       version: 11,
       ownedWeapons: ['uzi', 'nope', 'uzi', 4],
+      ownedWeaponSkins: ['uzi:epic', 'uzi:rare', 'nope:epic', 'uzi:epic', 'uzi', 3],
       pendingCrates: [
         { rarity: 'epic', coins: 5.9, gems: -1, seed: 7 },
         { rarity: 'golden', coins: 5 },
@@ -229,6 +239,7 @@ describe('owning weapons and cards', () => {
       ],
     })
     expect(s.ownedWeapons).toEqual([...STARTER_WEAPONS, 'uzi'])
+    expect(s.ownedWeaponSkins).toEqual(['uzi:epic'])
     expect(s.pendingCrates).toEqual([{ rarity: 'epic', coins: 5, gems: 0, seed: 7 }])
   })
 })

@@ -15,7 +15,7 @@ import {
   sniper,
 } from '../data/weapons'
 import { applyDevCommands } from './dev'
-import { updateWeapons } from './weapons'
+import { needsReload, updateWeapons } from './weapons'
 
 /** A world in an active round (the gun only fires then), with the rifle unless told otherwise. */
 function armed(options: WorldOptions = {}): World {
@@ -79,6 +79,39 @@ describe('updateWeapons', () => {
     expect(world.player.reloadTimer).toBe(0)
     // Full again (it may already have fired the first shot of the new magazine).
     expect(world.player.ammo).toBeGreaterThanOrEqual(30)
+  })
+
+  test('needsReload: only with an empty magazine, once, and never while it cannot start', () => {
+    const world = armed()
+    const p = world.player
+    p.ammo = 14
+    expect(needsReload(world)).toBe(false)
+    p.ammo = 0
+    expect(needsReload(world)).toBe(true)
+    p.ultAiming = true
+    expect(needsReload(world)).toBe(false)
+    p.ultAiming = false
+    p.swapTimer = 0.1
+    expect(needsReload(world)).toBe(false)
+    p.swapTimer = 0
+    updateWeapons(world, FIXED_DT, needsReload(world))
+    expect(p.reloadTimer).toBeGreaterThan(0)
+    expect(needsReload(world)).toBe(false)
+    world.weapon = knife
+    p.reloadTimer = 0
+    expect(needsReload(world)).toBe(false)
+  })
+
+  test('automatic reload keeps the gun shooting, one magazine after the other', () => {
+    const world = armed()
+    let reloads = 0
+    for (let i = 0; i < 60 * 20; i++) {
+      const reload = needsReload(world)
+      if (reload) reloads++
+      updateWeapons(world, FIXED_DT, reload)
+    }
+    expect(reloads).toBeGreaterThan(1)
+    expect(world.player.shots).toBeGreaterThan(assaultRifle.magSize * 2)
   })
 
   test('reload is ignored with a full magazine', () => {

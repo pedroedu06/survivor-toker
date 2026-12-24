@@ -52,6 +52,7 @@ import type { TurretPlacement } from './render/turretsView'
 import { leaveRun, updateAftermath } from './systems/aftermath'
 import { activeUlt, ultReady } from './systems/ult'
 import { effectiveFireRate } from './systems/weaponStats'
+import { needsReload } from './systems/weapons'
 import { createHideOverlay } from './ui/hideOverlay'
 import { installHotkeys } from './ui/hotkeys'
 import { createHud, POTIONS } from './ui/hud'
@@ -122,6 +123,11 @@ export type GameOptions = {
    * tools, which then earn no XP.
    */
   addXp?(id: WeaponId, amount: number): void
+  /**
+   * Reload by itself when the magazine is empty (the settings screen will let the player turn it
+   * off). Left out: on.
+   */
+  autoReload?(): boolean
   /** Keeps the crate a finished run earned, to open in the lobby. Left out: no crates. */
   saveCrate?(difficulty: DifficultyId | null, round: number, kills: number): void
   /** Total XP a weapon has in the save, for the bars of the end screen. Left out: 0. */
@@ -603,6 +609,7 @@ export function createGame(options: GameOptions): Game {
       if (skip) state.skipIntermission = true
       quantizeInput(state)
     }
+    if (!replay && (options.autoReload?.() ?? true) && needsReload(world)) state.reload = true
     recorder.record(steps, state)
     stepWorld(world, state, dt)
     steps++

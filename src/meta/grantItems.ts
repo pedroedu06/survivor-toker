@@ -1,4 +1,5 @@
 import { DUPLICATE_COINS, DUPLICATE_GEMS } from '../data/runReward'
+import { weaponSkinId } from '../data/unlocks'
 import type { ChestItem } from './chestRoll'
 import type { MetaSave, MetaStore } from './save'
 
@@ -16,7 +17,7 @@ export type Grant = {
   coins: number
   gems: number
   /** Ownership with the new ones in, for the caller's single `store.save`. */
-  owned: Pick<MetaSave, 'ownedWeapons' | 'ownedCards'>
+  owned: Pick<MetaSave, 'ownedWeapons' | 'ownedCards' | 'ownedWeaponSkins'>
 }
 
 /**
@@ -27,21 +28,28 @@ export function grantItems(store: MetaStore, rolled: readonly ChestItem[]): Gran
   // Read from the save itself, not `ownsWeapon`: DEV unlock-all must not turn it all into coins.
   const ownedWeapons = [...store.data.ownedWeapons]
   const ownedCards = [...store.data.ownedCards]
+  const ownedWeaponSkins = [...store.data.ownedWeaponSkins]
+  /** Adds `id` to `list`. False if it was already there. */
+  const unlock = <T>(list: T[], id: T): boolean => {
+    if (list.includes(id)) return false
+    list.push(id)
+    return true
+  }
   let coins = 0
   let gems = 0
   const items = rolled.map((item): OpenedItem => {
-    const owned =
-      item.kind === 'weapon' ? ownedWeapons.includes(item.weapon) : ownedCards.includes(item.card)
-    if (!owned) {
-      if (item.kind === 'weapon') ownedWeapons.push(item.weapon)
-      else ownedCards.push(item.card)
-      return { ...item, duplicateCoins: 0, duplicateGems: 0 }
-    }
+    const isNew =
+      item.kind === 'weapon'
+        ? unlock(ownedWeapons, item.weapon)
+        : item.kind === 'card'
+          ? unlock(ownedCards, item.card)
+          : unlock(ownedWeaponSkins, weaponSkinId(item.weapon, item.rarity))
+    if (isNew) return { ...item, duplicateCoins: 0, duplicateGems: 0 }
     const duplicateCoins = DUPLICATE_COINS[item.rarity]
     const duplicateGems = DUPLICATE_GEMS[item.rarity]
     coins += duplicateCoins
     gems += duplicateGems
     return { ...item, duplicateCoins, duplicateGems }
   })
-  return { items, coins, gems, owned: { ownedWeapons, ownedCards } }
+  return { items, coins, gems, owned: { ownedWeapons, ownedCards, ownedWeaponSkins } }
 }

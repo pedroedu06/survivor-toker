@@ -223,6 +223,11 @@ export function createChestOpening(
         } else {
           art.innerHTML = SKIN_FALLBACK
         }
+      } else if (reward.kind === 'weaponSkin') {
+        // The weapon's own picture painted in the rarity color, with SKIN over it.
+        const paint = el('span', 'chest-open-weapon-skin', art)
+        paint.style.setProperty('--icon', `url("${weaponIconUrl(reward.weapon)}")`)
+        el('span', 'chest-open-skin-tag', art).textContent = t().skin
       } else {
         const img = el('img', 'chest-open-weapon-img', art)
         img.src = weaponIconUrl(reward.weapon)
@@ -246,6 +251,7 @@ export function createChestOpening(
       el('span', '', note).textContent = `+${reward.duplicateCoins}`
       currencyIcon(note, 'coin')
       if (gems > 0) {
+        note.classList.add('chest-open-refund--gems')
         el('span', 'chest-open-refund-gems', note).textContent = `+${gems}`
         currencyIcon(note, 'gem')
       }
@@ -321,6 +327,10 @@ export function createChestOpening(
     setText(hint, currentBox.lastHint ?? t().tapToBack)
 
     summaryGrid.replaceChildren()
+    summaryGrid.classList.toggle(
+      'chest-open-grid--refunds',
+      currentRewards.some((r) => !isCurrency(r) && !!r.duplicateCoins),
+    )
     currentRewards.forEach((reward, i) => {
       const mini = buildRewardCard(reward, true)
       mini.style.setProperty('--stagger', `${i * 60}ms`)

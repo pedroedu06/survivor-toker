@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { cardIds } from '../data/cards'
 import { DUPLICATE_COINS, DUPLICATE_GEMS } from '../data/runReward'
-import { type ChestDef, STORE_CHESTS } from '../data/store'
+import { type ChestDef, SKIN_RARITIES, type SkinRarity, STORE_CHESTS } from '../data/store'
+import { weaponSkinId } from '../data/unlocks'
 import { weaponIds } from '../data/weapons'
 import { createMetaStore, type MetaSave, memoryBackend } from './save'
 import { buyStoreChest } from './storeChest'
@@ -29,8 +30,21 @@ describe('store chests', () => {
     expect(again.data).toEqual(store.data)
     for (const i of items) {
       if (i.kind === 'weapon') expect(again.data.ownedWeapons).toContain(i.weapon)
-      else expect(again.data.ownedCards).toContain(i.card)
+      else if (i.kind === 'card') expect(again.data.ownedCards).toContain(i.card)
+      else expect(again.data.ownedWeaponSkins).toContain(weaponSkinId(i.weapon, i.rarity))
     }
+  })
+
+  test('a skin is not the weapon: getting one does not unlock the other', async () => {
+    let skins = 0
+    for (let seed = 0; seed < 20; seed++) {
+      const { store } = await storeWith({ walletGems: legendary.price })
+      const items = buyStoreChest(store, legendary, false, seed) ?? []
+      const guns = new Set(items.flatMap((i) => (i.kind === 'weapon' ? [i.weapon] : [])))
+      expect(store.data.ownedWeapons.length).toBe(3 + guns.size)
+      skins += store.data.ownedWeaponSkins.length
+    }
+    expect(skins).toBeGreaterThan(0)
   })
 
   test('without enough gems nothing changes, unless it is free (DEV)', async () => {
@@ -49,6 +63,9 @@ describe('store chests', () => {
         walletGems: legendary.price,
         ownedWeapons: [...weaponIds],
         ownedCards: [...cardIds],
+        ownedWeaponSkins: weaponIds.flatMap((w) =>
+          (Object.keys(SKIN_RARITIES) as SkinRarity[]).map((r) => weaponSkinId(w, r)),
+        ),
       })
       for (const i of buyStoreChest(store, legendary, false, seed) ?? []) {
         expect(i.duplicateCoins).toBe(DUPLICATE_COINS[i.rarity])

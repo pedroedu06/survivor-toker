@@ -17,7 +17,7 @@ import {
   modes,
 } from '../data/modes'
 import { CRATE_RARITIES } from '../data/runReward'
-import { STARTER_WEAPONS } from '../data/unlocks'
+import { isWeaponSkinId, STARTER_WEAPONS, type WeaponSkinId } from '../data/unlocks'
 import { isModLevel, type ModId, sanitizeEquippedMods } from '../data/weaponMods'
 import {
   defaultLoadout,
@@ -35,7 +35,7 @@ import type { PendingCrate } from './runCrate'
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 11
+export const SAVE_VERSION = 12
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -71,6 +71,8 @@ export type MetaSave = {
   bestRounds: Partial<Record<DifficultyId, number>>
   /** Weapons the player owns (starters always included; others from crates or bought). */
   ownedWeapons: WeaponId[]
+  /** Weapon skins the player owns (their looks are not made yet). */
+  ownedWeaponSkins: WeaponSkinId[]
   /** Crates of finished runs waiting to be opened in the lobby, oldest first. */
   pendingCrates: PendingCrate[]
 }
@@ -94,6 +96,7 @@ export function defaultSave(): MetaSave {
     difficulty: DEFAULT_DIFFICULTY,
     bestRounds: {},
     ownedWeapons: STARTER_WEAPONS.slice(),
+    ownedWeaponSkins: [],
     pendingCrates: [],
   }
 }
@@ -214,6 +217,8 @@ export function migrate(raw: unknown): MetaSave {
   out.bestRounds = migrateBestRounds(r.bestRounds)
   // v10 -> v11: `ownedWeapons` and `pendingCrates` added; older saves own only the starters.
   out.ownedWeapons = migrateOwnedWeapons(r.ownedWeapons)
+  // v11 -> v12: `ownedWeaponSkins` added; older saves have none.
+  out.ownedWeaponSkins = migrateOwnedWeaponSkins(r.ownedWeaponSkins)
   out.pendingCrates = migratePendingCrates(r.pendingCrates)
   return out
 }
@@ -227,6 +232,14 @@ function migrateOwnedWeapons(raw: unknown): WeaponId[] {
     if (def && !out.includes(def.id)) out.push(def.id)
   }
   return out
+}
+
+/** Known, unique weapon skin ids. */
+function migrateOwnedWeaponSkins(raw: unknown): WeaponSkinId[] {
+  if (!Array.isArray(raw)) return []
+  return [
+    ...new Set(raw.filter((v): v is WeaponSkinId => typeof v === 'string' && isWeaponSkinId(v))),
+  ]
 }
 
 /** Crates of a known rarity; bad amounts become 0. */

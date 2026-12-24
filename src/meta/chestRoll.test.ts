@@ -9,9 +9,10 @@ import {
   ITEM_RARITY_ORDER,
   type ItemRarity,
   MAX_MYTHIC_PER_CHEST,
+  SKIN_RARITIES,
   STORE_CHESTS,
 } from '../data/store'
-import { WEAPON_UNLOCK_RARITY } from '../data/unlocks'
+import { STARTER_WEAPONS, WEAPON_TIER } from '../data/unlocks'
 import { weaponIds } from '../data/weapons'
 import { type ChestReward, chestRng, rewardColor, rewardRank, rollChest } from './chestRoll'
 
@@ -48,7 +49,7 @@ describe('chestRoll', () => {
     }
   })
 
-  test('never rolls a rarity below the crate floor', () => {
+  test('never rolls a card or a weapon tier the crate cannot give', () => {
     const rng = createRng(314159)
     for (const id of CHEST_IDS) {
       const allowed = new Set<ItemRarity>(
@@ -57,7 +58,8 @@ describe('chestRoll', () => {
       for (let i = 0; i < 400; i++) {
         const items = rollChest(id, rng.next)
         for (const item of items) {
-          expect(allowed.has(item.rarity)).toBe(true)
+          const rolled = item.kind === 'weapon' ? WEAPON_TIER[item.weapon] : item.rarity
+          expect(allowed.has(rolled as ItemRarity)).toBe(true)
         }
       }
     }
@@ -74,8 +76,10 @@ describe('chestRoll', () => {
       const items = rollChest('chest_common', rng.next)
       for (const item of items) {
         total++
-        if (item.rarity === 'common') commonCount++
-        else if (item.rarity === 'rare') rareCount++
+        // A weapon is always common: count the tier that was rolled.
+        const rolled = item.kind === 'weapon' ? WEAPON_TIER[item.weapon] : item.rarity
+        if (rolled === 'common') commonCount++
+        else if (rolled === 'rare') rareCount++
       }
     }
 
@@ -128,7 +132,11 @@ describe('chestRoll', () => {
 
         if (item.kind === 'weapon') {
           expect(weaponSet.has(item.weapon)).toBe(true)
-          expect(WEAPON_UNLOCK_RARITY[item.weapon]).toBe(item.rarity)
+          expect(item.rarity).toBe('common')
+          expect(STARTER_WEAPONS).not.toContain(item.weapon)
+        } else if (item.kind === 'weaponSkin') {
+          expect(weaponSet.has(item.weapon)).toBe(true)
+          expect(Object.keys(SKIN_RARITIES)).toContain(item.rarity)
         } else {
           expect(cardSet.has(item.card)).toBe(true)
           expect(item.rarity).toBe(cardById(item.card).rarity)
@@ -136,7 +144,7 @@ describe('chestRoll', () => {
       }
     }
 
-    // No skins until they exist.
-    expect([...seenKinds].sort()).toEqual(['card', 'weapon'])
+    // Weapon skins, never character skins.
+    expect([...seenKinds].sort()).toEqual(['card', 'weapon', 'weaponSkin'])
   })
 })

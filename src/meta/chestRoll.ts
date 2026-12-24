@@ -8,15 +8,16 @@ import {
   ITEM_RARITY_ORDER,
   type ItemRarity,
   MAX_MYTHIC_PER_CHEST,
+  type SkinRarity,
 } from '../data/store'
-import { weaponsOfRarity } from '../data/unlocks'
-import type { WeaponId } from '../data/weapons'
+import { isSkinRarity, WEAPON_RARITY, weaponsOfTier } from '../data/unlocks'
+import { type WeaponId, weaponIds } from '../data/weapons'
 
-/** Everything an opening can show. The skins do not exist yet, so nothing rolls them. */
+/** Everything an opening can show. Nothing rolls character skins. */
 export type ChestReward =
   | { kind: 'weapon'; weapon: WeaponId; rarity: ItemRarity }
   | { kind: 'card'; card: CardId; rarity: ItemRarity }
-  | { kind: 'weaponSkin'; weapon: WeaponId; rarity: ItemRarity }
+  | { kind: 'weaponSkin'; weapon: WeaponId; rarity: SkinRarity }
   | { kind: 'characterSkin'; rarity: ItemRarity }
 
 function clampUnit(v: number): number {
@@ -44,8 +45,8 @@ function pickWeighted<T>(entries: readonly { item: T; weight: number }[], rng: (
   return lastPositive
 }
 
-/** What crates and chests roll today: weapons and deck cards. */
-export type ChestItem = Extract<ChestReward, { kind: 'weapon' | 'card' }>
+/** What crates and chests roll: weapons, deck cards and (store only) weapon skins. */
+export type ChestItem = Extract<ChestReward, { kind: 'weapon' | 'card' | 'weaponSkin' }>
 
 /** Seeded RNG for a store chest opening (uses core mulberry32, never Math.random). */
 export function chestRng(seed = Date.now()): () => number {
@@ -65,12 +66,13 @@ export function rewardColor(r: ChestReward): string {
 /**
  * Pure roll of `count` items, worst first (the best is revealed last). `rng` returns `[0, 1)`. Each
  * item rolls its rarity from `odds`, with at most `MAX_MYTHIC_PER_CHEST` mythics (after that the
- * other rarities keep their relative weights), then what it is.
+ * other rarities keep their relative weights), then what it is. `skins` lets weapon skins in.
  */
 export function rollItems(
   count: number,
   odds: Partial<Record<ItemRarity, number>>,
   rng: () => number,
+  skins = false,
 ): ChestItem[] {
   const all = ITEM_RARITY_ORDER.map((item) => ({ item, weight: odds[item] ?? 0 }))
   const noMythic = all.filter((e) => e.item !== 'mythic')
@@ -79,21 +81,33 @@ export function rollItems(
   for (let i = 0; i < count; i++) {
     const rarity = pickWeighted(mythics >= MAX_MYTHIC_PER_CHEST ? noMythic : all, rng)
     if (rarity === 'mythic') mythics++
-    items.push(rollItem(rarity, rng))
+    items.push(rollItem(rarity, rng, skins))
   }
   return items.sort((a, b) => rewardRank(a) - rewardRank(b))
 }
 
-/** A weapon or a card of `rarity`: even odds when both exist. */
-function rollItem(rarity: ItemRarity, rng: () => number): ChestItem {
-  const weapons = weaponsOfRarity(rarity)
+/**
+ * What a roll of `rarity` gives: a weapon of that tier, a card or a weapon skin of that rarity, even
+ * odds among the ones that exist. The weapon itself is always a common item.
+ */
+function rollItem(rarity: ItemRarity, rng: () => number, skins: boolean): ChestItem {
+  const weapons = weaponsOfTier(rarity)
   const cards = cardList.filter((c) => c.rarity === rarity)
-  const weapon = weapons.length > 0 && (cards.length === 0 || rng() < 0.5)
-  if (weapon) return { kind: 'weapon', weapon: pickFrom(weapons, rng), rarity }
+  const kinds: ChestItem['kind'][] = []
+  if (weapons.length > 0) kinds.push('weapon')
+  if (cards.length > 0) kinds.push('card')
+  if (skins && isSkinRarity(rarity)) kinds.push('weaponSkin')
+  const kind = pickFrom(kinds, rng)
+  if (kind === 'weapon') {
+    return { kind, weapon: pickFrom(weapons, rng), rarity: WEAPON_RARITY }
+  }
+  if (kind === 'weaponSkin' && isSkinRarity(rarity)) {
+    return { kind, weapon: pickFrom(weaponIds, rng), rarity }
+  }
   return { kind: 'card', card: pickFrom(cards, rng).id, rarity }
 }
 
-/** The items of a store chest. */
+/** The items of a store chest (with weapon skins). */
 export function rollChest(id: ChestId, rng: () => number): ChestItem[] {
-  return rollItems(CHEST_ITEM_COUNT[id], CHEST_RARITY_ODDS[id], rng)
+  return rollItems(CHEST_ITEM_COUNT[id], CHEST_RARITY_ODDS[id], rng, true)
 }

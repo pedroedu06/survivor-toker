@@ -35,6 +35,7 @@ describe('meta save migration', () => {
       difficulty: 'normal',
       bestRounds: {},
       ownedWeapons: ['assault_rifle', 'pistol', 'knife'],
+      ownedWeaponSkins: [],
       pendingCrates: [],
     })
   })
