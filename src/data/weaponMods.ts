@@ -240,6 +240,11 @@ export type ModId =
   | 'lmg_spin'
   | 'lmg_endless'
   | 'lmg_barrel'
+  | 'pickaxe_tip'
+  | 'pickaxe_ore'
+  | 'pickaxe_piercer'
+  | 'pickaxe_cavein'
+  | 'pickaxe_vein'
 
 /** What a mod does. Multipliers multiply (two x1.25 = x1.5625); missing = no change. */
 export type ModEffect = {
@@ -498,12 +503,22 @@ const cutlassMods: readonly ModDef[] = [
   { id: 'cutlass_crew', level: 50, effect: { damageMul: 2, special: { crewChance: 0.1 } } },
 ]
 
+/** Pickaxe: diamond, armor breaking and mining (user 2026-12-24). */
+const pickaxeMods: readonly ModDef[] = [
+  { id: 'pickaxe_tip', level: 10, effect: { damageMul: 1.4 } },
+  { id: 'pickaxe_ore', level: 20, effect: { special: { oreChance: 0.2 } } },
+  { id: 'pickaxe_piercer', level: 30, effect: { special: { armorDamageMul: 3 } } },
+  { id: 'pickaxe_cavein', level: 40, effect: { special: { slamEvery: 3 } } },
+  { id: 'pickaxe_vein', level: 50, effect: { special: { shardShare: 0.5, gemChance: 0.01 } } },
+]
+
 /** Melee weapons each have their own 5 mods (one every 10 levels), not one list per class. */
 export const weaponOwnMods: Partial<Record<WeaponId, readonly ModDef[]>> = {
   knife: knifeMods,
   katana: katanaMods,
   axe: axeMods,
   cutlass: cutlassMods,
+  pickaxe: pickaxeMods,
 }
 
 /** Knife piercing stab: extra reach (m) of the stab line, half width (m), zombies it adds. */
@@ -522,6 +537,11 @@ export const WAVE_FIRE_TIME = 1
 export const SLAM_RADIUS = 2.6
 export const QUAKE_RADIUS = 3.5
 export const SLAM_STUN = 1
+/** [provisional] Ore vein: a zombie that drops coins gives this many kills' worth of the round. */
+export const ORE_KILLS = 2
+/** [provisional] Diamond vein: fragments per zombie hit (nearest zombies) and their range (m). */
+export const SHARD_COUNT = 4
+export const SHARD_RANGE = 2.5
 /** Cutlass life steal: HP healed. */
 export const LIFE_STEAL_HP = 2
 /**
@@ -579,8 +599,12 @@ export const modList: readonly ModDef[] = [
   ...smgMods,
   ...sniperMods,
   ...pistolMods,
-  ...Object.values(weaponOwnMods).flat(),
+  ...knifeMods,
+  ...katanaMods,
+  ...axeMods,
+  ...cutlassMods,
   ...lmgMods,
+  ...pickaxeMods,
 ]
 
 export function getMod(id: string): ModDef | undefined {
@@ -667,6 +691,9 @@ const NO_SPECIAL: WeaponSpecial = {
   tracerEvery: 0,
   spinMax: 0,
   barrelFire: false,
+  oreChance: 0,
+  shardShare: 0,
+  gemChance: 0,
 }
 
 /** Two mods with the same special keep the stronger value (fire from 3 mods is not 3x fire). */

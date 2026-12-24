@@ -1,6 +1,7 @@
 import type { World } from '../core/world'
 import { deckIncreased } from '../data/cards'
 import { getWeaponUpgrade } from '../data/upgrades'
+import { activeRage } from './ult'
 
 /** Upgrade level bought for the equipped weapon. */
 export function weaponLevel(world: World, upgradeId: string): number {
@@ -27,7 +28,8 @@ export function characterMultiplier(world: World): number {
   return match ? 1 + bonus.increased : 1
 }
 
-/** Damage per hit: base x weapon upgrade x deck cards x character special x damage potion (while active). */
+/** Damage per hit: base x weapon upgrade x deck cards x character special x damage potion x the
+ * gunner's ult (while active). */
 export function effectiveDamage(world: World): number {
   const p = world.player
   const potion = p.damageBoostTimer > 0 ? p.damageBoostMultiplier : 1
@@ -36,19 +38,32 @@ export function effectiveDamage(world: World): number {
     upgradeMultiplier(world, 'damage') *
     cardMultiplier(world, 'damage') *
     characterMultiplier(world) *
-    potion
+    potion *
+    (activeRage(world)?.damageMul ?? 1)
   )
 }
 
-/** Explosion (area) damage of a shot: base x deck cards (shotgun area cards). */
+/** Explosion (area) damage of a shot: base x deck cards (shotgun area cards) x the gunner's ult. */
 export function effectiveBlastDamage(world: World): number {
-  return world.weapon.blastDamage * cardMultiplier(world, 'blastDamage')
+  return (
+    world.weapon.blastDamage *
+    cardMultiplier(world, 'blastDamage') *
+    (activeRage(world)?.damageMul ?? 1)
+  )
 }
 
 /** Shots (or melee swings) per second: base x weapon upgrade x deck cards. */
 export function effectiveFireRate(world: World): number {
   return (
     world.weapon.fireRate * upgradeMultiplier(world, 'fireRate') * cardMultiplier(world, 'fireRate')
+  )
+}
+
+/** Seconds a reload takes now: the weapon's, capped while the gunner's ult lasts. */
+export function effectiveReloadTime(world: World): number {
+  return Math.min(
+    world.weapon.reloadTime,
+    activeRage(world)?.reloadTime ?? Number.POSITIVE_INFINITY,
   )
 }
 

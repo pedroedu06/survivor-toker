@@ -39,6 +39,7 @@ export function createPlayerTag(parent: HTMLElement, project: WorldToScreen): Pl
   let shownAmmo = -1
   let shownShield = -1
   let shownHealth = -1
+  let shownMaxHealth = -1
   let shownReload = -1
   let shownVisible = true
   let shownMode = ''
@@ -74,12 +75,13 @@ export function createPlayerTag(parent: HTMLElement, project: WorldToScreen): Pl
         shieldFill.style.width = `${(s / world.playerDef.maxShield) * 100}%`
         shield.classList.toggle('empty', s <= 0)
       }
-      if (h !== shownHealth) {
+      if (h !== shownHealth || p.maxHp !== shownMaxHealth) {
         shownHealth = h
-        healthFill.style.width = `${(h / world.playerDef.maxHp) * 100}%`
-        health.classList.toggle('low', h <= world.playerDef.maxHp * 0.3)
+        shownMaxHealth = p.maxHp
+        healthFill.style.width = `${(h / p.maxHp) * 100}%`
+        health.classList.toggle('low', h <= p.maxHp * 0.3)
       }
-      const full = s >= world.playerDef.maxShield && h >= world.playerDef.maxHp
+      const full = s >= world.playerDef.maxShield && h >= p.maxHp
       vitals.classList.toggle('quiet', r.phase === 'intermission' && full)
 
       // Ammo: pips (small magazines) or a bar; a filling bar while reloading.
@@ -97,7 +99,7 @@ export function createPlayerTag(parent: HTMLElement, project: WorldToScreen): Pl
         ammo.dataset.mode = mode
       }
       if (reloading) {
-        const k = Math.round((1 - p.reloadTimer / w.reloadTime) * 40) / 40
+        const k = Math.round((1 - p.reloadTimer / p.reloadTime) * 40) / 40
         if (k !== shownReload) {
           shownReload = k
           ammoFill.style.width = `${k * 100}%`

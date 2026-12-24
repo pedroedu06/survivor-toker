@@ -128,8 +128,8 @@ export type GameOptions = {
    * off). Left out: on.
    */
   autoReload?(): boolean
-  /** Keeps the crate a finished run earned, to open in the lobby. Left out: no crates. */
-  saveCrate?(difficulty: DifficultyId | null, round: number, kills: number): void
+  /** Keeps the crate a finished run earned (`gems` = found in it), to open in the lobby. Left out: no crates. */
+  saveCrate?(difficulty: DifficultyId | null, round: number, kills: number, gems: number): void
   /** Total XP a weapon has in the save, for the bars of the end screen. Left out: 0. */
   weaponXp?(id: WeaponId): number
   /** Record (highest round) of a difficulty, and how to keep a new one. Left out: no records. */
@@ -273,7 +273,7 @@ export function createGame(options: GameOptions): Game {
   function bankRun() {
     if (banked || replay || !options.addXp) return
     banked = true
-    options.saveCrate?.(world.difficulty, world.round.number, world.kills)
+    options.saveCrate?.(world.difficulty, world.round.number, world.kills, world.gems)
     for (const id of weaponIds) {
       const kills = world.weaponKills[id]
       if (kills > 0) options.addXp(id, kills * XP_PER_KILL)
@@ -327,6 +327,7 @@ export function createGame(options: GameOptions): Game {
       best: bestKept,
       newRecord: bestKept > bestBefore,
       kills: world.kills,
+      gems: world.gems,
       weapons,
       unsaved,
     })

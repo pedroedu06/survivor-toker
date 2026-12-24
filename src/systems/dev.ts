@@ -100,7 +100,7 @@ export function applyDevCommands(world: World, commands: string): void {
         if (Number.isFinite(n)) setBotCount(world, n)
         break
       case 'heal':
-        world.player.hp = world.playerDef.maxHp
+        world.player.hp = world.player.maxHp
         world.player.shield = world.playerDef.maxShield
         break
       case 'wallhp': {

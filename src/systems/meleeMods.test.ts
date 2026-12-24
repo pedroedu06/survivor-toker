@@ -15,6 +15,7 @@ import {
   type ModId,
   moddedWeapon,
   modsFor,
+  ORE_KILLS,
   rewardTrackFor,
 } from '../data/weaponMods'
 import {
@@ -22,12 +23,14 @@ import {
   cutlass,
   katana,
   knife,
+  pickaxe,
   SLOT_MELEE,
   smg,
   type WeaponDef,
   weaponById,
 } from '../data/weapons'
 import { updateBurn } from './burn'
+import { coinsPerKill } from './economy'
 import { rebuildEnemyHash } from './enemies'
 import { updateGhosts } from './ghosts'
 import { updateMelee } from './melee'
@@ -87,7 +90,7 @@ function swing(world: World) {
 
 describe('melee mods: data', () => {
   test('each melee weapon has its own 5 mods on levels 10..50', () => {
-    for (const def of [knife, katana, axe, cutlass]) {
+    for (const def of [knife, katana, axe, cutlass, pickaxe]) {
       const mods = modsFor(def)
       expect(mods.map((m) => m.level)).toEqual([10, 20, 30, 40, 50])
       expect(mods.every((m) => m.id.startsWith(def.id))).toBe(true)
@@ -215,6 +218,73 @@ describe('axe', () => {
     boss.hp = 100
     swing(world)
     expect(boss.active).toBe(true)
+  })
+})
+
+describe('pickaxe', () => {
+  const run = (mods: ModId[], swings: number, seed = 1) => {
+    const world = meleeWorld(pickaxe, mods, seed)
+    for (let i = 0; i < swings; i++) {
+      zombieAt(world, 0, 1.2, 1)
+      swing(world)
+    }
+    expect(world.kills).toBe(swings)
+    return world
+  }
+
+  test('diamond tip and armor piercer: +40% damage, 3x on armor only', () => {
+    const world = meleeWorld(pickaxe, ['pickaxe_tip', 'pickaxe_piercer'])
+    const plain = zombieAt(world, 0, 1.2, 1000)
+    const knight = zombieAt(world, 0.2, 1.2, 1000, KIND_KNIGHT)
+    swing(world)
+    expect(1000 - plain.hp).toBeCloseTo(pickaxe.damage * 1.4)
+    expect(1000 - knight.hp).toBeCloseTo(pickaxe.damage * 1.4 * 3)
+  })
+
+  test('ore vein: about 1 kill in 5 drops extra coins; without it none', () => {
+    const world = run(['pickaxe_ore'], 1000)
+    const drops = world.coins / (ORE_KILLS * coinsPerKill(world, 1))
+    expect(Number.isInteger(drops)).toBe(true)
+    expect(drops).toBeGreaterThan(160)
+    expect(drops).toBeLessThan(240)
+    expect(run([], 200).coins).toBe(0)
+  })
+
+  test('cave-in: every 3rd hit stuns the area', () => {
+    const world = meleeWorld(pickaxe, ['pickaxe_cavein'])
+    zombieAt(world, 0, 1, 1e6)
+    const side = zombieAt(world, 0, -2, 1e6)
+    swing(world)
+    swing(world)
+    expect(side.stunTimer).toBe(0)
+    swing(world)
+    expect(side.stunTimer).toBeGreaterThan(0)
+  })
+
+  test('diamond vein: fragments hit the 4 nearest within 2.5 m for half the damage', () => {
+    const world = meleeWorld(pickaxe, ['pickaxe_vein'])
+    const target = zombieAt(world, 0, 1.5, 1000)
+    const near = [2, 2.3, 2.6, 2.9].map((x) => zombieAt(world, x * 0.8, 1.5, 1000))
+    const fifth = zombieAt(world, -2.45, 1.5, 1000)
+    const away = zombieAt(world, 0, 6, 1000)
+    swing(world)
+    expect(1000 - target.hp).toBeCloseTo(pickaxe.damage)
+    for (const e of near) expect(1000 - e.hp).toBeCloseTo(pickaxe.damage / 2)
+    expect(fifth.hp).toBe(1000)
+    expect(away.hp).toBe(1000)
+    expect(world.arcs.filter((a) => a.shard && a.tick === world.tick)).toHaveLength(4)
+  })
+
+  test('diamond vein: about 1 kill in 100 drops a gem, and a new run starts with none', () => {
+    const world = run(['pickaxe_vein'], 5000)
+    expect(world.gems).toBeGreaterThan(25)
+    expect(world.gems).toBeLessThan(80)
+    const before = worldChecksum(world)
+    world.gems++
+    expect(worldChecksum(world)).not.toBe(before)
+    resetWorld(world, 2)
+    expect(world.gems).toBe(0)
+    expect(run(['pickaxe_ore'], 500).gems).toBe(0)
   })
 })
 

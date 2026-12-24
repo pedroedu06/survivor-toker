@@ -92,7 +92,8 @@ describe('M60 mods: list and stats', () => {
   test('10 mods on levels 5..50, appended to the checksum list', () => {
     const ids = classMods.lmg?.map((m) => m.id) ?? []
     expect(classMods.lmg?.map((m) => m.level)).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50])
-    expect(modList.slice(-10).map((m) => m.id)).toEqual(ids)
+    // The pickaxe's 5 came later.
+    expect(modList.slice(-15, -5).map((m) => m.id)).toEqual(ids)
     // The older mods keep the index their runs were logged with.
     expect(modIndex('rifle_ext_mag')).toBe(0)
     expect(modIndex('knife_pierce')).toBe(50)

@@ -270,12 +270,32 @@ const cutlass: ClassBuilds = {
   mythic: [['cutlass_steal', 'cutlass_edge', 'cutlass_shock', 'cutlass_momentum', 'cutlass_crew']],
 }
 
+const pickaxe: ClassBuilds = {
+  common: [['pickaxe_tip'], ['pickaxe_ore'], ['pickaxe_piercer']],
+  rare: [
+    ['pickaxe_tip', 'pickaxe_vein'],
+    ['pickaxe_ore', 'pickaxe_cavein'],
+    ['pickaxe_piercer', 'pickaxe_vein'],
+  ],
+  epic: [
+    ['pickaxe_tip', 'pickaxe_piercer', 'pickaxe_cavein'],
+    ['pickaxe_tip', 'pickaxe_ore', 'pickaxe_cavein'],
+    ['pickaxe_tip', 'pickaxe_ore', 'pickaxe_piercer'],
+  ],
+  legendary: [
+    ['pickaxe_tip', 'pickaxe_piercer', 'pickaxe_cavein', 'pickaxe_vein'],
+    ['pickaxe_tip', 'pickaxe_ore', 'pickaxe_cavein', 'pickaxe_vein'],
+  ],
+  mythic: [['pickaxe_tip', 'pickaxe_ore', 'pickaxe_piercer', 'pickaxe_cavein', 'pickaxe_vein']],
+}
+
 /** Builds of weapons with their own mods (melee), checked before the class builds. */
 export const boxBuildsById: Partial<Record<WeaponId, ClassBuilds>> = {
   knife,
   katana,
   axe,
   cutlass,
+  pickaxe,
 }
 
 function buildsOf(def: Pick<WeaponDef, 'id' | 'weaponClass'>): ClassBuilds | undefined {

@@ -137,7 +137,8 @@ async function play() {
         mods: () => equippedModsFor(store, equippedLoadout(store)),
         bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
-        saveCrate: (difficulty, round, kills) => queueCrate(store, difficulty, round, kills),
+        saveCrate: (difficulty, round, kills, gems) =>
+          queueCrate(store, difficulty, round, kills, Date.now(), gems),
         weaponXp: (id) => weaponXp(store, id),
         bestRound: (difficulty) => bestRound(store, difficulty),
         saveRound: (difficulty, round) => recordRound(store, difficulty, round),

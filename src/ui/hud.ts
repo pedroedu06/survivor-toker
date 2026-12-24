@@ -3,6 +3,7 @@ import { bossHpForRound, enemyKinds } from '../data/enemies'
 import { scaleBossHp } from '../data/rounds'
 import { isDebugEnabled } from '../dev/debug'
 import { createBoxHud } from './boxHud'
+import { currencyIcon } from './currency'
 import { coinIcon, el, pressButton, setText, tapButton } from './dom'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
@@ -86,6 +87,11 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   el('span', 'hud-keys-icon', keysPill).textContent = '🔑'
   const keysValue = el('span', 'hud-keys-value', keysPill)
   keysPill.setAttribute('aria-label', strings.keys)
+  // Only shown once a zombie dropped one (pickaxe).
+  const gems = el('div', 'hud-gems', wallet)
+  gems.hidden = true
+  currencyIcon(gems, 'gem')
+  const gemsValue = el('span', 'hud-gems-value', gems)
   const coins = el('div', 'hud-coins', wallet)
   coinIcon(coins)
   const coinsValue = el('span', 'hud-coins-value', coins)
@@ -145,6 +151,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
   let shownTimer = ''
   let shownZombies = -1
   let shownCoins = -1
+  let shownGems = 0
   let shownKeys = -1
   let shownAmmo = ''
   let shownReload = -1
@@ -214,7 +221,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
       }
 
       shieldChip.set(p.shield, world.playerDef.maxShield)
-      healthChip.set(p.hp, world.playerDef.maxHp)
+      healthChip.set(p.hp, p.maxHp)
 
       // Boss HP bar: shown while a boss is alive on the field.
       let bossHp = -1
@@ -256,7 +263,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         haptics.hit()
       }
       lastHurt = p.hurtTimer
-      const low = r.phase !== 'failed' && p.hp > 0 && p.hp <= world.playerDef.maxHp * LOW_HEALTH
+      const low = r.phase !== 'failed' && p.hp > 0 && p.hp <= p.maxHp * LOW_HEALTH
       if (low !== shownLow) {
         shownLow = low
         vignette.classList.toggle('low', low)
@@ -266,6 +273,13 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         if (shownCoins >= 0 && world.coins > shownCoins) bump(coins)
         shownCoins = world.coins
         setText(coinsValue, String(world.coins))
+      }
+      if (world.gems !== shownGems) {
+        gems.hidden = world.gems === 0
+        setText(gemsValue, String(world.gems))
+        gems.setAttribute('aria-label', strings.summary.crateGems(world.gems))
+        if (world.gems > shownGems) bump(gems)
+        shownGems = world.gems
       }
 
       if (world.keys !== shownKeys) {
@@ -297,7 +311,7 @@ export function createHud(parent: HTMLElement, callbacks: HudCallbacks): Hud {
         )
         reloadButton.disabled = reloading || p.ammo >= w.magSize
       }
-      const progress = reloading ? Math.round((1 - p.reloadTimer / w.reloadTime) * 50) / 50 : 0
+      const progress = reloading ? Math.round((1 - p.reloadTimer / p.reloadTime) * 50) / 50 : 0
       if (progress !== shownReload) {
         shownReload = progress
         combat.style.setProperty('--reload', String(progress))

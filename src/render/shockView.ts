@@ -13,6 +13,8 @@ import type { World } from '../core/world'
 const ARC_TICKS = 9
 /** Jagged pieces per arc. */
 const PIECES = 6
+/** Part of its way a diamond fragment covers with its length. */
+const SHARD_LENGTH = 0.35
 /** Height (m) of the arc above the ground (zombie chest). */
 const ARC_Y = 0.9
 
@@ -23,7 +25,7 @@ export type ShockView = {
 
 /**
  * Shock round arcs (SMG mod): a jagged cyan line between the zombies of each recent arc in
- * `world.arcs`. One preallocated line buffer; draw only.
+ * `world.arcs`, and the pickaxe's diamond fragments (`shard`): short splinters flying out. One preallocated line buffer; draw only.
  */
 export function createShockView(parent: Object3D, maxArcs: number): ShockView {
   const positions = new Float32Array(maxArcs * PIECES * 2 * 3)
@@ -51,6 +53,20 @@ export function createShockView(parent: Object3D, maxArcs: number): ShockView {
         if (!a || world.tick - a.tick > ARC_TICKS || world.tick < a.tick) continue
         const dx = a.x1 - a.x0
         const dz = a.z1 - a.z0
+        if (a.shard) {
+          const head = Math.min(1, (world.tick - a.tick + 1) / ARC_TICKS)
+          const tail = Math.max(0, head - SHARD_LENGTH)
+          // Two lines crossing the tail: a splinter with some width.
+          for (let y = ARC_Y - 0.06; y < ARC_Y + 0.1; y += 0.12) {
+            positions[v++] = a.x0 + dx * tail
+            positions[v++] = y
+            positions[v++] = a.z0 + dz * tail
+            positions[v++] = a.x0 + dx * head
+            positions[v++] = ARC_Y
+            positions[v++] = a.z0 + dz * head
+          }
+          continue
+        }
         const len = Math.hypot(dx, dz) || 1
         // Perpendicular for the zigzag; the jitter changes every step so the arc crackles.
         const nx = -dz / len

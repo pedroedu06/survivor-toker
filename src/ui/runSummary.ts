@@ -16,6 +16,8 @@ export type RunSummaryData = {
   best: number
   newRecord: boolean
   kills: number
+  /** Gems dropped by zombies. */
+  gems: number
   /** Weapon XP of the run, one per loadout slot. */
   weapons: readonly WeaponXpGain[]
   /** Debug runs and replays do not keep their record. */

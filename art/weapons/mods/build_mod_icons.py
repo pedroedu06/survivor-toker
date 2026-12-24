@@ -1174,6 +1174,81 @@ def m_lmg_barrel():
         flame(f"ba_f{i}", (0.05 * (-1) ** i, -1.1 + i * 0.5, -0.92), 0.6 + 0.22 * ((i * 2) % 3), 0.2)
 
 
+# ---- pickaxe
+DIAMOND = mat("Mod_Diamond", (0.08, 0.5, 0.85), 0.25, 0.12, (0.02, 0.4, 0.8), 0.25)
+
+
+def pickaxe_shape(prefix, loc, scale=1.0, rot=(0, 0, 0), tip=None):
+    """Pickaxe standing on +Z: wooden handle, curved head with a point on each side (Y)."""
+    s = scale
+    parts = [cyl(prefix + "_handle", 0.1 * s, 2.0 * s, (0, 0, 0), WOOD),
+             box(prefix + "_eye", (0.28 * s, 0.34 * s, 0.32 * s), (0, 0, 0.82 * s), METAL_L, bevel=0.03 * s)]
+    for k in (-1, 1):
+        parts.append(box(f"{prefix}_arm{k}", (0.18 * s, 0.5 * s, 0.2 * s), (0, k * 0.36 * s, 0.8 * s), METAL_L,
+                         rot=(-k * 0.2, 0, 0), bevel=0.02 * s))
+        parts.append(cyl(f"{prefix}_point{k}", 0.13 * s, 0.6 * s, (0, k * 0.8 * s, 0.63 * s), tip or STEEL,
+                         rot=(-k * (math.pi / 2 + 0.5), 0, 0), verts=6, r2=0.01))
+    root = bpy.data.objects.new(prefix, None)
+    current.objects.link(root)
+    for q in parts:
+        q.parent = root
+    root.location = loc
+    root.rotation_euler = rot
+    return root
+
+
+def gem(prefix, r, loc, material=None):
+    """Cut diamond: flat crown over a long point."""
+    x, y, z = loc
+    m = material or DIAMOND
+    cyl(prefix + "_crown", r, r * 0.45, (x, y, z + r * 0.22), m, verts=8, r2=r * 0.6)
+    cyl(prefix + "_point", 0.01, r * 1.1, (x, y, z - r * 0.55), m, verts=8, r2=r)
+
+
+def m_pk_tip():
+    coll("mod_pickaxe_tip")
+    pickaxe_shape("pt", (0, 0.1, -0.25), 1.15, rot=(0.3, 0, 0), tip=DIAMOND)
+    for i, (y, z) in enumerate(((-1.25, 0.75), (-1.0, 1.0), (-1.4, 0.35))):
+        box(f"pt_spark{i}", (0.05, 0.05, 0.22), (0.1, y, z), CYAN_GLOW, rot=(0.6 * i, 0, 0))
+
+
+def m_pk_ore():
+    coll("mod_pickaxe_ore")
+    pickaxe_shape("po", (-0.1, 0.35, 0.1), 0.95, rot=(0.35, 0, 0))
+    ico("po_rock", 0.6, (0, -0.4, -0.75), METAL_L)
+    for i, (x, y, z) in enumerate(((0.4, -0.65, -0.45), (0.5, -0.2, -0.7), (0.35, -0.75, -0.95))):
+        ico(f"po_nugget{i}", 0.17, (x, y, z), GOLD_GLOW)
+    for i, (y, z) in enumerate(((-1.15, 0.0), (-0.95, 0.45))):
+        cyl(f"po_coin{i}", 0.22, 0.07, (0.2, y, z), GOLD_GLOW, rot=(0, math.pi / 2, 0.3))
+
+
+def m_pk_piercer():
+    coll("mod_pickaxe_piercer")
+    box("pp_plate", (0.2, 1.2, 1.5), (-0.1, -0.55, -0.1), METAL_L, bevel=0.05)
+    for i, a in enumerate((0.3, 1.5, 2.6, 4.0, 5.2)):
+        box(f"pp_crack{i}", (0.22, 0.05, 0.5), (-0.07, -0.55 + math.cos(a) * 0.25, 0.1 + math.sin(a) * 0.25),
+            RED_GLOW, rot=(a - math.pi / 2, 0, 0))
+    pickaxe_shape("pp", (0.2, 0.55, -0.2), 1.0, rot=(0.55, 0, 0))
+
+
+def m_pk_cavein():
+    coll("mod_pickaxe_cavein")
+    pickaxe_shape("pc", (0, 0.1, 0.15), 0.9, rot=(0.25, 0, 0))
+    cyl("pc_ground", 1.4, 0.12, (0, 0, -0.9), METAL, verts=24)
+    for i, a in enumerate((0.2, 1.3, 2.5, 3.7, 5.0)):
+        box(f"pc_crack{i}", (1.1, 0.09, 0.05), (math.cos(a) * 0.65, math.sin(a) * 0.65, -0.83), ORANGE_GLOW,
+            rot=(0, 0, a))
+        ico(f"pc_rock{i}", 0.16 + 0.03 * (i % 3), (math.cos(a + 0.5) * 1.05, math.sin(a + 0.5) * 1.05, -0.65), METAL_L)
+
+
+def m_pk_vein():
+    coll("mod_pickaxe_vein")
+    gem("pv", 0.85, (0, 0, 0.15))
+    for i, a in enumerate((0.1, 0.9, 2.2, 3.1, 4.0, 5.4)):
+        cyl(f"pv_shard{i}", 0.13, 0.5, (0.1, math.cos(a) * 1.15, 0.05 + math.sin(a) * 1.05), CYAN_GLOW,
+            rot=(a - math.pi / 2, 0, 0), verts=4, r2=0.01)
+
+
 MODELS = [
     ("rifle_ext_mag", m_ext_mag),
     ("rifle_laser", m_laser),
@@ -1256,6 +1331,11 @@ MODELS = [
     ("lmg_spin", m_lmg_spin),
     ("lmg_endless", m_lmg_endless),
     ("lmg_barrel", m_lmg_barrel),
+    ("pickaxe_tip", m_pk_tip),
+    ("pickaxe_ore", m_pk_ore),
+    ("pickaxe_piercer", m_pk_piercer),
+    ("pickaxe_cavein", m_pk_cavein),
+    ("pickaxe_vein", m_pk_vein),
 ]
 for _, build in MODELS:
     build()

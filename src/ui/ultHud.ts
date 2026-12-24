@@ -1,7 +1,7 @@
 import type { World } from '../core/world'
 import type { UltDef } from '../data/ults'
-import { canUlt, ultReady } from '../systems/ult'
-import { el, onPress } from './dom'
+import { activeRage, canUlt, ultReady } from '../systems/ult'
+import { el, onPress, setText } from './dom'
 import { haptics } from './haptics'
 import { HOTKEY_LABELS } from './hotkeys'
 import { stickAxis, TAP_MS, TAP_SLOP } from './joystick'
@@ -24,6 +24,7 @@ const ICONS: Record<UltDef['kind'], string> = {
   spin: '🏴‍☠️',
   bomb: '🧨',
   burst: '🔥',
+  rage: '💢',
 }
 
 /** Ult button: shows up in the action arc once enough zombies were killed. */
@@ -37,6 +38,14 @@ export function createUltHud(arc: HTMLElement, press: () => void, stick: UltStic
   el('span', 'ult-label', button).textContent = strings.ultShort
   const base = el('div', 'ult-stick', button)
   const knob = el('div', 'ult-stick-knob', base)
+
+  // The gunner's boost: the seconds left take the button's place.
+  const timer = el('div', 'ult-timer', arc)
+  timer.setAttribute('role', 'timer')
+  timer.hidden = true
+  el('span', 'ult-timer-icon', timer).textContent = ICONS.rage
+  const seconds = el('span', 'ult-timer-seconds', timer)
+  let shownSeconds = -1
 
   let shown = false
   /** The ult now is aimed before it is used (Bombernite). */
@@ -117,6 +126,16 @@ export function createUltHud(arc: HTMLElement, press: () => void, stick: UltStic
   return {
     update(world) {
       const def = world.character?.ult
+      const rage = activeRage(world)
+      const left = rage && world.round.phase !== 'failed' ? Math.ceil(world.player.rageTimer) : 0
+      if (left !== shownSeconds) {
+        shownSeconds = left
+        timer.hidden = left === 0
+        setText(seconds, String(left))
+        timer.classList.toggle('ending', left <= 5)
+      }
+      if (rage)
+        timer.style.setProperty('--left', (world.player.rageTimer / rage.duration).toFixed(3))
       const bomb = def?.kind === 'bomb'
       // It stays up while a thrown ult is being aimed.
       const ready = bomb ? ultReady(world) : canUlt(world)

@@ -5,8 +5,8 @@
  */
 import type { WeaponId } from './weapons'
 
-/** Zombies to kill before the ult button shows up (user: 40, same for everyone). */
-export const ULT_KILLS = 40
+/** Zombies to kill before the ult button shows up (user 2026-12-24: 50, it was 40; same for everyone). */
+export const ULT_KILLS = 50
 const CLIP_FPS = 24
 /** Bullets and cards in flight at the same time (fixed pool on `World.ultShots`). */
 export const MAX_ULT_SHOTS = 12
@@ -98,7 +98,33 @@ export type BurstUlt = UltBase & {
   hits: number
 }
 
-export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt | BombUlt | BurstUlt
+/**
+ * The gunner (user 2026-12-24): powers up and then fights as usual, stronger, for a long while. The
+ * clip is only the start; the boost has its own clock (`Player.rageTimer`).
+ */
+export type RageUlt = UltBase & {
+  kind: 'rage'
+  /** The boost starts on this frame of the clip. */
+  startFrame: number
+  /** Seconds the boost lasts. */
+  duration: number
+  /** Health while it lasts (he starts it with all of it). */
+  maxHp: number
+  speedMul: number
+  damageMul: number
+  /** Every gun reloads in at most this long (s). */
+  reloadTime: number
+  /** Red aura: how far it reaches (m), drawn on the ground. */
+  auraRadius: number
+  /**
+   * Share of max HP a zombie inside the aura loses per second (0 = the aura is only for show), and
+   * the same for a boss. [open] The user is still deciding whether the aura hurts.
+   */
+  auraShare: number
+  auraBossShare: number
+}
+
+export type UltDef = DashUlt | BulletsUlt | CardsUlt | SpinUlt | BombUlt | BurstUlt | RageUlt
 
 export const dashUlt: DashUlt = {
   kind: 'dash',
@@ -192,6 +218,26 @@ export const burstUlt: BurstUlt = {
   shotLife: 0.9,
   shotRadius: 0.2,
   hits: 2,
+}
+
+export const rageUlt: RageUlt = {
+  kind: 'rage',
+  clip: 'power_up',
+  clipFrames: 40,
+  speed: 1,
+  weapon: null,
+  immortal: true, // only during the clip
+  bossShare: 0,
+  timeScale: 1,
+  startFrame: 16,
+  duration: 45,
+  maxHp: 300,
+  speedMul: 1.4,
+  damageMul: 3,
+  reloadTime: 1.2,
+  auraRadius: 2.2,
+  auraShare: 0.5,
+  auraBossShare: 0.005,
 }
 
 /** Seconds from the start of the ult to a frame of its clip. */

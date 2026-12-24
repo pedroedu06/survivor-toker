@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { dailyBoxPool } from '../core/boxPool'
-import { modsFor } from './weaponMods'
+import { modIndex, modsFor } from './weaponMods'
 import { slotOf, weaponById, weaponIndex, weaponList } from './weapons'
 
 describe('second weapon set', () => {
@@ -61,6 +61,26 @@ describe('second weapon set', () => {
     // Between the knife and the katana.
     expect(c.fireRate).toBeGreaterThan(weaponById('katana').fireRate)
     expect(c.damage).toBeGreaterThan(weaponById('knife').damage)
+  })
+
+  test('pickaxe: the heaviest and slowest melee, narrow arc, joins the box', () => {
+    const w = weaponById('pickaxe')
+    expect(slotOf(w)).toBe(2)
+    expect(weaponIndex('pickaxe')).toBe(18)
+    expect(modsFor(w).map((m) => m.level)).toEqual([10, 20, 30, 40, 50])
+    for (const o of weaponList) {
+      if (o.kind !== 'melee' || o.id === 'pickaxe') continue
+      expect(o.damage).toBeLessThan(w.damage)
+      expect(o.fireRate).toBeGreaterThan(w.fireRate)
+      expect(o.meleeArcDeg).toBeGreaterThan(w.meleeArcDeg)
+    }
+    // The hit comes before the next swing can start.
+    expect(w.hitDelay).toBeLessThan(1 / w.fireRate)
+    const days = Array.from({ length: 200 }, (_, i) => dailyBoxPool(20000 + i))
+    expect(days.some((pool) => pool.some((e) => e.weapon === 'pickaxe'))).toBe(true)
+    // Appended after the M60's, so logged runs keep their mod indices.
+    expect(modIndex('pickaxe_tip')).toBe(modIndex('lmg_barrel') + 1)
+    expect(modIndex('lmg_belt')).toBe(modIndex('cutlass_crew') + 1)
   })
 
   test('M60: light machine gun, 60 rounds, primary, appended, enters the box', () => {

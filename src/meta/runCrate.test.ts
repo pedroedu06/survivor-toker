@@ -29,6 +29,7 @@ describe('what a run earns', () => {
     expect(crateReward('normal', 20, 513)).toEqual({ rarity: 'uncommon', coins: 142, gems: 6 })
     expect(crateReward('normal', 10, 79)).toEqual({ rarity: 'common', coins: 35, gems: 0 })
     expect(crateReward('normal', 10, 80)?.gems).toBe(1)
+    expect(crateReward('normal', 10, 80, 3)?.gems).toBe(4) // + the ones zombies dropped
     expect(crateReward('normal', 1, 0)).toBeNull()
     expect(crateReward('normal', 5, 49)).toBeNull()
     expect(crateReward('normal', 5, 50)).toEqual({ rarity: 'common', coins: 20, gems: 0 })
@@ -90,6 +91,11 @@ describe('opening a crate', () => {
     const { store, backend } = await storeWith({ walletCoins: 10 })
     expect(queueCrate(store, 'normal', 1, 0, 1)).toBe(false)
     expect(hasPendingCrate(store)).toBe(false)
+    // Gems found in a run too short for a crate are not lost.
+    const gems = store.data.walletGems
+    expect(queueCrate(store, 'normal', 1, 0, 1, 2)).toBe(false)
+    expect(store.data.walletGems).toBe(gems + 2)
+    void store.save({ walletGems: gems })
     expect(queueCrate(store, 'normal', 20, 513, 1)).toBe(true)
     expect(queueCrate(store, 'normal', 10, 153, 2)).toBe(true)
     await store.save({})

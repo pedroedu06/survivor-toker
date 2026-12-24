@@ -4,9 +4,12 @@ import {
   BLEED_TIME,
   LIFE_STEAL_HP,
   LINE_STRIKE_REACH,
+  ORE_KILLS,
   QUAKE_RADIUS,
   RAIL_BURN_SHARE,
   RAIL_BURN_TIME,
+  SHARD_COUNT,
+  SHARD_RANGE,
   SHOCK_ARCS,
   SHOCK_RANGE,
   SHOCK_STUN,
@@ -19,9 +22,10 @@ import {
   WAVE_HALF_WIDTH,
   WAVE_REACH,
 } from '../data/weaponMods'
-import type { WeaponDef } from '../data/weapons'
+import type { WeaponDef, WeaponSpecial } from '../data/weapons'
 import { ignite } from './burn'
 import { chainArc, damageEnemy, stunEnemy } from './collision'
+import { coinsPerKill } from './economy'
 import { enemyRadius, maxEnemyRadius } from './enemies'
 import { summonGhosts } from './ghosts'
 import { effectiveDamage } from './weaponStats'
@@ -44,6 +48,7 @@ export function updateMelee(world: World, dt: number): void {
   if (w.kind !== 'melee') return // weapon swapped mid-swing: nothing to hit with
 
   const sp = w.special
+  const killsBefore = world.kills
   let damage = effectiveDamage(world)
   // Critical (knife mod): one roll per swing (seeded RNG).
   if (sp && sp.critChance > 0 && world.rng.next() < sp.critChance) damage *= sp.critMul
@@ -65,6 +70,10 @@ export function updateMelee(world: World, dt: number): void {
     if (!first) first = e
     hits++
     meleeHit(world, w, e, damage, dx, dz)
+    // Diamond vein (pickaxe): fragments fly from every zombie hit to the nearest ones.
+    if (sp && sp.shardShare > 0) {
+      chainArc(world, e, damage * sp.shardShare, SHARD_COUNT, SHARD_RANGE, false, true)
+    }
   }
   // Piercing stab / thousand cuts: the blade also goes through the line in front.
   if (sp?.lineStrike) {
@@ -98,10 +107,11 @@ export function updateMelee(world: World, dt: number): void {
   if (sp && sp.waveEvery > 0 && p.swingHits > 0 && hits > 0 && p.swingHits % sp.waveEvery === 0) {
     fireWave(world, w, damage)
   }
-  // Ground slam / earthquake (axe): every Nth hit (every swing = earthquake) stuns the area.
+  // Ground slam / earthquake (axe), cave-in (pickaxe): every Nth hit (every swing = earthquake) stuns the area.
   if (sp && sp.slamEvery > 0 && hits > 0 && p.swingHits % sp.slamEvery === 0) {
     slam(world, damage, sp.slamEvery === 1 ? QUAKE_RADIUS : SLAM_RADIUS)
   }
+  if (sp) mine(world, sp, world.kills - killsBefore)
 
   writeSlash(world, p.swingX, p.swingZ, w.meleeRange, w.meleeArcDeg)
 }
@@ -249,9 +259,19 @@ function slam(world: World, damage: number, radius: number): void {
   world.blastCursor = (world.blastCursor + 1) % world.blasts.length
 }
 
+/** Ore and diamond veins (pickaxe): what the zombies killed by this swing drop (seeded RNG). */
+function mine(world: World, sp: WeaponSpecial, kills: number): void {
+  for (let i = 0; i < kills; i++) {
+    if (sp.oreChance > 0 && world.rng.next() < sp.oreChance) {
+      world.coins += ORE_KILLS * coinsPerKill(world, world.round.number)
+    }
+    if (sp.gemChance > 0 && world.rng.next() < sp.gemChance) world.gems++
+  }
+}
+
 function heal(world: World, hp: number): void {
   const p = world.player
-  p.hp = Math.min(world.playerDef.maxHp, p.hp + hp)
+  p.hp = Math.min(p.maxHp, p.hp + hp)
 }
 
 /** Puts a slash effect around the player (render only). */

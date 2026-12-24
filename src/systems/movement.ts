@@ -3,7 +3,7 @@ import type { World } from '../core/world'
 import { ICE_WALK_SPEED } from '../data/maps'
 import { updateSlide } from './ice'
 import { obstacleHit, resolveObstacles } from './obstacles'
-import { activeUlt, ultMovement } from './ult'
+import { activeRage, activeUlt, ultMovement } from './ult'
 
 /** Below this aim length the player keeps its previous aim. */
 const AIM_THRESHOLD = 0.1
@@ -12,7 +12,7 @@ const AIM_THRESHOLD = 0.1
  * Moves the player (sliding on frozen lakes) and updates where it faces/shoots (manual aim, twin-stick).
  */
 export function updateMovement(world: World, input: InputState, dt: number): void {
-  if (ultMovement(world, dt)) return // Ryu's dash, Misty floating in place
+  if (ultMovement(world, dt)) return // Ryu's dash, Misty floating in place, the gunner powering up
   const p = world.player
   let mx = input.moveX
   let mz = input.moveZ
@@ -33,7 +33,10 @@ export function updateMovement(world: World, input: InputState, dt: number): voi
     p.facingZ = input.aimZ / aimLen
   }
 
-  const speed = world.playerDef.speed * (p.speedBoostTimer > 0 ? p.speedBoostMultiplier : 1)
+  const speed =
+    world.playerDef.speed *
+    (p.speedBoostTimer > 0 ? p.speedBoostMultiplier : 1) *
+    (activeRage(world)?.speedMul ?? 1)
   let vx = mx * speed
   let vz = mz * speed
   if (updateSlide(world, p, vx, vz, speed, ICE_WALK_SPEED, dt)) {

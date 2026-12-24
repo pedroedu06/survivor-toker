@@ -32,7 +32,7 @@ export function checkInvariants(world: World): string[] {
   }
   finite(p.hp, 'player.hp')
   finite(p.shield, 'player.shield')
-  if (p.hp < 0 || p.hp > world.playerDef.maxHp + EPS) bad(`player.hp out of range (${p.hp})`)
+  if (p.hp < 0 || p.hp > p.maxHp + EPS) bad(`player.hp out of range (${p.hp})`)
   if (p.shield < 0 || p.shield > world.playerDef.maxShield + EPS) {
     bad(`player.shield out of range (${p.shield})`)
   }
@@ -124,6 +124,7 @@ export function checkInvariants(world: World): string[] {
     bad(`spawnMask ${r.spawnMask} has unknown points`)
 
   if (!Number.isInteger(world.coins) || world.coins < 0) bad(`coins invalid (${world.coins})`)
+  if (!Number.isInteger(world.gems) || world.gems < 0) bad(`gems invalid (${world.gems})`)
   for (const item of shopItems) {
     const n = world.inventory[item.id] ?? 0
     if (!Number.isInteger(n) || n < 0) bad(`inventory.${item.id} invalid (${n})`)

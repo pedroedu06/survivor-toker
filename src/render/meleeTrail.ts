@@ -15,6 +15,7 @@ const COLORS: Record<string, number> = {
   katana: 0xbff3ff,
   axe: 0xffc27a,
   cutlass: 0xf2f6fa,
+  pickaxe: 0xffd9a0,
 }
 
 /**

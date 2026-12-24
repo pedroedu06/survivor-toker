@@ -18,16 +18,20 @@ import {
   burstUlt,
   cardsUlt,
   dashUlt,
+  rageUlt,
   spinUlt,
   ULT_KILLS,
   ultDuration,
   ultFrameTime,
 } from '../data/ults'
+import { m60, weaponList } from '../data/weapons'
 import { damageEnemy } from './collision'
 import { applyDamage } from './damage'
 import { rebuildEnemyHash } from './enemies'
 import { startRound } from './rounds'
-import { canUlt } from './ult'
+import { activeRage, canUlt } from './ult'
+import { effectiveBlastDamage, effectiveDamage } from './weaponStats'
+import { equipWeapon, startReload } from './weapons'
 
 const character = (id: CharacterId) => {
   const def = getCharacter(id)
@@ -534,9 +538,137 @@ describe('Ryan: rifle burst', () => {
   })
 })
 
+describe('gunner: rage', () => {
+  /** Powered up: the boost has just started. */
+  function raging(): World {
+    const world = ultWorld('gunner')
+    run(world, ultFrameTime(rageUlt, rageUlt.startFrame) + 0.05, press())
+    return world
+  }
+
+  test('needs 50 zombies, like everyone', () => {
+    expect(ULT_KILLS).toBe(50)
+    const world = ultWorld('gunner')
+    world.player.ultCharge = 49
+    expect(canUlt(world)).toBe(false)
+    world.player.ultCharge = 50
+    expect(canUlt(world)).toBe(true)
+  })
+
+  test('powers up standing still and safe, then has 300 health, speed and x3 damage', () => {
+    const world = ultWorld('gunner')
+    const p = world.player
+    p.hp = 20
+    const damage = effectiveDamage(world)
+    const blast = effectiveBlastDamage(world)
+    run(world, 0.3, press({ moveX: 1 }))
+    expect(p.x).toBe(0)
+    expect(applyDamage(world, 50)).toBe(0)
+    expect(activeRage(world)).toBeNull()
+    run(world, ultDuration(rageUlt), createInputState())
+    expect(p.ultActive).toBe(false)
+    expect(p.maxHp).toBe(300)
+    expect(p.hp).toBe(300)
+    expect(effectiveDamage(world)).toBeCloseTo(damage * 3)
+    expect(effectiveBlastDamage(world)).toBeCloseTo(blast * 3)
+    // He can be hurt now, and shoots his own gun.
+    p.shield = 0
+    applyDamage(world, 50)
+    expect(p.hp).toBe(250)
+    const x = p.x
+    run(world, 0.5, press({ ult: false, moveX: 1 }))
+    expect(p.x - x).toBeCloseTo(world.playerDef.speed * rageUlt.speedMul * 0.5, 1)
+    const shots = p.shots
+    p.autoFire = true
+    run(world, 0.5, createInputState())
+    expect(p.shots).toBeGreaterThan(shots)
+  })
+
+  test('lasts 45 s, then everything goes back; its kills do not charge the next one', () => {
+    const world = raging()
+    const p = world.player
+    world.kills += 200
+    run(world, 44, createInputState())
+    expect(activeRage(world)).not.toBeNull()
+    expect(p.ultCharge).toBe(0)
+    expect(canUlt(world)).toBe(false)
+    p.hp = 280
+    run(world, 1.5, createInputState())
+    expect(activeRage(world)).toBeNull()
+    expect(p.maxHp).toBe(world.playerDef.maxHp)
+    expect(p.hp).toBe(world.playerDef.maxHp)
+    expect(p.ultCharge).toBe(0)
+    world.kills += 50
+    run(world, 0.1, createInputState())
+    expect(canUlt(world)).toBe(true)
+  })
+
+  test('every gun reloads in 1.2 s, also the one already reloading; faster ones stay faster', () => {
+    const world = ultWorld('gunner')
+    const p = world.player
+    const w = world.weapon
+    p.ammo = 0
+    startReload(world)
+    expect(p.reloadTimer).toBe(w.reloadTime)
+    for (const def of weaponList) {
+      if (def.kind === 'melee') continue
+      const raged = raging()
+      equipWeapon(raged, def)
+      raged.player.ammo = 0
+      startReload(raged)
+      expect(raged.player.reloadTimer).toBeCloseTo(1.2)
+      run(raged, 1.25, createInputState())
+      expect(raged.player.ammo).toBe(def.magSize)
+    }
+    // The M60 half reloaded (4.5 s) when he powers up: half of 1.2 s is left.
+    const mid = ultWorld('gunner')
+    equipWeapon(mid, m60)
+    mid.player.ammo = 0
+    startReload(mid)
+    const start = ultFrameTime(rageUlt, rageUlt.startFrame)
+    mid.player.reloadTimer = 2.25 + start
+    run(mid, start + 0.02, press())
+    expect(mid.player.reloadTimer).toBeCloseTo(0.6, 1)
+    // A pistol with a quicker reload than that keeps its own.
+    const quick = raging()
+    equipWeapon(quick, { ...m60, reloadTime: 0.75 })
+    quick.player.ammo = 0
+    startReload(quick)
+    expect(quick.player.reloadTimer).toBeCloseTo(0.75)
+  })
+
+  test('the aura hurts who is inside it, bosses very little', () => {
+    const world = raging()
+    const near = zombieAt(world, 2, 0, 1000)
+    const far = zombieAt(world, 6, 0, 1000)
+    const boss = zombieAt(world, 0, 2.5, 1000, KIND_BRUTE)
+    world.debugGod = true
+    run(world, 1, createInputState())
+    expect(near.hp).toBeCloseTo(500, -1)
+    expect(far.hp).toBe(1000)
+    expect(boss.hp).toBeCloseTo(995, 0)
+  })
+
+  test('a new run starts without it', () => {
+    const world = raging()
+    resetWorld(world, 2)
+    expect(world.player.rageTimer).toBe(0)
+    expect(world.player.maxHp).toBe(world.playerDef.maxHp)
+    expect(activeRage(world)).toBeNull()
+  })
+})
+
 describe('ult replay', () => {
   test('a run with ults replays to the same state', () => {
-    for (const id of ['ninja', 'cowboy', 'mystic', 'pirate', 'miner', 'soldier'] as const) {
+    for (const id of [
+      'ninja',
+      'cowboy',
+      'mystic',
+      'pirate',
+      'miner',
+      'soldier',
+      'gunner',
+    ] as const) {
       const world = createWorld({ seed: 7, character: character(id) })
       const rec = createInputRecorder(7)
       rec.character = id
@@ -557,7 +689,8 @@ describe('ult replay', () => {
         stepWorld(world, input, FIXED_DT)
         if (t % 20 === 0) expect(checkInvariants(world)).toEqual([])
       }
-      expect(world.player.ultUses).toBeGreaterThan(2)
+      // The gunner's lasts longer than the wait between two of them here.
+      expect(world.player.ultUses).toBeGreaterThan(id === 'gunner' ? 0 : 2)
       const log = JSON.parse(JSON.stringify(rec.export(ticks, worldChecksum(world), 'test')))
       expect(replayRun(log).matches).toBe(true)
     }

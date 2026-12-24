@@ -47,6 +47,8 @@ export type RunRewardsData = {
   weapons: readonly WeaponXpGain[]
   round: number
   kills: number
+  /** Gems dropped by zombies. */
+  gems: number
   /** Which crates exist (the best one only on the harder ones); null = none picked. */
   difficultyId: DifficultyId | null
 }
@@ -126,7 +128,7 @@ export function createRunRewards(parent: HTMLElement): RunRewards {
   const fromRounds = source(t.fromRounds)
   const setCrateBar = bar(crateFoot)
 
-  let data: RunRewardsData = { weapons: [], round: 0, kills: 0, difficultyId: null }
+  let data: RunRewardsData = { weapons: [], round: 0, kills: 0, gems: 0, difficultyId: null }
   let tiers = crateTiers(null)
   let steps: CrateStep[] = []
   let killXp = 0
@@ -223,15 +225,18 @@ export function createRunRewards(parent: HTMLElement): RunRewards {
       steps = crateSteps(tiers, next.round, next.kills)
       killXp = crateXp(next.round, next.kills).kills
       shownTier = -1
-      const reward = crateReward(next.difficultyId, next.round, next.kills)
+      const reward = crateReward(next.difficultyId, next.round, next.kills, next.gems)
       crate.classList.toggle('summary-crate--none', !reward)
       none.hidden = !!reward
-      loot.hidden = !reward
+      // Too short for a crate: gems found still count (straight to the wallet).
+      const gemsWon = reward?.gems ?? next.gems
+      loot.hidden = !reward && !gemsWon
+      coins.box.hidden = !reward
       setText(coins.value, `+${reward?.coins ?? 0}`)
       coins.box.setAttribute('aria-label', t.crateCoins(reward?.coins ?? 0))
-      gems.box.hidden = !reward?.gems
-      setText(gems.value, `+${reward?.gems ?? 0}`)
-      gems.box.setAttribute('aria-label', t.crateGems(reward?.gems ?? 0))
+      gems.box.hidden = !gemsWon
+      setText(gems.value, `+${gemsWon}`)
+      gems.box.setAttribute('aria-label', t.crateGems(gemsWon))
       cards.forEach((card, i) => {
         const w = next.weapons[i]
         card.box.hidden = !w

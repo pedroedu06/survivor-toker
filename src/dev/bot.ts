@@ -80,7 +80,7 @@ export function botInput(world: World, out: InputState): void {
   }
 
   if (world.round.phase === 'active') {
-    if (p.hp < world.playerDef.maxHp * 0.35 && (world.inventory.healthPotion ?? 0) > 0) {
+    if (p.hp < p.maxHp * 0.35 && (world.inventory.healthPotion ?? 0) > 0) {
       out.useItem = 'healthPotion'
     } else if (world.activeEnemies > 20 && (world.inventory.damagePotion ?? 0) > 0) {
       if (p.damageBoostTimer === 0) out.useItem = 'damagePotion'

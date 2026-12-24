@@ -22,6 +22,7 @@ import katanaUrl from '../../art/weapons/katana.glb?url'
 import knifeUrl from '../../art/weapons/knife.glb?url'
 import m60Url from '../../art/weapons/m60.glb?url'
 import m1911Url from '../../art/weapons/m1911.glb?url'
+import pickaxeUrl from '../../art/weapons/pickaxe.glb?url'
 import pistolUrl from '../../art/weapons/pistol.glb?url'
 import revolverUrl from '../../art/weapons/revolver.glb?url'
 import scarUrl from '../../art/weapons/scar.glb?url'
@@ -62,6 +63,7 @@ const URLS: Partial<Record<WeaponId, string>> = {
   springfield: springfieldUrl,
   cutlass: cutlassUrl,
   m60: m60Url,
+  pickaxe: pickaxeUrl,
 }
 
 /** Files the weapon models download (for a loading bar). */

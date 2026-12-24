@@ -41,8 +41,8 @@ export function useItem(world: World, id: string): boolean {
 
   const p = world.player
   if (item.heal !== undefined) {
-    if (p.hp >= world.playerDef.maxHp) return false // do not waste it
-    p.hp = Math.min(world.playerDef.maxHp, p.hp + item.heal)
+    if (p.hp >= p.maxHp) return false // do not waste it
+    p.hp = Math.min(p.maxHp, p.hp + item.heal)
   } else if (item.speedMultiplier !== undefined) {
     p.speedBoostMultiplier = item.speedMultiplier
     p.speedBoostTimer = item.duration ?? 0

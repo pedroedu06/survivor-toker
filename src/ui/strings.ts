@@ -409,6 +409,23 @@ export const strings = {
         name: 'Terremoto',
         desc: 'Dano ×2 e todo golpe solta uma onda de choque que atordoa a área',
       },
+      pickaxe_tip: { name: 'Ponta de diamante', desc: '+40% de dano' },
+      pickaxe_ore: {
+        name: 'Veio de minério',
+        desc: '20% de chance de cada zumbi morto soltar moedas extras (valem 2 abates)',
+      },
+      pickaxe_piercer: {
+        name: 'Perfura-armadura',
+        desc: 'Dano ×3 em zumbis com armadura',
+      },
+      pickaxe_cavein: {
+        name: 'Desmoronamento',
+        desc: 'A cada 3 golpes, racha o chão: fere e atordoa quem está em volta',
+      },
+      pickaxe_vein: {
+        name: 'Veio de diamante',
+        desc: 'Cada golpe solta estilhaços que ferem até 4 zumbis perto; cada abate tem 1% de chance de soltar uma gema',
+      },
       lmg_belt: { name: 'Fita de munição', desc: '+50% de balas (60 → 90)' },
       lmg_bipod: { name: 'Bipé', desc: '−50% de dispersão enquanto você está parado' },
       lmg_heavy_ammo: { name: 'Munição pesada', desc: '+25% de dano' },
@@ -497,6 +514,7 @@ export const strings = {
     springfield: 'Springfield M1903',
     cutlass: 'Sabre do pirata',
     m60: 'M60',
+    pickaxe: 'Picareta',
   } as Record<string, string>,
   /** Weapon class (type) labels. */
   weaponClasses: {

@@ -27,7 +27,7 @@ import type { WeaponTemplate } from './weapons'
 
 export type MysteryBoxView = { update(world: World, dt: number): void }
 
-const MELEE = new Set<WeaponId>(['knife', 'katana', 'axe', 'cutlass'])
+const MELEE = new Set<WeaponId>(['knife', 'katana', 'axe', 'cutlass', 'pickaxe'])
 
 /** [provisional] Prize length under the item anchor (its own scale grows it during the roulette). */
 const PRIZE_LENGTH = 0.6

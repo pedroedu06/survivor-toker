@@ -69,8 +69,9 @@ export type Player = {
   slotAmmo: number[]
   /** Seconds left of a weapon switch (no firing meanwhile; 0 = none). */
   swapTimer: number
-  /** Seconds left of the reload in progress (0 = not reloading). */
+  /** Seconds left of the reload in progress (0 = not reloading) and how long it takes in all. */
   reloadTimer: number
+  reloadTime: number
   /** Shots fired so far (monotonic; render plays the fire/recoil animation when it changes). */
   shots: number
   /** SMG Frenzy: fire rate bonus (0.5 = +50%), seconds before it is lost, kills already counted. */
@@ -92,6 +93,10 @@ export type Player = {
   swingHits: number
   swingX: number
   swingZ: number
+  /** Most health he can have now (`playerDef.maxHp`, more during the gunner's ult). */
+  maxHp: number
+  /** Gunner's ult: seconds left of the boost (0 = off). */
+  rageTimer: number
   /** Ult (systems/ult.ts): kills toward it (max `ULT_KILLS`) and `World.kills` already counted. */
   ultCharge: number
   ultSeenKills: number
@@ -480,6 +485,8 @@ export type World = {
   economyDef: EconomyDef
   /** In-run coins (shop currency). */
   coins: number
+  /** Gems dropped by zombies this run (pickaxe); they join the crate when it ends. */
+  gems: number
   /** Carried shop items (potions), by item id. */
   inventory: Record<string, number>
   /** Weapon upgrade levels bought in the shop: weaponId -> upgradeId -> level. */
@@ -538,8 +545,8 @@ export type World = {
   trails: { x0: number; z0: number; x1: number; z1: number; timer: number; glow: number }[]
   trailCursor: number
   burstCount: number
-  /** Shock arcs for the render (ring of `MAX_ARCS`, newest at `arcCursor - 1`). */
-  arcs: { x0: number; z0: number; x1: number; z1: number; tick: number }[]
+  /** Shock arcs and diamond fragments (`shard`) for the render (ring of `MAX_ARCS`, newest at `arcCursor - 1`). */
+  arcs: { x0: number; z0: number; x1: number; z1: number; tick: number; shard: boolean }[]
   arcCursor: number
 }
 
@@ -640,6 +647,7 @@ function initialPlayer(
     slotAmmo: loadout.map((w) => w.magSize),
     swapTimer: 0,
     reloadTimer: 0,
+    reloadTime: 0,
     shots: 0,
     frenzy: 0,
     frenzyTimer: 0,
@@ -669,6 +677,8 @@ function initialPlayer(
     slideX: 0,
     slideZ: 0,
     hp: def.maxHp,
+    maxHp: def.maxHp,
+    rageTimer: 0,
     shield: def.maxShield,
     hurtTimer: 0,
     sinceHurt: 0,
@@ -803,6 +813,7 @@ export function resetWorld(world: World, seed: number = world.seed): void {
   world.spawnTimer = 0
   world.enemyHash.clear()
   world.coins = 0
+  world.gems = 0
   world.inventory = {}
   world.weaponLevels = {}
   // Dev state too: a new run must replay from its own log alone.
@@ -1063,6 +1074,7 @@ export function createWorld(options: WorldOptions = {}): World {
     botCount: 0,
     economyDef: options.economyDef ?? defaultEconomy,
     coins: 0,
+    gems: 0,
     inventory: {},
     weaponLevels: {},
     baseDef: options.baseDef ?? defaultBase,
@@ -1097,7 +1109,14 @@ export function createWorld(options: WorldOptions = {}): World {
     })),
     trailCursor: 0,
     burstCount: 0,
-    arcs: Array.from({ length: MAX_ARCS }, () => ({ x0: 0, z0: 0, x1: 0, z1: 0, tick: -1000 })),
+    arcs: Array.from({ length: MAX_ARCS }, () => ({
+      x0: 0,
+      z0: 0,
+      x1: 0,
+      z1: 0,
+      tick: -1000,
+      shard: false,
+    })),
     arcCursor: 0,
   }
   resetBase(world)

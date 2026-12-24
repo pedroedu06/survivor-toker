@@ -442,6 +442,7 @@ button {
 }
 
 .hud-coins,
+.hud-gems,
 .hud-keys {
   display: flex;
   align-items: center;
@@ -453,6 +454,14 @@ button {
     900 calc(16 * var(--u)) / 1 system-ui,
     sans-serif;
   color: #ffe066;
+}
+
+.hud-gems {
+  color: #8dffc0;
+}
+
+.hud-gems[hidden] {
+  display: none;
 }
 
 .hud-keys {
@@ -8327,6 +8336,47 @@ button {
 .ult-button[hidden],
 .placing-turret .ult-button {
   display: none;
+}
+
+/* The gunner's ult: seconds left, in the button's place, with a ring that empties. */
+.ult-timer {
+  --x: -140;
+  --y: -178;
+  --left: 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(66 * var(--u));
+  height: calc(66 * var(--u));
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #5a0d0a 62%, transparent 63%),
+    conic-gradient(#ff4a2e calc(var(--left) * 100%), rgb(0 0 0 / 45%) 0);
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+.ult-timer[hidden],
+.placing-turret .ult-timer {
+  display: none;
+}
+
+.ult-timer-icon {
+  font-size: calc(16 * var(--u));
+  line-height: 1;
+}
+
+.ult-timer-seconds {
+  font:
+    900 calc(20 * var(--u)) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.ult-timer.ending .ult-timer-seconds {
+  color: #ffd23f;
 }
 
 .ult-icon {

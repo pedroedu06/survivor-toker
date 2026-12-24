@@ -22,6 +22,7 @@ export type WeaponId =
   | 'springfield'
   | 'cutlass'
   | 'm60'
+  | 'pickaxe'
 
 /** `gun` fires projectiles; `melee` swings an arc in front of the player (no ammo). */
 export type WeaponKind = 'gun' | 'melee'
@@ -137,7 +138,7 @@ export type WeaponSpecial = {
   healOnKill: number
   /** Katana fire wave: every Nth swing throws a wave of fire forward (0 = off). */
   waveEvery: number
-  /** Axe armor breaker: damage multiplier on armored zombies (0 = off). */
+  /** Axe / pickaxe armor breaker: damage multiplier on armored zombies (0 = off). */
   armorDamageMul: number
   /** Axe ground slam: every Nth hit also slams the area (1 = every swing: earthquake). */
   slamEvery: number
@@ -155,6 +156,12 @@ export type WeaponSpecial = {
   barrelFire: boolean
   /** Cutlass ghost crew: chance per zombie hit by a swing to call the ghost pirates. */
   crewChance: number
+  /** Pickaxe ore vein: chance per kill of a swing to drop `ORE_KILLS` kills' worth of coins. */
+  oreChance: number
+  /** Pickaxe diamond vein: share of the damage each fragment of a hit zombie does (0 = off). */
+  shardShare: number
+  /** Pickaxe diamond vein: chance per kill of a swing to drop a gem. */
+  gemChance: number
 }
 
 const base = {
@@ -381,6 +388,21 @@ export const axe: WeaponDef = {
   hitDelay: 0.3,
 }
 
+/**
+ * Pickaxe (user 2026-12-24): the heaviest blow, from above. Slowest swing and a narrow arc, so it
+ * hits what is right in front; a bit more reach than the axe.
+ */
+export const pickaxe: WeaponDef = {
+  ...melee,
+  id: 'pickaxe',
+  fireRate: 0.8,
+  damage: 9,
+  meleeRange: 1.8,
+  meleeArcDeg: 60,
+  knockback: 6,
+  hitDelay: 0.42,
+}
+
 /** The Pirate's cutlass: one-handed sabre, faster than the katana with a narrower arc. */
 export const cutlass: WeaponDef = {
   ...melee,
@@ -416,6 +438,7 @@ export const weaponList: readonly WeaponDef[] = [
   springfield,
   cutlass,
   m60,
+  pickaxe,
 ]
 
 export const weaponIds: readonly WeaponId[] = weaponList.map((w) => w.id)

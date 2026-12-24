@@ -24,16 +24,23 @@ export type OpenedCrate = {
   items: OpenedItem[]
 }
 
-/** Keeps the crate of a finished run for the lobby. False if the run was too short for one. */
+/**
+ * Keeps the crate of a finished run for the lobby, with the gems found in it. False if the run was too
+ * short for one: then those gems go straight to the wallet.
+ */
 export function queueCrate(
   store: MetaStore,
   difficulty: DifficultyId | null,
   round: number,
   kills: number,
   seed = Date.now(),
+  foundGems = 0,
 ): boolean {
-  const reward = crateReward(difficulty, round, kills)
-  if (!reward) return false
+  const reward = crateReward(difficulty, round, kills, foundGems)
+  if (!reward) {
+    if (foundGems > 0) void store.save({ walletGems: store.data.walletGems + foundGems })
+    return false
+  }
   const crate: PendingCrate = { ...reward, seed: seed >>> 0 }
   void store.save({ pendingCrates: [...store.data.pendingCrates, crate] })
   return true

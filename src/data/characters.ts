@@ -1,5 +1,14 @@
 import { type PlayerDef, player } from './player'
-import { bombUlt, bulletsUlt, burstUlt, cardsUlt, dashUlt, spinUlt, type UltDef } from './ults'
+import {
+  bombUlt,
+  bulletsUlt,
+  burstUlt,
+  cardsUlt,
+  dashUlt,
+  rageUlt,
+  spinUlt,
+  type UltDef,
+} from './ults'
 import type { WeaponClass, WeaponId } from './weapons'
 
 export type CharacterId =
@@ -170,7 +179,7 @@ export const CHARACTERS: readonly CharacterDef[] = [
       description: '+30% de dano com metralhadoras leves',
       damageBonus: { classes: ['lmg'], increased: 0.3 },
     },
-    ult: null,
+    ult: rageUlt,
     model: 'rambo',
   },
   {

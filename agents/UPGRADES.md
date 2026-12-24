@@ -143,6 +143,22 @@ Only **5** abilities each, one every 10 levels. Each weapon has its own track.
 
 Pirate's fury (3 spinning slashes that kill everything within 3.5 m) left the cutlass and is now **Jack's ult** (`data/ults.ts`).
 
+### Pickaxe: diamond, armor breaking and mining — implemented
+
+[decided] (user 2026-12-24) Only 5 abilities, like the other melee weapons. [provisional] numbers: extra coins are worth 2 kills of the round; the cave-in also does half damage, like the axe's slam; each zombie hit throws up to 4 fragments (2.5 m, half damage). Coins and gems count only for zombies killed by the swing. A gem joins the run's crate (or goes straight to the wallet if the run was too short for one).
+
+| Level | Coins | Ability | Effect |
+|---|---|---|---|
+| 10 | 200 | **Diamond tip** | +40% damage |
+| 20 | 400 | **Ore vein** | 20% chance for a zombie to drop extra coins on death |
+| 30 | 600 | **Armor piercer** | 3x damage against armored zombies |
+| 40 | 800 | **Cave-in** | every 3rd hit cracks the ground and stuns zombies in the area |
+| 50 | 1000 | **Diamond vein** | every hit shatters into fragments that hurt nearby zombies; each kill has a 1% chance to drop a gem |
+
+Other ideas, not chosen: sparks (hits on armor set zombies on fire), dig (+3% damage per kill up to +60%, reset when hurt), dynamite (every 20 kills the next hit is a big explosion).
+
+- [open] The axe also has "2x damage against armored zombies" (level 20). If the pickaxe owns armor breaking, drop it from the axe.
+
 ## Light machine gun (M60) — implemented
 
 Magazine of **60** rounds. Identity: a huge magazine and spin-up (fire rate climbs while the trigger is held). No overheating.

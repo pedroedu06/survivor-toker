@@ -137,7 +137,8 @@ const chained = new Int32Array(8)
 /**
  * Jumps from `target` to the `count` nearest active zombies within `range` (each one once),
  * damaging them for `damage` and stunning them when `stunHits` (bosses are never stunned).
- * Shock rounds and chain shot; each jump is drawn as an arc (`world.arcs`).
+ * Shock rounds, chain shot and diamond fragments (`shard`: drawn as flying splinters); each jump is
+ * drawn from `world.arcs`.
  */
 export function chainArc(
   world: World,
@@ -146,6 +147,7 @@ export function chainArc(
   count: number,
   range: number,
   stunHits: boolean,
+  shard = false,
 ): void {
   const buf = world.blastBuffer
   const n = world.enemyHash.query(target.x, target.z, range, buf)
@@ -174,6 +176,7 @@ export function chainArc(
       a.x1 = best.x
       a.z1 = best.z
       a.tick = world.tick
+      a.shard = shard
     }
     world.arcCursor = (world.arcCursor + 1) % world.arcs.length
     if (stunHits) stun(best)

@@ -26,6 +26,7 @@ import {
   effectiveFireRate,
   effectivePierce,
   effectivePierceArmor,
+  effectiveReloadTime,
 } from './weaponStats'
 
 const DEG = Math.PI / 180
@@ -290,7 +291,8 @@ export function needsReload(world: World): boolean {
 export function startReload(world: World): boolean {
   const p = world.player
   if (p.reloadTimer > 0 || p.swapTimer > 0 || p.ammo >= world.weapon.magSize) return false
-  p.reloadTimer = world.weapon.reloadTime
+  p.reloadTime = effectiveReloadTime(world)
+  p.reloadTimer = p.reloadTime
   return true
 }
 

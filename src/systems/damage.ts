@@ -52,8 +52,8 @@ export function updatePlayerDamage(world: World, dt: number): void {
     applyDamage(world, contactDamage)
   }
 
-  if (p.sinceHurt >= def.regenDelay && p.hp > 0 && p.hp < def.maxHp) {
-    p.hp = Math.min(def.maxHp, p.hp + def.regenPerSecond * dt)
+  if (p.sinceHurt >= def.regenDelay && p.hp > 0 && p.hp < p.maxHp) {
+    p.hp = Math.min(p.maxHp, p.hp + def.regenPerSecond * dt)
   }
 }
 

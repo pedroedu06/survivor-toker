@@ -440,6 +440,8 @@ export type PlayerPose = {
   weapon: WeaponDef
   shots: number
   reloadTimer: number
+  /** How long the whole reload takes (0 = the weapon's own time). */
+  reloadTime: number
   /** Shots per second now (speeds the fire clips up to fit the fire interval). */
   fireRate: number
   hurtTimer: number
@@ -454,6 +456,8 @@ export type PlayerPose = {
   ultClip: string
   ultClipTime: number
   ultShots: number
+  /** The gunner's ult is boosting him: tinted red. */
+  raging: boolean
 }
 
 export function createPlayerPose(weapon: WeaponDef): PlayerPose {
@@ -461,6 +465,7 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     weapon,
     shots: 0,
     reloadTimer: 0,
+    reloadTime: 0,
     fireRate: weapon.fireRate,
     hurtTimer: 0,
     died: false,
@@ -470,6 +475,7 @@ export function createPlayerPose(weapon: WeaponDef): PlayerPose {
     ultClip: '',
     ultClipTime: 0,
     ultShots: 0,
+    raging: false,
   }
 }
 
@@ -479,6 +485,7 @@ export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerP
   out.weapon = world.weapon
   out.shots = p.shots
   out.reloadTimer = p.reloadTimer
+  out.reloadTime = p.reloadTime
   // With what it climbs while firing (Frenzy, Spin-up).
   out.fireRate = effectiveFireRate(world) * (1 + p.frenzy) * (1 + p.spin)
   out.sliding = p.sliding
@@ -490,6 +497,7 @@ export function poseFromWorld(world: World, out: PlayerPose, alpha = 1): PlayerP
   out.ultClipTime = out.ult ? Math.max(0, p.ultTime - (1 - alpha) * FIXED_DT) * out.ult.speed : 0
   out.ultClip = out.ult?.clip ?? ''
   out.ultShots = p.ultShotsFired
+  out.raging = p.rageTimer > 0
   const def = world.character?.ult
   if (p.ultAiming && def?.kind === 'bomb') {
     // Aiming: his looping clip, on the run's clock.
@@ -547,6 +555,7 @@ const MELEE_IMPACT: Partial<Record<WeaponId, number>> = {
   katana: 0.197,
   axe: 0.295,
   cutlass: 0.197, // plays the katana clips (CLIP_SOURCE)
+  pickaxe: 0.417, // the point on the ground, frame 10
 }
 
 /**
@@ -864,7 +873,7 @@ export function createPlayerView(
       if (pose.reloadTimer > 0 && !reloading) {
         reloading = true
         pendingCycle = false
-        const scale = set.reload.getClip().duration / w.reloadTime
+        const scale = set.reload.getClip().duration / (pose.reloadTime || w.reloadTime)
         startUpper(set.reload, scale)
         weaponView?.play('reload', scale)
       } else if (pose.reloadTimer === 0 && reloading) {
@@ -930,7 +939,8 @@ export function createPlayerView(
 
     // Invulnerability blink after a hit: white flash.
     const flash = pose.hurtTimer > 0 && Math.floor(pose.hurtTimer * 16) % 2 === 0
-    material.emissive.setScalar(flash ? 0.6 : 0)
+    if (flash) material.emissive.setScalar(0.6)
+    else material.emissive.setRGB(pose.raging ? 0.3 : 0, 0, 0) // the gunner's ult: glowing red
     mixer.update(dt)
     if (pose.ult?.kind === 'bomb' && pose.ultShots > 0) {
       for (const b of handBombs) b.scale.setScalar(0)

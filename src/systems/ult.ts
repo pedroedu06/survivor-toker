@@ -9,6 +9,7 @@ import {
   bombReleaseTime,
   type CardsUlt,
   type DashUlt,
+  type RageUlt,
   ULT_KILLS,
   type UltDef,
   ultDuration,
@@ -32,6 +33,12 @@ export function activeUlt(world: World): UltDef | null {
   return world.player.ultActive ? (world.character?.ult ?? null) : null
 }
 
+/** The gunner's boost while it lasts, or null. It goes on after the ult's clip ended. */
+export function activeRage(world: World): RageUlt | null {
+  const def = world.character?.ult
+  return world.player.rageTimer > 0 && def?.kind === 'rage' ? def : null
+}
+
 /** The ult button works: charged, none running, not hidden and a round going. */
 export function canUlt(world: World): boolean {
   return ultReady(world) && !world.player.ultAiming
@@ -44,6 +51,7 @@ export function ultReady(world: World): boolean {
     !!world.character?.ult &&
     p.ultCharge >= ULT_KILLS &&
     !p.ultActive &&
+    p.rageTimer <= 0 &&
     !world.ultBomb.active &&
     !p.hidden &&
     world.round.phase === 'active' &&
@@ -68,7 +76,9 @@ export function beginUlt(world: World, input: InputState, dt: number): void {
   // Kills made by the ult itself (also by a shot still flying after it) do not charge the next.
   const gained = world.kills - p.ultSeenKills
   p.ultSeenKills = world.kills
-  if (!p.ultActive && !shotsFlying(world)) p.ultCharge = Math.min(ULT_KILLS, p.ultCharge + gained)
+  if (!p.ultActive && p.rageTimer <= 0 && !shotsFlying(world)) {
+    p.ultCharge = Math.min(ULT_KILLS, p.ultCharge + gained)
+  }
 
   if (def.kind === 'bomb') aimBomb(world, def, input)
   else if (input.ult && canUlt(world)) {
@@ -156,7 +166,7 @@ function updateBomb(world: World, def: BombUlt, dt: number): void {
 /** Moves the player during an ult that controls it. False = the player walks as usual. */
 export function ultMovement(world: World, dt: number): boolean {
   const def = activeUlt(world)
-  if (!def || (def.kind !== 'dash' && def.kind !== 'cards')) return false
+  if (!def || (def.kind !== 'dash' && def.kind !== 'cards' && def.kind !== 'rage')) return false
   const p = world.player
   p.sliding = false
   p.slideX = p.slideZ = 0
@@ -187,6 +197,7 @@ export function updateUlt(world: World, dt: number): void {
   if (def.kind === 'bullets' || def.kind === 'cards') updateShots(world, def, dt)
   if (def.kind === 'burst') updateBurst(world, def, dt)
   if (def.kind === 'bomb') updateBomb(world, def, dt)
+  if (def.kind === 'rage') updateRage(world, def, dt)
 
   const p = world.player
   if (!p.ultActive) return
@@ -195,7 +206,7 @@ export function updateUlt(world: World, dt: number): void {
     if (t >= ultFrameTime(def, def.startFrame) && t - dt <= ultFrameTime(def, def.endFrame)) {
       killAround(world, def, p.x, p.z, def.radius, 1)
     }
-  } else if (def.kind !== 'bomb') {
+  } else if (def.kind !== 'bomb' && def.kind !== 'rage') {
     while (
       p.ultShotsFired < def.frames.length &&
       p.ultTime >= ultFrameTime(def, def.frames[p.ultShotsFired] ?? 0)
@@ -209,6 +220,44 @@ export function updateUlt(world: World, dt: number): void {
     }
   }
   if (p.ultTime >= ultDuration(def)) p.ultActive = false
+}
+
+/** The gunner's boost: starts on its frame of the clip, burns who gets in the aura, wears off. */
+function updateRage(world: World, def: RageUlt, dt: number): void {
+  const p = world.player
+  if (p.ultActive && p.ultShotsFired === 0 && p.ultTime >= ultFrameTime(def, def.startFrame)) {
+    p.ultShotsFired = 1
+    p.rageTimer = def.duration
+    p.maxHp = Math.max(def.maxHp, world.playerDef.maxHp)
+    p.hp = p.maxHp
+    // A reload already going speeds up too, from where it is.
+    if (p.reloadTimer > 0 && p.reloadTime > def.reloadTime) {
+      p.reloadTimer *= def.reloadTime / p.reloadTime
+      p.reloadTime = def.reloadTime
+    }
+    return
+  }
+  if (p.rageTimer <= 0) return
+  p.rageTimer = Math.max(0, p.rageTimer - dt)
+  if (def.auraShare > 0) auraBurn(world, def, dt)
+  p.ultSeenKills = world.kills // nothing he kills meanwhile charges the next one
+  if (p.rageTimer > 0) return
+  p.maxHp = world.playerDef.maxHp
+  p.hp = Math.min(p.hp, p.maxHp)
+}
+
+function auraBurn(world: World, def: RageUlt, dt: number): void {
+  const p = world.player
+  const buf = world.queryBuffer
+  const n = world.enemyHash.query(p.x, p.z, def.auraRadius + maxEnemyRadius(world), buf)
+  for (let k = 0; k < n; k++) {
+    const e = world.enemies[buf[k] ?? -1]
+    if (!e?.active) continue
+    const reach = def.auraRadius + enemyRadius(world, e)
+    if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > reach * reach) continue
+    const share = enemyKinds[e.kind]?.boss ? def.auraBossShare : def.auraShare
+    damageEnemy(world, e, share * (e.maxHp > 0 ? e.maxHp : e.hp) * dt)
+  }
 }
 
 /** 0 -> 1 along the dash, fast at the start and easing out. */

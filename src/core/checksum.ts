@@ -60,6 +60,8 @@ export function worldChecksum(world: World): string {
     for (const m of mods) mix(1000 + weaponIndex(id) * 100 + modIndex(m))
   }
   mix(world.keys)
+  // Only once one dropped, so older runs keep their checksum.
+  if (world.gems > 0) mix(world.gems)
   if (world.botCount > 0) {
     mix(world.botCount)
     for (const b of world.bots) {
@@ -82,6 +84,7 @@ export function worldChecksum(world: World): string {
     }
   }
   if (p.ultAiming) mix(-2)
+  if (p.rageTimer > 0) mix(p.rageTimer)
   if (world.ultBomb.active) {
     mix(world.ultBomb.time)
     mix(world.ultBomb.x)

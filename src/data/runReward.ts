@@ -151,11 +151,12 @@ export const DUPLICATE_GEMS: Record<ItemRarity, number> = {
 
 export type CrateReward = { rarity: CrateRarity; coins: number; gems: number }
 
-/** The crate a run earned, or null if it was too short for one. */
+/** The crate a run earned (`foundGems` = dropped by zombies), or null if it was too short for one. */
 export function crateReward(
   difficulty: DifficultyId | null,
   round: number,
   kills: number,
+  foundGems = 0,
 ): CrateReward | null {
   const by = crateXp(round, kills)
   const xp = by.kills + by.rounds
@@ -164,7 +165,7 @@ export function crateReward(
   return {
     rarity: tiers[crateTier(tiers, xp)]?.rarity ?? 'common',
     coins: Math.floor(xp / CRATE_XP_PER_COIN),
-    gems: Math.floor(Math.max(0, kills) / CRATE_KILLS_PER_GEM),
+    gems: Math.floor(Math.max(0, kills) / CRATE_KILLS_PER_GEM) + foundGems,
   }
 }
 

@@ -52,6 +52,7 @@ import { createMapView, type MapView } from './mapView'
 import { createMeleeTrail } from './meleeTrail'
 import { createMysteryBoxView } from './mysteryBoxView'
 import { createPropsView, type PropsView } from './propsView'
+import { createRageView } from './rageView'
 import { createScenery } from './scenery'
 import { createShockView } from './shockView'
 import { createSpawnIndicators } from './spawnIndicators'
@@ -323,6 +324,7 @@ export function createGameRenderer(
   const trailView = createTrailView(scene, world.trails.length)
   // Ult bullets, cards and dash streak.
   const ultView = createUltView(scene)
+  const rageView = createRageView(scene)
   // Bombernite's ult: where it will land, and the bundle.
   const ultAimView = createUltAimView(scene)
   const ultBombView = characters?.bundle ? createUltBombView(scene, characters.bundle) : null
@@ -439,6 +441,7 @@ export function createGameRenderer(
       shockView.update(world)
       trailView.update(world, nowMs / 1000)
       ultView.update(world, alpha, px, pz, dt)
+      rageView.update(world, px, pz, dt)
       ultAimView.update(world, alpha, px, pz, ultAim)
       ultBombView?.update(world, alpha, dt)
       dayNight?.update(world, dt, px, pz)
@@ -597,6 +600,7 @@ export function createGameRenderer(
       shockView.dispose()
       trailView.dispose()
       ultView.dispose()
+      rageView.dispose()
       ultAimView.dispose()
       ultBombView?.dispose()
       renderer.dispose()
