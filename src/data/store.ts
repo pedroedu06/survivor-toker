@@ -1,9 +1,9 @@
 import { RARITIES } from './box'
 
 /**
- * [provisional] Lobby store (see "Store" under "Lobby" in DESIGN.md). Skins and Reward Crates do
- * not exist as owned items yet: the screen shows the game's trooper and the chest models, and
- * chests can be opened to preview rewards (not saved). Prices are in wallet
+ * [provisional] Lobby store (see "Store" under "Lobby" in DESIGN.md). Skins do not
+ * exist yet: the screen shows the game's trooper. Chests give weapons and deck cards, saved by
+ * `meta/storeChest.ts`. Prices are in wallet
  * **gems** (user request 2026-12-06: gems buy skins and crates; coins unlock characters and weapon
  * mods). v1 has no real money.
  */
@@ -89,26 +89,8 @@ export const CHEST_RARITY_ODDS: Record<ChestId, Partial<Record<ItemRarity, numbe
   chest_legendary: { epic: 55, legendary: 35, mythic: 10 },
 }
 
-/** Item kinds a chest can roll. */
-export type ChestItemKind = 'weapon' | 'card' | 'weaponSkin' | 'characterSkin'
-
-/** Relative weights of the kinds available at each rarity. */
-export const RARITY_KINDS: Record<ItemRarity, Partial<Record<ChestItemKind, number>>> = {
-  common: { card: 60, weaponSkin: 20, characterSkin: 20 },
-  uncommon: { weapon: 70, weaponSkin: 15, characterSkin: 15 },
-  rare: { card: 100 },
-  epic: { card: 60, weaponSkin: 20, characterSkin: 20 },
-  legendary: { card: 50, weaponSkin: 25, characterSkin: 25 },
-  mythic: { card: 100 },
-}
-
 /** Mythic items one crate can give at most (user request 2026-12-07): later rolls skip mythic. */
 export const MAX_MYTHIC_PER_CHEST = 1
-
-/** [provisional] Guaranteed minimum drop kind per chest (at least one item of that kind). */
-export const CHEST_GUARANTEE: Partial<Record<ChestId, 'skin'>> = {
-  chest_legendary: 'skin',
-}
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR

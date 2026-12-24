@@ -3,12 +3,15 @@ import { DEFAULT_MODE, getDifficulty, getMode, type ModeId } from '../../data/mo
 import { selectedCharacter } from '../../meta/character'
 import { selectedSetup } from '../../meta/matchSetup'
 import { PLAYER_NAME_MAX, sanitizePlayerName } from '../../meta/profile'
+import { hasPendingCrate, openNextCrate } from '../../meta/runCrate'
 import type { MetaStore } from '../../meta/save'
 import { walletCoins, walletGems } from '../../meta/wallet'
 import type { CharacterAssets } from '../../render/characters'
+import { crateModel } from '../../render/crateUrls'
 import { createLobbyScene, type FreeArea, type LobbyScene } from '../../render/lobbyScene'
 import { createArsenalPanel } from '../arsenal'
 import { createCharactersPanel } from '../charactersPanel'
+import { createChestOpening, type OpeningBox, type OpeningReward } from '../chestOpening'
 import { currencyIcon } from '../currency'
 import { el, onTap, setText } from '../dom'
 import { haptics } from '../haptics'
@@ -211,6 +214,36 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
     e.stopPropagation() // typing a name never reaches game shortcuts
   })
 
+  // ---- Crates of finished runs: they open by themselves, one after the other ----
+  const opening = createChestOpening(root, () => null)
+  // Capture phase, like the other full-screen lobby panels: nothing behind sees the keys.
+  const onOpeningKey = (e: KeyboardEvent) => {
+    if (!opening.isOpen) return
+    e.stopImmediatePropagation()
+    opening.handleKey(e)
+  }
+
+  function openCrates() {
+    const crate = openNextCrate(options.store) // already granted and saved from here on
+    if (!crate) {
+      window.removeEventListener('keydown', onOpeningKey, true)
+      return
+    }
+    window.addEventListener('keydown', onOpeningKey, true)
+    const rewards: OpeningReward[] = [{ kind: 'coins', amount: crate.coins }]
+    if (crate.gems > 0) rewards.push({ kind: 'gems', amount: crate.gems })
+    rewards.push(...crate.items)
+    const box: OpeningBox = {
+      model: crateModel(crate.rarity),
+      title: strings.summary.crates[crate.rarity],
+    }
+    if (hasPendingCrate(options.store)) box.lastHint = strings.store.opening.nextCrate
+    opening.open(box, rewards, () => {
+      syncWalletPills()
+      openCrates()
+    })
+  }
+
   // ---- 3D scene: created on show, disposed on hide ----
   let characters: CharacterAssets | null = null
   let scene: LobbyScene | null = null
@@ -270,9 +303,12 @@ export function createLobby(parent: HTMLElement, options: LobbyOptions): Lobby {
       observer.observe(left)
       observer.observe(right)
       raf = requestAnimationFrame(tick)
+      openCrates()
     },
     hide() {
       if (root.hidden) return
+      opening.close()
+      window.removeEventListener('keydown', onOpeningKey, true)
       if (document.activeElement === nameInput) nameInput.blur()
       arsenal.close() // also drops its key listener
       storePanel.close() // same, and stops its countdown

@@ -6,9 +6,9 @@ The full memory of ideas and decisions is in `DESIGN.md`. The 3D model standard 
 
 ## Current phase
 
-**Phases 6 and 7: modes and meta** (updated 2026-12-21; status of each phase in "Planned phases" in `DESIGN.md`). The run itself is playable end to end in Infinity, and phases 1 to 5 are built except for the gap below. Phase 8 (models and polish) goes on alongside.
+**Phases 6 and 7: modes and meta** (updated 2026-12-24; status of each phase in "Planned phases" in `DESIGN.md`). The run itself is playable end to end in Infinity, and phases 1 to 5 are built except for the gap below. Phase 8 (models and polish) goes on alongside.
 
-- **Missing in 6 and 7:** Story and Rush modes, the other 3 maps, skins, saving what the Reward Crates give (they open, but nothing is kept), and any way to earn wallet coins or gems.
+- **Missing in 6 and 7:** Story and Rush modes, the other 3 maps, skins and the tutorial (its gift is the AK-47).
 - **Left behind from earlier phases:** the performance result on a real mid-range phone (phase 1: 60 fps with 50 zombies).
 
 **Goal now: the first public build** (user 2026-12-21; gameplay is mostly settled). Order in "First public build" in `DESIGN.md`. Update this section when the phase changes.

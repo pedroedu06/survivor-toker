@@ -10,10 +10,10 @@ import {
   type SkinRarity,
   STORE_CHESTS,
 } from '../data/store'
-import { chestRng, rollChest } from '../meta/chestRoll'
 import type { MetaStore } from '../meta/save'
-import { setWalletGems, walletCoins, walletGems } from '../meta/wallet'
-import { type ChestShowcase, createChestShowcase } from '../render/chestShowcase'
+import { buyStoreChest } from '../meta/storeChest'
+import { walletCoins, walletGems } from '../meta/wallet'
+import { type ChestShowcase, chestModel, createChestShowcase } from '../render/chestShowcase'
 import { renderStoreThumbs, type StoreThumbs } from '../render/storeThumbs'
 import { createChestOpening } from './chestOpening'
 import { currencyIcon } from './currency'
@@ -230,7 +230,6 @@ export function createStorePanel(
   let detailChest: ChestDef | null = null
   let detailReturnCard: HTMLButtonElement | null = null
   let showcase: ChestShowcase | null = null
-  let buying = false
 
   /** Still picture in the stage (the 3D drop failed or WebGL is missing). */
   function paintStageFallback() {
@@ -257,7 +256,7 @@ export function createStorePanel(
     stage.replaceChildren()
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     try {
-      showcase = createChestShowcase(stage, c.rarity, {
+      showcase = createChestShowcase(stage, chestModel(c.rarity), {
         still,
         onImpact: () => haptics.tick(),
         onFail: () => {
@@ -437,32 +436,26 @@ export function createStorePanel(
     showToast(t().comingSoon)
   }
 
-  async function buyChest() {
-    if (!detailChest || opening.isOpen || buying) return
+  function buyChest() {
+    if (!detailChest || opening.isOpen) return
     const chest = detailChest
-    const price = chest.price
-    const gems = walletGems(store)
-    if (gems >= price) {
-      buying = true
-      try {
-        await setWalletGems(store, gems - price)
-      } finally {
-        buying = false
-      }
-      if (!isOpen || detailChest !== chest) return
-    } else if (import.meta.env.DEV) {
-      showToast(t().opening.devFree)
-    } else {
+    const short = walletGems(store) < chest.price
+    const rewards = buyStoreChest(store, chest, import.meta.env.DEV)
+    if (!rewards) {
       haptics.tick()
       buyBtn.animate([{ transform: 'scale(0.95)' }, { transform: 'scale(1)' }], { duration: 160 })
       showToast(t().opening.notEnoughGems)
       return
     }
+    if (short) showToast(t().opening.devFree)
     refreshWallet()
     onWalletChange?.()
     disposeShowcase()
-    const rewards = rollChest(chest.id, chestRng())
-    opening.open(chest, rewards, () => {
+    const box = {
+      model: chestModel(chest.rarity),
+      title: strings.store.chests[chest.id] ?? chest.id,
+    }
+    opening.open(box, rewards, () => {
       if (!isOpen || !detailChest) return
       mountShowcase(detailChest)
       buyBtn.focus({ preventScroll: true })

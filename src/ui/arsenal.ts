@@ -1,4 +1,5 @@
 import { DECK_SIZE } from '../data/cards'
+import { weaponPrice } from '../data/unlocks'
 import { MAX_WEAPON_LEVEL, moddedWeapon, weaponLevel } from '../data/weaponMods'
 import { SLOT_COUNT, slotOf, type WeaponDef, type WeaponId, weaponList } from '../data/weapons'
 import { equippedDeck } from '../meta/deck'
@@ -6,12 +7,14 @@ import { equippedLoadout, setEquippedSlot } from '../meta/loadout'
 import type { MetaStore } from '../meta/save'
 import { walletCoins, walletGems } from '../meta/wallet'
 import { equippedMods } from '../meta/weaponModsOwned'
+import { buyWeapon, ownsWeapon } from '../meta/weaponsOwned'
 import { weaponXp } from '../meta/weaponXp'
 import type { WeaponTemplate } from '../render/weapons'
 import { createCardsView } from './cardsPanel'
 import { currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
+import { lobbyIcons } from './lobby/icons'
 import { strings } from './strings'
 import { weaponIconUrl, weaponIconWidth } from './weaponBar'
 import { createWeaponModsPanel, modIcons } from './weaponModsPanel'
@@ -191,6 +194,8 @@ export function createArsenalPanel(
   let slot = 0
   /** Index (in the current row) of the one weapon card in the tab order. */
   let roving = 0
+  /** Locked weapon waiting for the confirming second tap. */
+  let armed: WeaponId | null = null
   let cards: WeaponCard[] = []
   let returnFocus: HTMLElement | null = null
 
@@ -235,7 +240,7 @@ export function createArsenalPanel(
   function refreshModBar() {
     const selected = cards[roving]?.def
     modBar.hidden = !selected
-    modButton.disabled = !selected
+    modButton.disabled = !selected || !ownsWeapon(store, selected.id)
     if (!selected) return
     const name = weaponName(selected.id)
     const url = weaponIconUrl(selected.id)
@@ -254,7 +259,17 @@ export function createArsenalPanel(
       c.card.classList.toggle('wmod-selected', i === roving)
       c.card.setAttribute('aria-pressed', String(equipped))
       c.card.tabIndex = i === roving ? 0 : -1
-      setText(c.chip, equipped ? strings.arsenal.equipped : strings.arsenal.equip)
+      const locked = !ownsWeapon(store, c.def.id)
+      c.card.classList.toggle('arsenal-card--locked', locked)
+      c.card.classList.toggle('arsenal-card--armed', locked && armed === c.def.id)
+      const price = weaponPrice(c.def.id)
+      const name = weaponName(c.def.id)
+      c.card.setAttribute('aria-label', locked ? strings.arsenal.lockedWeapon(name, price) : name)
+      if (locked) {
+        c.chip.replaceChildren()
+        currencyIcon(c.chip, 'coin')
+        el('span', '', c.chip).textContent = String(price)
+      } else setText(c.chip, equipped ? strings.arsenal.equipped : strings.arsenal.equip)
       refreshStats(c)
     })
     refreshModBar()
@@ -298,8 +313,8 @@ export function createArsenalPanel(
         refreshCards()
       })
       card.classList.toggle('arsenal-card--only', single)
-      card.setAttribute('aria-label', weaponName(def.id))
       if (single) el('span', 'arsenal-card-badge', card).textContent = strings.arsenal.onlyOption
+      el('span', 'arsenal-card-lock', card).innerHTML = lobbyIcons.lock
       const lvl = weaponLevel(weaponXp(store, def.id))
       el('span', 'wmod-card-lvl', card).textContent = strings.arsenal.mods.levelShort(lvl)
       const icon = el('img', 'arsenal-card-icon', card)
@@ -324,6 +339,7 @@ export function createArsenalPanel(
 
   function selectSlot(next: number) {
     slot = next
+    armed = null
     tabs.forEach((t, i) => {
       t.button.classList.toggle('active', i === slot)
       t.button.setAttribute('aria-selected', String(i === slot))
@@ -341,7 +357,34 @@ export function createArsenalPanel(
     }
   }
 
+  /** A locked weapon: the first tap asks, the second one pays and equips it. */
+  function buy(def: WeaponDef) {
+    const price = weaponPrice(def.id)
+    if (walletCoins(store) < price) {
+      armed = null
+      haptics.tick()
+      toast(strings.arsenal.notEnoughCoins(price))
+    } else if (armed !== def.id) {
+      armed = def.id
+      haptics.tick()
+      toast(strings.arsenal.confirmBuy(price))
+    } else if (buyWeapon(store, def.id) === 'ok') {
+      armed = null
+      haptics.success()
+      setText(balanceValue, String(walletCoins(store)))
+      onWalletChange()
+      toast(strings.arsenal.bought)
+      equip(def)
+    }
+    refreshCards()
+  }
+
   function equip(def: WeaponDef) {
+    if (!ownsWeapon(store, def.id)) {
+      buy(def)
+      return
+    }
+    armed = null
     // Only weapons whose slot matches are ever offered; `setEquippedSlot` throws otherwise.
     if (equippedId(slot) === def.id) return
     setEquippedSlot(store, slot, def.id)
@@ -354,7 +397,7 @@ export function createArsenalPanel(
 
   function openSelectedMods() {
     const selected = cards[roving]?.def
-    if (!selected || mods.isOpen) return
+    if (!selected || mods.isOpen || !ownsWeapon(store, selected.id)) return
     haptics.tick()
     side.setAttribute('aria-hidden', 'true')
     main.setAttribute('aria-hidden', 'true')

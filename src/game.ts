@@ -122,6 +122,8 @@ export type GameOptions = {
    * tools, which then earn no XP.
    */
   addXp?(id: WeaponId, amount: number): void
+  /** Keeps the crate a finished run earned, to open in the lobby. Left out: no crates. */
+  saveCrate?(difficulty: DifficultyId | null, round: number, kills: number): void
   /** Total XP a weapon has in the save, for the bars of the end screen. Left out: 0. */
   weaponXp?(id: WeaponId): number
   /** Record (highest round) of a difficulty, and how to keep a new one. Left out: no records. */
@@ -255,16 +257,17 @@ export function createGame(options: GameOptions): Game {
   let finishedRun: string | null = null
 
   /**
-   * Turns the finished run's per-weapon kills into weapon XP and writes it to the save. Called when
+   * Turns the finished run's per-weapon kills into weapon XP and its crate, and saves both. Called when
    * a run ends: starting another one (which resets `weaponKills`) or going back to the lobby.
    *
    * `banked` is what makes this safe, and it covers two separate cases: both exits can run for the
    * same run (back to the lobby, then JOGAR) while `weaponKills` is only cleared by `resetWorld`,
    * and a replayed run is marked banked up front in `startReplay` so it can never award XP.
    */
-  function bankWeaponXp() {
+  function bankRun() {
     if (banked || replay || !options.addXp) return
     banked = true
+    options.saveCrate?.(world.difficulty, world.round.number, world.kills)
     for (const id of weaponIds) {
       const kills = world.weaponKills[id]
       if (kills > 0) options.addXp(id, kills * XP_PER_KILL)
@@ -303,7 +306,7 @@ export function createGame(options: GameOptions): Game {
   function finishRun(end: FailReason) {
     if (summary.isOpen) return
     const weapons = weaponGains()
-    bankWeaponXp()
+    bankRun()
     keepRecord()
     finishedRun ??= runText()
     leaveRun(world)
@@ -351,7 +354,7 @@ export function createGame(options: GameOptions): Game {
     mods: Partial<Record<WeaponId, readonly ModId[]>> = equippedMods(),
   ) {
     // The run that is ending banks its XP before `resetWorld` clears `weaponKills`.
-    bankWeaponXp()
+    bankRun()
     summary.hide()
     // Auto-fire choice lasts for the session (settings will store it later): a new run starts
     // with AUTO on, so switch it off again on the first step if the player had it off.
@@ -767,7 +770,7 @@ export function createGame(options: GameOptions): Game {
     },
     suspend() {
       // Leaving to the lobby ends the run, so its kills become weapon XP here too.
-      bankWeaponXp()
+      bankRun()
       summary.hide()
       active = false
       cancelAnimationFrame(raf)

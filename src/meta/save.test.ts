@@ -24,7 +24,7 @@ describe('meta save migration', () => {
       walletGems: 0,
       loadout: ['assault_rifle', 'pistol', 'knife'] as WeaponId[],
       weaponXp: {},
-      ownedCards: [...cardIds],
+      ownedCards: ['damage_common'],
       deck: [],
       character: DEFAULT_CHARACTER,
       ownedCharacters: ['soldier'],
@@ -34,6 +34,8 @@ describe('meta save migration', () => {
       menuMap: 'forest',
       difficulty: 'normal',
       bestRounds: {},
+      ownedWeapons: ['assault_rifle', 'pistol', 'knife'],
+      pendingCrates: [],
     })
   })
 
@@ -103,6 +105,7 @@ describe('loadout migration', () => {
     const backend = memoryBackend()
     const a = createMetaStore(backend)
     await a.load()
+    await a.save({ ownedWeapons: ['sniper', 'axe'] })
     setEquippedSlot(a, 0, 'sniper')
     setEquippedSlot(a, 2, 'axe')
     expect(() => setEquippedSlot(a, 1, 'shotgun')).toThrow()
@@ -212,7 +215,7 @@ describe('meta store', () => {
 describe('deck cards', () => {
   test('v3 save gets every starter card and an empty deck', () => {
     const s = migrate({ version: 3, playerName: 'Ana' })
-    expect(s.ownedCards).toEqual([...cardIds])
+    expect(s.ownedCards).toEqual(['damage_common'])
     expect(s.deck).toEqual([])
   })
 
@@ -244,6 +247,7 @@ describe('deck cards', () => {
   test('equip / unequip through the store', async () => {
     const b = createMetaStore(memoryBackend())
     await b.load()
+    await b.save({ ownedCards: [...cardIds] })
     expect(equipCard(b, 'damage_common')).toBe('equipped')
     expect(equipCard(b, 'damage_common')).toBe('already')
     for (const id of [

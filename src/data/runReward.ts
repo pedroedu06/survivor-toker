@@ -1,11 +1,12 @@
 import { roundsFor } from './difficulty'
 import type { DifficultyId } from './modes'
+import { CHEST_RARITY_ODDS, type ItemRarity } from './store'
 
 /**
  * [provisional] Crate of the end screen (user request 2026-12-22): the further the run went and
  * the more zombies it killed, the better the crate. Two kinds of XP fill its bar, one after the
- * other: zombies killed, then rounds. For now it is only SHOWN: nothing is given (see "End of
- * run" in DESIGN.md).
+ * other: zombies killed, then rounds. It opens in the lobby (`meta/runCrate.ts`; see "End of run" in
+ * DESIGN.md).
  */
 export type CrateRarity = 'common' | 'uncommon' | 'epic' | 'legendary' | 'mythic'
 
@@ -99,4 +100,75 @@ export function crateSteps(tiers: readonly CrateTier[], round: number, kills: nu
     }
   }
   return steps
+}
+
+/** [provisional] What the crate holds (user 2026-12-24): coins from its XP, gems from zombies only. */
+export const CRATE_XP_PER_COIN = 5
+export const CRATE_KILLS_PER_GEM = 80
+/** Shorter runs give no crate at all, so entering and leaving is not worth anything. */
+export const CRATE_MIN_XP = 100
+
+/** Items besides coins and gems. */
+export const CRATE_ITEM_COUNT: Record<CrateRarity, number> = {
+  common: 1,
+  uncommon: 2,
+  epic: 3,
+  legendary: 4,
+  mythic: 5,
+}
+
+/** % per item: the store's, plus the mythic crate. */
+export const CRATE_RARITY_ODDS: Record<CrateRarity, Partial<Record<ItemRarity, number>>> = {
+  common: CHEST_RARITY_ODDS.chest_common,
+  uncommon: CHEST_RARITY_ODDS.chest_uncommon,
+  epic: CHEST_RARITY_ODDS.chest_epic,
+  legendary: CHEST_RARITY_ODDS.chest_legendary,
+  mythic: { epic: 45, legendary: 35, mythic: 20 },
+}
+
+/** Coins an item the player already owns becomes. */
+export const DUPLICATE_COINS: Record<ItemRarity, number> = {
+  common: 10,
+  uncommon: 25,
+  rare: 50,
+  epic: 100,
+  legendary: 250,
+  mythic: 500,
+}
+
+/**
+ * Gems a repeated item gives besides the coins (user 2026-12-24: a few, and only the mythic ones).
+ * Weapon skins will follow the same tables when they exist.
+ */
+export const DUPLICATE_GEMS: Record<ItemRarity, number> = {
+  common: 0,
+  uncommon: 0,
+  rare: 0,
+  epic: 0,
+  legendary: 0,
+  mythic: 20,
+}
+
+export type CrateReward = { rarity: CrateRarity; coins: number; gems: number }
+
+/** The crate a run earned, or null if it was too short for one. */
+export function crateReward(
+  difficulty: DifficultyId | null,
+  round: number,
+  kills: number,
+): CrateReward | null {
+  const by = crateXp(round, kills)
+  const xp = by.kills + by.rounds
+  if (xp < CRATE_MIN_XP) return null
+  const tiers = crateTiers(difficulty)
+  return {
+    rarity: tiers[crateTier(tiers, xp)]?.rarity ?? 'common',
+    coins: Math.floor(xp / CRATE_XP_PER_COIN),
+    gems: Math.floor(Math.max(0, kills) / CRATE_KILLS_PER_GEM),
+  }
+}
+
+/** Color of a crate (its edges). */
+export function crateColor(rarity: CrateRarity): string {
+  return BASE_TIERS.find((t) => t.rarity === rarity)?.color ?? MYTHIC_COLOR
 }

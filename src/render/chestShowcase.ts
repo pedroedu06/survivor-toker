@@ -44,6 +44,18 @@ const YAW = -0.35
 /** How much of the stage the resting chest fills (the drop falls in from above the frame). */
 const FILL = 0.62
 
+/** A chest or crate with the clips above. Its nodes are named `<node>_body`, `_pivot`, `_light`. */
+export type ChestModel = { url: string; node: string; color: string }
+
+/** The store's chest of a rarity. */
+export function chestModel(rarity: SkinRarity): ChestModel {
+  return {
+    url: CHEST_URLS[rarity],
+    node: `reward_chest_${rarity}`,
+    color: SKIN_RARITIES[rarity].color,
+  }
+}
+
 export type ChestShowcase = {
   /** Plays the drop again from the top. */
   replay(): void
@@ -68,7 +80,7 @@ export type ChestShowcaseOptions = {
 }
 
 /**
- * 3D stage of the store's chest detail: the reward chest of one rarity plays `chest_drop` (falls
+ * 3D stage of the store's chest detail: a chest (or the run's crate) plays `chest_drop` (falls
  * from above, hits the ground, settles) facing forward and turned a little left. Modeled on
  * `render/characterShowcase.ts`: its own WebGL context, created when the detail opens and fully
  * disposed when it closes. It only renders while the clip plays (then one last frame), so an idle
@@ -76,7 +88,7 @@ export type ChestShowcaseOptions = {
  */
 export function createChestShowcase(
   container: HTMLElement,
-  rarity: SkinRarity,
+  chest: ChestModel,
   options: ChestShowcaseOptions = {},
 ): ChestShowcase {
   const canvas = document.createElement('canvas')
@@ -125,7 +137,7 @@ export function createChestShowcase(
   let tracked: Object3D | null = null
   let lightAnchor: Object3D | null = null
   let pointLight: PointLight | null = null
-  let lightColor: string | number = SKIN_RARITIES[rarity].color
+  let lightColor: string | number = chest.color
   let lightTarget = DEFAULT_LIGHT_INTENSITY
   let lightDistance = DEFAULT_LIGHT_DISTANCE
   let lightElapsed = 0
@@ -275,7 +287,7 @@ export function createChestShowcase(
   function startOpen() {
     if (disposed || stage === 'open' || stage === 'opened') return
     if (!openAction || !mixer) {
-      console.warn(`Chest showcase: "${OPEN_CLIP}" clip missing for "${rarity}"`)
+      console.warn(`Chest showcase: "${OPEN_CLIP}" clip missing for "${chest.node}"`)
       stage = 'opened'
       fireOpened()
       return
@@ -327,7 +339,7 @@ export function createChestShowcase(
   }
 
   new GLTFLoader()
-    .loadAsync(CHEST_URLS[rarity])
+    .loadAsync(chest.url)
     .then((gltf) => {
       if (disposed) {
         disposeTree(gltf.scene)
@@ -347,12 +359,12 @@ export function createChestShowcase(
       shadow.position.z = center.z
       shadow.visible = true
       tracked =
-        root.getObjectByName(`reward_chest_${rarity}_body`) ??
-        root.getObjectByName(`reward_chest_${rarity}_pivot`) ??
+        root.getObjectByName(`${chest.node}_body`) ??
+        root.getObjectByName(`${chest.node}_pivot`) ??
         null
       if (tracked) restY = tracked.getWorldPosition(tmp).y
-      lightAnchor = root.getObjectByName(`reward_chest_${rarity}_light`) ?? root
-      const chestNode = root.getObjectByName(`reward_chest_${rarity}`)
+      lightAnchor = root.getObjectByName(`${chest.node}_light`) ?? root
+      const chestNode = root.getObjectByName(chest.node)
       const frameExtra = chestNode?.userData?.drop_impact_frame
       if (typeof frameExtra === 'number') impactAt = frameExtra / CLIP_FPS
       const lightExtra = chestNode?.userData?.light as
@@ -375,7 +387,7 @@ export function createChestShowcase(
         dropAction.setLoop(LoopOnce, 1)
         dropAction.clampWhenFinished = true
       } else {
-        console.warn(`Chest showcase: "${DROP_CLIP}" clip missing for "${rarity}"`)
+        console.warn(`Chest showcase: "${DROP_CLIP}" clip missing for "${chest.node}"`)
       }
 
       if (mode === 'opening') {
@@ -384,7 +396,7 @@ export function createChestShowcase(
           shakeAction = mixer.clipAction(shakeClip)
           shakeAction.setLoop(LoopRepeat, Number.POSITIVE_INFINITY)
         } else {
-          console.warn(`Chest showcase: "${SHAKE_CLIP}" clip missing for "${rarity}"`)
+          console.warn(`Chest showcase: "${SHAKE_CLIP}" clip missing for "${chest.node}"`)
         }
         const openClip = gltf.animations.find((c) => c.name === OPEN_CLIP)
         if (openClip) {
@@ -421,7 +433,7 @@ export function createChestShowcase(
     })
     .catch((e: unknown) => {
       if (disposed) return
-      console.warn(`Chest showcase: reward chest "${rarity}" did not load`, e)
+      console.warn(`Chest showcase: reward chest "${chest.node}" did not load`, e)
       options.onFail?.(e)
     })
 

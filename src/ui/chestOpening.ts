@@ -1,17 +1,41 @@
 import { cardById } from '../data/cards'
-import { type ChestDef, SKIN_RARITIES } from '../data/store'
 import { type ChestReward, rewardColor, rewardRank } from '../meta/chestRoll'
-import { type ChestShowcase, createChestShowcase } from '../render/chestShowcase'
+import { type ChestModel, type ChestShowcase, createChestShowcase } from '../render/chestShowcase'
 import { renderCardFace } from './cardsPanel'
+import { CURRENCY_ICON_URL, currencyIcon } from './currency'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
 import { CHEST_FALLBACK, SKIN_FALLBACK } from './storePanel'
 import { strings } from './strings'
 import { weaponIconUrl } from './weaponBar'
 
+/** What is opened: a store chest or the run's crate. */
+export type OpeningBox = {
+  model: ChestModel
+  title: string
+  /** Hint of the last screen (default: tap to go back). */
+  lastHint?: string
+}
+
+/**
+ * One revealed card: a rolled item (`duplicateCoins` > 0 = already owned, turned into coins and,
+ * when mythic, some gems) or an
+ * amount of wallet currency.
+ */
+export type OpeningReward =
+  | (ChestReward & { duplicateCoins?: number; duplicateGems?: number })
+  | { kind: 'coins' | 'gems'; amount: number }
+
+const CURRENCY_COLORS = { coins: '#ffc93c', gems: '#3ecf6e' } as const
+
+const isCurrency = (r: OpeningReward): r is Extract<OpeningReward, { amount: number }> =>
+  r.kind === 'coins' || r.kind === 'gems'
+const colorOf = (r: OpeningReward) => (isCurrency(r) ? CURRENCY_COLORS[r.kind] : rewardColor(r))
+const rankOf = (r: OpeningReward) => (isCurrency(r) ? 0 : rewardRank(r))
+
 export type ChestOpening = {
   readonly isOpen: boolean
-  open(chest: ChestDef, rewards: readonly ChestReward[], onDone: () => void): void
+  open(box: OpeningBox, rewards: readonly OpeningReward[], onDone: () => void): void
   close(): void
   handleKey(e: KeyboardEvent): void
 }
@@ -29,9 +53,9 @@ const SPARKLE_COUNT = 8
 const t = () => strings.store.opening
 
 /**
- * Full-screen Clash Royale / Brawl Stars style chest opening layer inside the store overlay:
+ * Full-screen Clash Royale / Brawl Stars style chest opening layer (store chests and the run's crate):
  * drop -> shake -> tap -> open + glow burst + light rays -> items revealed ascending one by one
- * -> summary grid -> tap to return to the chest detail.
+ * -> summary grid -> tap to leave.
  */
 export function createChestOpening(
   parent: HTMLElement,
@@ -79,8 +103,8 @@ export function createChestOpening(
   hint.setAttribute('aria-live', 'polite')
 
   let phase: Phase = 'closed'
-  let currentChest: ChestDef | null = null
-  let currentRewards: readonly ChestReward[] = []
+  let currentBox: OpeningBox | null = null
+  let currentRewards: readonly OpeningReward[] = []
   let doneCb: (() => void) | null = null
   let showcase: ChestShowcase | null = null
   let reducedMotion = false
@@ -155,9 +179,9 @@ export function createChestOpening(
     setText(hint, t().tapToOpen)
   }
 
-  function buildRewardCard(reward: ChestReward, mini: boolean): HTMLElement {
-    const color = rewardColor(reward)
-    const rank = rewardRank(reward)
+  function buildRewardCard(reward: OpeningReward, mini: boolean): HTMLElement {
+    const color = colorOf(reward)
+    const rank = rankOf(reward)
     const card = document.createElement('div')
     card.className = mini ? 'chest-open-mini' : 'chest-open-card'
     card.style.setProperty('--rc', color)
@@ -172,6 +196,14 @@ export function createChestOpening(
       const def = cardById(reward.card)
       const face = el('div', 'chest-open-card-face cards-card', card)
       renderCardFace(def, face, mini)
+    } else if (isCurrency(reward)) {
+      const body = el('div', 'chest-open-item-body', card)
+      const art = el('div', 'chest-open-item-art', body)
+      const img = el('img', 'chest-open-currency-img', art)
+      img.src = CURRENCY_ICON_URL[reward.kind === 'coins' ? 'coin' : 'gem']
+      img.alt = ''
+      img.draggable = false
+      el('span', 'chest-open-amount', body).textContent = `+${reward.amount}`
     } else {
       const body = el('div', 'chest-open-item-body', card)
       // Diagonal shine only for legendary/mythic (rank >= 4).
@@ -205,6 +237,20 @@ export function createChestOpening(
       el('span', 'chest-open-item-name', body).textContent = name
     }
 
+    if (!isCurrency(reward) && reward.duplicateCoins) {
+      card.classList.add('chest-open-duplicate')
+      const note = el('span', 'chest-open-refund', card)
+      const gems = reward.duplicateGems ?? 0
+      note.setAttribute('aria-label', t().duplicateLabel(reward.duplicateCoins, gems))
+      if (!mini) el('span', '', note).textContent = t().duplicate
+      el('span', '', note).textContent = `+${reward.duplicateCoins}`
+      currencyIcon(note, 'coin')
+      if (gems > 0) {
+        el('span', 'chest-open-refund-gems', note).textContent = `+${gems}`
+        currencyIcon(note, 'gem')
+      }
+    }
+
     if (!mini && rank >= 4 && !reducedMotion) {
       const sparkles = el('div', 'chest-open-sparkles', card)
       sparkles.setAttribute('aria-hidden', 'true')
@@ -234,8 +280,8 @@ export function createChestOpening(
       showSummary()
       return
     }
-    const rank = rewardRank(reward)
-    const color = rewardColor(reward)
+    const rank = rankOf(reward)
+    const color = colorOf(reward)
 
     setPhaseClass('reveal')
     root.style.setProperty('--rc', color)
@@ -262,17 +308,17 @@ export function createChestOpening(
   function showSummary() {
     clearTimers()
     advancing = false
-    if (!currentChest) return
+    if (!currentBox) return
     setPhaseClass('summary')
-    root.style.setProperty('--rc', SKIN_RARITIES[currentChest.rarity].color)
+    root.style.setProperty('--rc', currentBox.model.color)
     skipBtn.hidden = true
     badge.hidden = true
     revealSlot.replaceChildren()
     stageWrap.hidden = true
     summary.hidden = false
     setText(summaryTitle, t().summaryTitle)
-    setText(summarySub, strings.store.chests[currentChest.id] ?? currentChest.id)
-    setText(hint, t().tapToBack)
+    setText(summarySub, currentBox.title)
+    setText(hint, currentBox.lastHint ?? t().tapToBack)
 
     summaryGrid.replaceChildren()
     currentRewards.forEach((reward, i) => {
@@ -368,10 +414,10 @@ export function createChestOpening(
     advance()
   })
 
-  function open(chest: ChestDef, rewards: readonly ChestReward[], onDone: () => void) {
+  function open(box: OpeningBox, rewards: readonly OpeningReward[], onDone: () => void) {
     clearTimers()
     disposeShowcase()
-    currentChest = chest
+    currentBox = box
     currentRewards = rewards
     doneCb = onDone
     revealIndex = 0
@@ -379,10 +425,10 @@ export function createChestOpening(
     reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     openedAt = performance.now()
 
-    const chestColor = SKIN_RARITIES[chest.rarity].color
+    const chestColor = box.model.color
     root.style.setProperty('--chest-rc', chestColor)
     root.style.setProperty('--rc', chestColor)
-    root.setAttribute('aria-label', strings.store.chests[chest.id] ?? chest.id)
+    root.setAttribute('aria-label', box.title)
     root.classList.remove('impact')
     burst.classList.remove('active')
     flash.classList.remove('active', 'light')
@@ -409,7 +455,7 @@ export function createChestOpening(
     }
 
     try {
-      showcase = createChestShowcase(stage, chest.rarity, {
+      showcase = createChestShowcase(stage, box.model, {
         mode: 'opening',
         yaw: OPENING_YAW,
         still: reducedMotion,
@@ -446,7 +492,7 @@ export function createChestOpening(
     clearTimers()
     disposeShowcase()
     setPhaseClass('closed')
-    currentChest = null
+    currentBox = null
     currentRewards = []
     doneCb = null
     advancing = false

@@ -45,4 +45,4 @@ Implemented in `src/data/cards.ts` (ids like `damage_common`, `ignore_armor_myth
 
 ## [open]
 
-- How cards are obtained (crate, boss, store?). For now every card is owned, for testing.
+- Cards come from the run's crate; only `damage_common` is owned from the start (user 2026-12-24). Other sources (boss, store) are open.

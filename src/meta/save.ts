@@ -16,6 +16,8 @@ import {
   menuMaps,
   modes,
 } from '../data/modes'
+import { CRATE_RARITIES } from '../data/runReward'
+import { STARTER_WEAPONS } from '../data/unlocks'
 import { isModLevel, type ModId, sanitizeEquippedMods } from '../data/weaponMods'
 import {
   defaultLoadout,
@@ -26,13 +28,14 @@ import {
   type WeaponId,
 } from '../data/weapons'
 import { DEFAULT_PLAYER_NAME, sanitizePlayerName } from './profile'
+import type { PendingCrate } from './runCrate'
 
 /**
  * Persistent meta save (outside the run): player name and wallet coins. Stored in IndexedDB
  * (browser and Capacitor WebView; never localStorage). Every save has a `version`; `migrate`
  * turns anything older or broken into the current shape.
  */
-export const SAVE_VERSION = 10
+export const SAVE_VERSION = 11
 
 export type MetaSave = {
   version: typeof SAVE_VERSION
@@ -66,6 +69,10 @@ export type MetaSave = {
   difficulty: DifficultyId
   /** Highest round reached per difficulty (missing = never played). */
   bestRounds: Partial<Record<DifficultyId, number>>
+  /** Weapons the player owns (starters always included; others from crates or bought). */
+  ownedWeapons: WeaponId[]
+  /** Crates of finished runs waiting to be opened in the lobby, oldest first. */
+  pendingCrates: PendingCrate[]
 }
 
 export function defaultSave(): MetaSave {
@@ -86,6 +93,8 @@ export function defaultSave(): MetaSave {
     menuMap: DEFAULT_MENU_MAP,
     difficulty: DEFAULT_DIFFICULTY,
     bestRounds: {},
+    ownedWeapons: STARTER_WEAPONS.slice(),
+    pendingCrates: [],
   }
 }
 
@@ -173,12 +182,15 @@ export function migrate(raw: unknown): MetaSave {
   // IndexedDB key, so the database version does not change.
   out.weaponXp = migrateWeaponXp(r.weaponXp)
   // v3 -> v4: `ownedCards` and `deck` added. Unknown or repeated ids are dropped one by one; an
-  // older save gets the starter cards and an empty deck. Starter cards are always owned (test
-  // grant until cards can be obtained), and the deck only keeps owned cards.
-  const owned = sanitizeDeck(r.ownedCards, undefined, Number.POSITIVE_INFINITY)
+  // older save gets the starter cards and an empty deck. Starter cards are always owned; the deck
+  // is checked against the owned ones when it is read (`equippedDeck`), so a DEV pick is harmless.
+  // v10 -> v11: cards and weapons became unlocks. Before that every save owned all the cards (test
+  // grant), so older saves go back to the starters.
+  const locked = typeof r.version === 'number' && r.version >= 11
+  const owned = sanitizeDeck(locked ? r.ownedCards : [], undefined, Number.POSITIVE_INFINITY)
   for (const id of starterCards) if (!owned.includes(id)) owned.push(id)
   out.ownedCards = owned
-  out.deck = sanitizeDeck(r.deck, owned, DECK_SIZE)
+  out.deck = sanitizeDeck(r.deck, undefined, DECK_SIZE)
   // v6 -> v7: `ownedCharacters` and `ownedMods` added (bought with wallet coins). Older saves own
   // only the starter characters and no mods.
   out.ownedCharacters = migrateOwnedCharacters(r.ownedCharacters)
@@ -200,6 +212,36 @@ export function migrate(raw: unknown): MetaSave {
   out.equippedMods = migrateEquippedMods(r.equippedMods)
   // v9 -> v10: `bestRounds` added; older saves have no records.
   out.bestRounds = migrateBestRounds(r.bestRounds)
+  // v10 -> v11: `ownedWeapons` and `pendingCrates` added; older saves own only the starters.
+  out.ownedWeapons = migrateOwnedWeapons(r.ownedWeapons)
+  out.pendingCrates = migratePendingCrates(r.pendingCrates)
+  return out
+}
+
+/** Known, unique weapon ids, plus the starters (always owned). */
+function migrateOwnedWeapons(raw: unknown): WeaponId[] {
+  const out = STARTER_WEAPONS.slice()
+  if (!Array.isArray(raw)) return out
+  for (const v of raw) {
+    const def = typeof v === 'string' ? getWeapon(v) : undefined
+    if (def && !out.includes(def.id)) out.push(def.id)
+  }
+  return out
+}
+
+/** Crates of a known rarity; bad amounts become 0. */
+function migratePendingCrates(raw: unknown): PendingCrate[] {
+  if (!Array.isArray(raw)) return []
+  const count = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0
+  const out: PendingCrate[] = []
+  for (const v of raw) {
+    if (!v || typeof v !== 'object') continue
+    const c = v as Record<string, unknown>
+    const rarity = CRATE_RARITIES.find((id) => id === c.rarity)
+    if (!rarity) continue
+    out.push({ rarity, coins: count(c.coins), gems: count(c.gems), seed: count(c.seed) })
+  }
   return out
 }
 

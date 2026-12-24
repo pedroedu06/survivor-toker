@@ -1,13 +1,14 @@
 import { RARITIES, RARITY_ORDER } from '../data/box'
 import { type CardDef, type CardStat, cardById, cardList, DECK_SIZE } from '../data/cards'
-import { equipCard, equippedDeck, ownedCards, unequipCard } from '../meta/deck'
+import { equipCard, equippedDeck, ownedCards, ownsCard, unequipCard } from '../meta/deck'
 import type { MetaStore } from '../meta/save'
 import { button, el, setText } from './dom'
 import { haptics } from './haptics'
+import { lobbyIcons } from './lobby/icons'
 import { strings } from './strings'
 
 /**
- * CARTAS view of the Arsenal: the 5 deck slots on top, the player's whole collection under it.
+ * CARTAS view of the Arsenal: the 5 deck slots on top, every card under it (the ones not owned yet are locked).
  * Tapping a collection card puts it in the first free slot (or takes it out if it is already in
  * the deck); tapping a deck slot takes its card out. Like the rest of the Arsenal it only reads
  * `data/cards.ts` and writes the save: no `World`, nothing from `core/`. The run start reads the
@@ -89,7 +90,7 @@ const byRarity = (a: CardDef, b: CardDef) =>
 
 /** `card` undefined = not drawn yet (forces the first draw). */
 type Slot = { button: HTMLButtonElement; face: HTMLElement; card: CardDef | null | undefined }
-type Owned = { def: CardDef; button: HTMLButtonElement }
+type Entry = { def: CardDef; button: HTMLButtonElement; locked: boolean }
 
 export function createCardsView(
   parent: HTMLElement,
@@ -123,7 +124,9 @@ export function createCardsView(
   grid.setAttribute('role', 'group')
   grid.setAttribute('aria-label', t().collection)
   grid.dataset.key = t().keys.cards
-  let owned: Owned[] = []
+  let entries: Entry[] = []
+  /** Owned ids the grid was built with. */
+  let builtFor = ''
   /** Roving tabindex: the one tabbable item of each group. */
   let deckFocus = 0
   let gridFocus = 0
@@ -131,29 +134,36 @@ export function createCardsView(
   function buildCollection() {
     grid.replaceChildren()
     const ids = ownedCards(store)
-    const defs = ids.map(cardById).sort(byRarity)
-    owned = defs.map((def, i) => {
+    builtFor = ids.join()
+    const locks = (def: CardDef) => Number(!ownsCard(store, def.id))
+    const defs = [...cardList].sort((a, b) => locks(a) - locks(b) || byRarity(a, b))
+    entries = defs.map((def, i) => {
       const b = button('cards-card', grid, '', () => {
         gridFocus = i
         toggle(def)
       })
+      const locked = !ownsCard(store, def.id)
       renderCardFace(def, b, false)
+      if (locked) {
+        b.classList.add('cards-card--locked')
+        el('span', 'cards-card-lock', b).innerHTML = lobbyIcons.lock
+      }
       el('span', 'cards-card-check', b).textContent = '✓'
       el('span', 'cards-card-tag', b).textContent = t().inDeck
       b.addEventListener('focus', () => {
         gridFocus = i
         syncTabIndex()
       })
-      return { def, button: b }
+      return { def, button: b, locked }
     })
-    setText(colCount, String(owned.length))
+    setText(colCount, t().count(ids.length, cardList.length))
   }
 
   function syncTabIndex() {
     slots.forEach((s, i) => {
       s.button.tabIndex = i === deckFocus ? 0 : -1
     })
-    owned.forEach((o, i) => {
+    entries.forEach((o, i) => {
       o.button.tabIndex = i === gridFocus ? 0 : -1
     })
   }
@@ -181,13 +191,15 @@ export function createCardsView(
       }
     })
     const inDeck = new Set(deck)
-    for (const o of owned) {
+    for (const o of entries) {
       const on = inDeck.has(o.def)
       o.button.classList.toggle('in-deck', on)
       o.button.setAttribute('aria-pressed', String(on))
       o.button.setAttribute(
         'aria-label',
-        t().cardLabel(cardName(o.def), t().rarities[o.def.rarity] ?? '', on),
+        o.locked
+          ? t().lockedLabel(cardName(o.def), t().rarities[o.def.rarity] ?? '')
+          : t().cardLabel(cardName(o.def), t().rarities[o.def.rarity] ?? '', on),
       )
     }
     setText(deckCount, t().count(deck.length, DECK_SIZE))
@@ -202,6 +214,11 @@ export function createCardsView(
     )
 
   function toggle(def: CardDef) {
+    if (!ownsCard(store, def.id)) {
+      haptics.tick()
+      toast(t().lockedCard)
+      return
+    }
     if (equippedDeck(store).includes(def.id)) {
       unequipCard(store, def.id)
       haptics.tick()
@@ -227,7 +244,7 @@ export function createCardsView(
     renderDeck()
     const at = equippedDeck(store).indexOf(def.id)
     if (at >= 0) pop(slots[at]?.button)
-    pop(owned.find((o) => o.def === def)?.button)
+    pop(entries.find((o) => o.def === def)?.button)
     view.onChange?.()
   }
 
@@ -238,7 +255,7 @@ export function createCardsView(
     }
     const active = document.activeElement
     const inDeck = slots.findIndex((s) => s.button === active)
-    const inGrid = owned.findIndex((o) => o.button === active)
+    const inGrid = entries.findIndex((o) => o.button === active)
     e.preventDefault()
     const move = (at: number, length: number) => {
       const last = length - 1
@@ -250,9 +267,9 @@ export function createCardsView(
       syncTabIndex()
       slots[deckFocus]?.button.focus()
     } else if (inGrid >= 0) {
-      gridFocus = move(inGrid, owned.length)
+      gridFocus = move(inGrid, entries.length)
       syncTabIndex()
-      owned[gridFocus]?.button.focus()
+      entries[gridFocus]?.button.focus()
     } else {
       focusFirst()
     }
@@ -260,7 +277,7 @@ export function createCardsView(
   }
 
   function focusFirst() {
-    ;(owned[gridFocus]?.button ?? slots[deckFocus]?.button)?.focus({ preventScroll: true })
+    ;(entries[gridFocus]?.button ?? slots[deckFocus]?.button)?.focus({ preventScroll: true })
   }
 
   slots.forEach((s, i) => {
@@ -273,8 +290,8 @@ export function createCardsView(
   const view: CardsView = {
     root,
     refresh() {
-      // Owned cards only change outside the panel (save load); rebuild if the count differs.
-      if (owned.length !== store.data.ownedCards.length) buildCollection()
+      // Owned cards only change outside the panel (save load, crates).
+      if (builtFor !== ownedCards(store).join()) buildCollection()
       for (const s of slots) s.card = undefined
       renderDeck()
     },

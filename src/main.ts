@@ -3,12 +3,14 @@ import { getMenuMap } from './data/modes'
 import { isDebugEnabled } from './dev/debug'
 import { createGame, type Game } from './game'
 import { selectedCharacter, setUnlockAllCharacters } from './meta/character'
-import { equippedDeck } from './meta/deck'
+import { equippedDeck, setUnlockAllCards } from './meta/deck'
 import { equippedLoadout } from './meta/loadout'
 import { selectedSetup } from './meta/matchSetup'
 import { bestRound, recordRound } from './meta/records'
+import { queueCrate } from './meta/runCrate'
 import { createMetaStore, indexedDbBackend } from './meta/save'
 import { equippedModsFor, setUnlockAllMods } from './meta/weaponModsOwned'
+import { setUnlockAllWeapons } from './meta/weaponsOwned'
 import { addWeaponXp, weaponXp } from './meta/weaponXp'
 import { CHARACTER_URLS, type CharacterAssets, loadCharacterAssets } from './render/characters'
 import { createProgress } from './render/loadProgress'
@@ -135,6 +137,7 @@ async function play() {
         mods: () => equippedModsFor(store, equippedLoadout(store)),
         bots: () => devBots,
         addXp: (id, amount) => addWeaponXp(store, id, amount),
+        saveCrate: (difficulty, round, kills) => queueCrate(store, difficulty, round, kills),
         weaponXp: (id) => weaponXp(store, id),
         bestRound: (difficulty) => bestRound(store, difficulty),
         saveRound: (difficulty, round) => recordRound(store, difficulty, round),
@@ -177,6 +180,8 @@ installLandscapeGuard(document.body, () => game?.pauseIfActive())
 
 setUnlockAllCharacters(isDebugEnabled())
 setUnlockAllMods(isDebugEnabled())
+setUnlockAllWeapons(isDebugEnabled())
+setUnlockAllCards(isDebugEnabled())
 await store.load()
 lobby.show()
 void loadCharacters().then((c) => lobby.setCharacters(c))

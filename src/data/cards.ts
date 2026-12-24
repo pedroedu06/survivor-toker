@@ -105,10 +105,10 @@ export function cardIndex(id: CardId): number {
 }
 
 /**
- * [provisional] Cards the player owns until there is a way to obtain them (crate, boss, store):
- * all of them, so every card can be tested. The save still keeps its own owned list.
+ * Cards every player owns from the start (user 2026-12-24: only the common +10% damage). The others
+ * come from the run's crate (`meta/runCrate.ts`).
  */
-export const starterCards: readonly CardId[] = cardIds
+export const starterCards: readonly CardId[] = ['damage_common']
 
 /** A weapon's tags: its id and its kind. */
 export function weaponHasTag(w: WeaponDef, tag: CardTag): boolean {

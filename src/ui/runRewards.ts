@@ -3,6 +3,7 @@ import {
   CRATE_RARITIES,
   type CrateStep,
   crateFraction,
+  crateReward,
   crateSteps,
   crateTier,
   crateTiers,
@@ -10,6 +11,7 @@ import {
 } from '../data/runReward'
 import { levelProgress } from '../data/weaponMods'
 import type { WeaponId } from '../data/weapons'
+import { currencyIcon } from './currency'
 import { el, setText } from './dom'
 import { haptics } from './haptics'
 import { strings } from './strings'
@@ -90,7 +92,17 @@ export function createRunRewards(parent: HTMLElement): RunRewards {
   })
 
   const crate = el('div', 'summary-crate', root)
-  el('span', 'summary-crate-soon', crate).textContent = t.crateSoon
+  // Coins and gems inside; the items are a surprise until it opens in the lobby.
+  const loot = el('div', 'summary-crate-loot', crate)
+  const lootLine = (kind: 'coin' | 'gem') => {
+    const box = el('span', 'summary-crate-amount', loot)
+    currencyIcon(box, kind)
+    return { box, value: el('b', '', box) }
+  }
+  const coins = lootLine('coin')
+  const gems = lootLine('gem')
+  const none = el('span', 'summary-crate-none', crate)
+  none.textContent = t.crateNone
   const picture = el('div', 'summary-crate-picture', crate)
   const burst = el('div', 'summary-crate-burst', picture)
   const images = CRATE_RARITIES.map((rarity) => {
@@ -211,6 +223,15 @@ export function createRunRewards(parent: HTMLElement): RunRewards {
       steps = crateSteps(tiers, next.round, next.kills)
       killXp = crateXp(next.round, next.kills).kills
       shownTier = -1
+      const reward = crateReward(next.difficultyId, next.round, next.kills)
+      crate.classList.toggle('summary-crate--none', !reward)
+      none.hidden = !!reward
+      loot.hidden = !reward
+      setText(coins.value, `+${reward?.coins ?? 0}`)
+      coins.box.setAttribute('aria-label', t.crateCoins(reward?.coins ?? 0))
+      gems.box.hidden = !reward?.gems
+      setText(gems.value, `+${reward?.gems ?? 0}`)
+      gems.box.setAttribute('aria-label', t.crateGems(reward?.gems ?? 0))
       cards.forEach((card, i) => {
         const w = next.weapons[i]
         card.box.hidden = !w

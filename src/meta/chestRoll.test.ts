@@ -11,6 +11,7 @@ import {
   MAX_MYTHIC_PER_CHEST,
   STORE_CHESTS,
 } from '../data/store'
+import { WEAPON_UNLOCK_RARITY } from '../data/unlocks'
 import { weaponIds } from '../data/weapons'
 import { type ChestReward, chestRng, rewardColor, rewardRank, rollChest } from './chestRoll'
 
@@ -97,16 +98,6 @@ describe('chestRoll', () => {
     expect(crates).toBeGreaterThan(1500)
   })
 
-  test('legendary chest always includes at least one skin', () => {
-    const rng = createRng(999)
-    for (let i = 0; i < 400; i++) {
-      const items = rollChest('chest_legendary', rng.next)
-      const skins = items.filter((r) => r.kind === 'weaponSkin' || r.kind === 'characterSkin')
-      expect(skins.length).toBeGreaterThanOrEqual(1)
-      for (const s of skins) expect(['epic', 'legendary']).toContain(s.rarity)
-    }
-  })
-
   test('results are sorted ascending by rewardRank', () => {
     const rng = createRng(777)
     for (let i = 0; i < 200; i++) {
@@ -137,24 +128,15 @@ describe('chestRoll', () => {
 
         if (item.kind === 'weapon') {
           expect(weaponSet.has(item.weapon)).toBe(true)
-          expect(item.rarity).toBe('uncommon')
-        } else if (item.kind === 'card') {
+          expect(WEAPON_UNLOCK_RARITY[item.weapon]).toBe(item.rarity)
+        } else {
           expect(cardSet.has(item.card)).toBe(true)
           expect(item.rarity).toBe(cardById(item.card).rarity)
-        } else if (item.kind === 'weaponSkin') {
-          expect(weaponSet.has(item.weapon)).toBe(true)
-          expect(item.rarity).not.toBe('rare')
-          expect(item.rarity).not.toBe('mythic')
-        } else {
-          expect(item.rarity).not.toBe('rare')
-          expect(item.rarity).not.toBe('mythic')
         }
       }
     }
 
-    expect(seenKinds.has('weapon')).toBe(true)
-    expect(seenKinds.has('card')).toBe(true)
-    expect(seenKinds.has('weaponSkin')).toBe(true)
-    expect(seenKinds.has('characterSkin')).toBe(true)
+    // No skins until they exist.
+    expect([...seenKinds].sort()).toEqual(['card', 'weapon'])
   })
 })

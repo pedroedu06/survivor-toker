@@ -2756,17 +2756,54 @@ button {
   --bar: linear-gradient(to right, #ff1f14, #ff8a12);
 }
 
-.summary-crate-soon {
+.summary-crate-loot {
   z-index: 1;
   position: absolute;
   top: calc(8 * var(--u));
   left: calc(10 * var(--u));
-  padding: calc(3 * var(--u)) calc(8 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(4 * var(--u));
+}
+
+.summary-crate-loot[hidden],
+.summary-crate-amount[hidden],
+.summary-crate-none[hidden] {
+  display: none;
+}
+
+.summary-crate-amount {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding: calc(3 * var(--u)) calc(9 * var(--u)) calc(3 * var(--u)) calc(4 * var(--u));
   border-radius: 99px;
   background: rgb(255 255 255 / 16%);
-  font-size: calc(12 * var(--u));
-  font-weight: 700;
+  font-size: calc(14 * var(--u));
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-crate-amount > img {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  object-fit: contain;
+}
+
+/* Too short a run: no crate, so it is only a dark shape with the reason over it. */
+.summary-crate--none .summary-crate-picture {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.summary-crate-none {
+  z-index: 1;
+  position: absolute;
+  inset: 32% calc(12 * var(--u)) auto;
+  font-size: calc(15 * var(--u));
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .summary-crate-picture {
@@ -3292,6 +3329,53 @@ button {
   box-shadow: 0 calc(3 * var(--u)) 0 var(--gold-dark);
 }
 
+/* Not owned yet: dimmed, a lock over the picture and its price in coins. */
+.arsenal-card-lock,
+.cards-card-lock {
+  position: absolute;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(7 13 36 / 85%);
+  box-shadow: 0 0 0 max(1px, calc(1.5 * var(--u))) rgb(255 255 255 / 35%);
+  color: #fff;
+  pointer-events: none;
+}
+
+.arsenal-card-lock > svg,
+.cards-card-lock > svg {
+  width: 60%;
+  height: 60%;
+}
+
+.arsenal-card--locked .arsenal-card-lock {
+  display: grid;
+  top: calc(8 * var(--u));
+  left: calc(8 * var(--u));
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+}
+
+.arsenal-card--locked > :not(.arsenal-card-lock, .arsenal-card-chip, .arsenal-card-name) {
+  opacity: 0.45;
+}
+
+.arsenal-card--locked .arsenal-card-chip {
+  gap: calc(6 * var(--u));
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.arsenal-card--locked .arsenal-card-chip > img {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  object-fit: contain;
+}
+
+.arsenal-card--armed .arsenal-card-chip {
+  background: var(--green);
+}
+
 /* A slot with a single option: the card is simply the equipped one, with its reason beside it. */
 .arsenal-card--only {
   cursor: default;
@@ -3519,6 +3603,11 @@ button {
 
 .wmod-open:active {
   scale: 0.96;
+}
+
+.wmod-open:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .wmod-open-icon {
@@ -5160,6 +5249,19 @@ button {
   scale: 0.96;
 }
 
+.cards-card--locked > :not(.cards-card-lock) {
+  opacity: 0.35;
+}
+
+.cards-card--locked .cards-card-lock {
+  display: grid;
+  top: 50%;
+  left: 50%;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  translate: -50% -50%;
+}
+
 /* In the deck: dimmed, with a gold check and a "No deck" tag. */
 .cards-card.in-deck {
   box-shadow:
@@ -6580,6 +6682,71 @@ button {
   max-height: calc(96 * var(--u));
   object-fit: contain;
   filter: drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 55%));
+}
+
+.chest-open-currency-img {
+  width: calc(100 * var(--u));
+  height: calc(100 * var(--u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 50%));
+}
+
+.chest-open-mini .chest-open-currency-img {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+}
+
+.chest-open-amount {
+  color: var(--rc);
+  font:
+    900 calc(34 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.chest-open-mini .chest-open-amount {
+  font-size: calc(18 * var(--u));
+}
+
+/* Already owned: it became coins. */
+.chest-open-duplicate > .chest-open-item-body,
+.chest-open-duplicate > .chest-open-card-face {
+  filter: saturate(0.45) brightness(0.7);
+}
+
+.chest-open-refund {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgb(7 13 36 / 85%);
+  color: #ffd23f;
+  font:
+    900 calc(13 * var(--u)) / 1.1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+
+.chest-open-refund-gems {
+  color: #5ff08f;
+}
+
+.chest-open-mini .chest-open-refund {
+  gap: calc(3 * var(--u));
+  padding-inline: calc(7 * var(--u));
+  font-size: calc(12 * var(--u));
+}
+
+.chest-open-mini .chest-open-refund > img {
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+}
+
+.chest-open-refund > img {
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+  object-fit: contain;
 }
 
 .chest-open-skin-img,

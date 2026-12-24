@@ -29,7 +29,9 @@ export const strings = {
       legendary: 'Caixa lendária',
       mythic: 'Caixa mítica',
     },
-    crateSoon: 'Em breve',
+    crateCoins: (n: number) => `${n} moedas`,
+    crateGems: (n: number) => `${n} gemas`,
+    crateNone: 'Chegue mais longe para ganhar',
     crateNext: (name: string) => `Próxima: ${name}`,
     crateBest: 'Melhor caixa!',
     fromKills: 'Zumbis',
@@ -106,6 +108,10 @@ export const strings = {
       tapToOpen: 'Toque para abrir',
       tapToContinue: 'Toque para continuar',
       tapToBack: 'Toque para voltar',
+      nextCrate: 'Toque para abrir a próxima caixa',
+      duplicate: 'Repetida:',
+      duplicateLabel: (coins: number, gems: number) =>
+        `Repetida: +${coins} moedas${gems > 0 ? ` e +${gems} gemas` : ''}`,
       skip: 'Pular',
       summaryTitle: 'Você ganhou!',
       kinds: {
@@ -113,6 +119,8 @@ export const strings = {
         card: 'Carta',
         weaponSkin: 'Skin de arma',
         characterSkin: 'Skin de personagem',
+        coins: 'Moedas',
+        gems: 'Gemas',
       } as Record<string, string>,
       /** Summary grid label for both skin kinds (user request: just "Skin"). */
       skin: 'Skin',
@@ -158,6 +166,8 @@ export const strings = {
       slotLabel: (n: number, card: string) => `Espaço ${n}: ${card}. Toque para remover`,
       inDeck: 'No deck',
       remove: 'Remover',
+      lockedCard: 'Bloqueada: sai nas caixas das partidas',
+      lockedLabel: (card: string, rarity: string) => `${card}, ${rarity}, bloqueada`,
       full: 'Deck cheio: remova uma carta primeiro',
       cardLabel: (card: string, rarity: string, inDeck: boolean) =>
         `${card}, ${rarity}${inDeck ? ', no deck' : ''}`,
@@ -190,6 +200,11 @@ export const strings = {
     equipped: 'Equipada',
     equip: 'Equipar',
     onlyOption: 'Única opção',
+    lockedWeapon: (weapon: string, price: number) => `${weapon}, bloqueada, ${price} moedas`,
+    confirmBuy: (price: number) => `Toque de novo para comprar por ${price} moedas`,
+    bought: 'Arma desbloqueada!',
+    notEnoughCoins: (price: number) =>
+      `Custa ${price} moedas. Também pode sair nas caixas das partidas`,
     onlyOptionNote: 'Único item deste espaço por enquanto',
     emptySlot: 'Vazio',
     statDamage: 'Dano',

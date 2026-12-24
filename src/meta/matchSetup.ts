@@ -1,4 +1,11 @@
-import { type DifficultyId, difficulties, type MenuMapId, type ModeId, menuMaps, modes } from '../data/modes'
+import {
+  type DifficultyId,
+  difficulties,
+  type MenuMapId,
+  type ModeId,
+  menuMaps,
+  modes,
+} from '../data/modes'
 import type { MetaStore } from './save'
 
 /** What the mode screen picks: mode, map and difficulty (saved; read by JOGAR). */
