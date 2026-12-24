@@ -334,18 +334,23 @@ for _bi in range(ROUNDS):
         if _f <= 46 or _f >= 116:
             _rz = 0.0
         else:
-            if _f < 60:
-                _env = _smooth((_f - 46) / 14.0)
-            elif _f <= 98:
+            if _f < 62:
+                _env = _smooth((_f - 46) / 16.0)
+            elif _f <= 94:
                 _env = 1.0
             else:
-                _env = 1.0 - _smooth((_f - 98) / 18.0)
-            # Gentle outward-proud drape + weighty delayed pendulum sway along the hanging tail!
-            _drape = (0.040 if _bi < 4 else (0.055 if _bi < 11 else -0.045)) * _env
-            _lift_inertia = -0.110 * math.sin(math.pi * max(0.0, min(1.0, (_f - 46) / 18.0))) * (0.25 + 0.75 * _frac)
-            _sway = 0.095 * math.sin(2.0 * math.pi * (_f - 62) / 28.0 - 0.22 * _bi) * (0.15 + 0.85 * _frac) * _env
-            _put_inertia = 0.085 * math.sin(math.pi * max(0.0, min(1.0, (_f - 98) / 18.0))) * (0.25 + 0.75 * _frac)
-            _rz = _drape + _lift_inertia + _sway + _put_inertia
+                _env = 1.0 - _smooth((_f - 94) / 22.0)
+            # Clean, steady gravity drape over the top & front of Rambo's palm/fingers (ZERO hand clipping, ZERO wobbling!):
+            if _bi < 5:
+                _drape = 0.025 * _env
+            elif _bi < 11:
+                _drape = 0.035 * _env
+            else:
+                _drape = -0.040 * _env
+            # Subtle physical inertia ONLY during lift (f46..62) and put-back (f94..116); rock-steady during f62..94!
+            _lift_inertia = -0.055 * math.sin(math.pi * max(0.0, min(1.0, (_f - 46) / 16.0))) * (0.2 + 0.8 * _frac)
+            _put_inertia = 0.050 * math.sin(math.pi * max(0.0, min(1.0, (_f - 94) / 22.0))) * (0.2 + 0.8 * _frac)
+            _rz = _drape + _lift_inertia + _put_inertia
         _ks.append((_f, (0.0, 0.0, _rz)))
     _belt_bone_chans.append((belt, _bname, "rotation_euler", _ks))
 
@@ -358,23 +363,19 @@ clip(
         ]),
         move(belt, [
             (0, (0, 0, 0)), (46, (0, 0, 0)),
-            (53, (0.1302, 0.0784, -0.0105)),
-            (64, (0.3120, 0.1915, -0.0588)),
-            (74, (0.3321, 0.1777, -0.0448)),
-            (84, (0.3004, 0.1969, -0.0679)),
-            (94, (0.3228, 0.1832, -0.0530)),
-            (105, (0.1392, 0.0857, -0.0105)),
-            (113, (0.006, 0.0, 0.014)),
+            (54, (0.1550, 0.0450, 0.0300)),
+            (62, (0.3007, 0.0994, -0.0005)),
+            (94, (0.3007, 0.0994, -0.0005)),
+            (105, (0.1550, 0.0450, 0.0300)),
+            (113, (0.0060, 0.0000, 0.0140)),
             (116, (0, 0, 0)), (156, (0, 0, 0)),
         ]),
         turn(belt, [
             (0, (0, 0, 0)), (46, (0, 0, 0)),
-            (53, (0.04, 0.12, -0.06)),
-            (64, (0.05, 0.18, -0.18)),
-            (74, (-0.12, 0.32, -0.04)),
-            (84, (0.14, 0.06, -0.24)),
-            (94, (0.02, 0.22, -0.14)),
-            (105, (0.04, 0.12, -0.06)),
+            (54, (0.05, -0.12, -0.18)),
+            (62, (0.10, -0.25, -0.35)),
+            (94, (0.10, -0.25, -0.35)),
+            (105, (0.05, -0.12, -0.18)),
             (116, (0, 0, 0)), (156, (0, 0, 0)),
         ]),
     ],
